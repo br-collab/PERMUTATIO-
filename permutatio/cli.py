@@ -8,6 +8,10 @@
                                       stopped, and the trace proves that supplier was
                                       paid exactly once
 
+    uv run permutatio route --currency USD --amount 250000 --value-date 2027-03-03
+                                      the rail gate: which rail carries the payment, or
+                                      why none can, with every alternative and why it lost
+
 SIMULATOR, NO REAL MONEY, NOT A BANK.
 """
 
@@ -266,6 +270,50 @@ def run_live(
     return summary
 
 
+def run_route(
+    currency: str,
+    amount: str,
+    value_date: str,
+    need: str = "SAME_DAY_FINAL",
+    at: str | None = None,
+    named_rail: str | None = None,
+    on_us: bool = False,
+    available: str = "1000000000",
+) -> dict[str, object]:
+    """Ask the rail gate (ORDER PERMUTATIO-3) and print its decision and alternatives."""
+    from datetime import date, datetime
+
+    from permutatio.clock import Clock
+    from permutatio.rails import FinalityNeed, Position, RailRegister, RouteRequest, decide
+
+    say = print
+    register, clock = RailRegister.load(), Clock()
+    now = datetime.fromisoformat(at) if at else datetime.fromisoformat("2027-03-03T14:00:00+00:00")
+    reachable = frozenset(r.id for r in register.for_currency(currency) if not r.is_on_us)
+    try:
+        req = RouteRequest(
+            "SIM-ROUTE-1", currency, Decimal(amount), date.fromisoformat(value_date),
+            FinalityNeed(need), on_us, reachable, named_rail,
+        )  # fmt: skip
+    except (ValueError, ArithmeticError) as exc:
+        say(f"Refused before anything was decided: {exc}")
+        return {"refused": str(exc), "healthy": True}
+    d = decide(req, Position(Decimal(available)), register, clock, now)
+    say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: rail gate, as of {now.isoformat()}\n")
+    say(f"{currency} {Decimal(amount):,.2f}, value date {value_date}, needs {need}")
+    say(f"Decision: {d.disposition.value}" + (f" on {d.rail}" if d.rail else ""))
+    for reason in d.reasons:
+        say(f"  {reason}")
+    say(f"Funding: {d.funding.value}. {d.action}.\n")
+    say(f"  {'Rail':<16}{'Fee':>8}  {'Finality':<24}Result")
+    for a in d.alternatives:
+        result = "CHOSEN" if a.rail == d.rail else (a.lost_because or "not eligible")
+        why = "" if a.eligible else f" ({'; '.join(a.reasons)})"
+        say(f"  {a.rail:<16}{a.fee:>8}  {a.finality:<24}{result}{why}")
+    say(f"\nFees and settlement times are synthetic. Register {d.versions['rails']}.")
+    return {"disposition": d.disposition.value, "rail": d.rail, "healthy": True}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="permutatio", description=SIMULATOR_MARKER)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -281,7 +329,22 @@ def main(argv: list[str] | None = None) -> int:
         default="beneficiary-bank",
         help="where it goes silent: after the Fed settles it, or before it reaches the Fed",
     )
+    route = sub.add_parser("route", help="ask the rail gate which rail carries a payment")
+    route.add_argument("--currency", required=True)
+    route.add_argument("--amount", required=True)
+    route.add_argument("--value-date", required=True, help="YYYY-MM-DD, never moved later")
+    route.add_argument(
+        "--need", default="SAME_DAY_FINAL", choices=["ANY", "SAME_DAY_FINAL", "IMMEDIATE"]
+    )
+    route.add_argument("--at", default=None, help="the time to decide at, ISO 8601 with zone")
+    route.add_argument("--rail", default=None, help="a rail the client names; never swapped")
+    route.add_argument("--on-us", action="store_true", help="the beneficiary banks with Talvane")
     args = parser.parse_args(argv)
+    if args.command == "route":
+        run_route(
+            args.currency, args.amount, args.value_date, args.need, args.at, args.rail, args.on_us
+        )
+        return 0
     if args.command == "live":
         return (
             0 if run_live(args.beneficiary, args.amount, args.out, args.break_at)["healthy"] else 1
