@@ -322,7 +322,10 @@ def decide(inputs: DecisionInputs) -> Decision:
     if group_total > Decimal(inputs.group_outstanding_limit_usd):
         return Decision(
             Outcome.REQUIRES_HUMAN_GROUP_LIMIT,
-            (f"group outstanding {group_total} exceeds {inputs.group_outstanding_limit_usd}",),
+            (
+                f"this payment would bring group outstanding to {group_total}, above the "
+                f"limit {inputs.group_outstanding_limit_usd}",
+            ),
             str(usd_eq),
             measures=group_measures,
         )

@@ -28,8 +28,10 @@ clearing bank, so a payment passes four hops: Talvane, the clearer, Fedwire, the
 beneficiary's bank. Fedwire's reference (IMAD and OMAD) is the receipt that the Fed
 accepted, and Fedwire settlement is final. So:
 
-* No Fed reference means the payment never reached the Fed: chase the clearer. Only the
-  clearer's confirmation that it never released the payment lets two people resolve it.
+* No Fed reference means there is no evidence the payment reached the Fed: chase the
+  clearer, and say only what is confirmed (the receipt may be late or lost). Only the
+  clearer's written confirmation that it never released the payment lets two people
+  resolve it; a Fed settlement that turns up later still goes to suspense, never lost.
 * A Fed reference means the money left Talvane, finally: chase the beneficiary's bank.
   Resend and a not-executed resolution are refused; recovery is a return.
 * A Fed settlement arriving after the client's cash was released is never lost: it goes
@@ -930,7 +932,7 @@ class MessageLab:
         if fed is not None:
             when = fed.at.astimezone(NEW_YORK).strftime("%H:%M")
             return Location(
-                last, BENEFICIARY_BANK_NAME.capitalize(), fed, OPERATIONS,
+                last, "Settled at Fedwire; credit to the supplier unconfirmed", fed, OPERATIONS,
                 f"Settled at the Fed (IMAD {fed.imad}); chase the beneficiary's bank with the "
                 "IMAD and OMAD; do not resend, the money has already left",
                 f"Your payment settled at the Federal Reserve at {when} New York time "
@@ -940,18 +942,27 @@ class MessageLab:
         if status == ReservationStatus.UNRESOLVED.value:
             if self.evidence(pay.uetr):
                 return Location(
-                    last, f"Not at the Fed ({CLEARER_NAME})", None, OPERATIONS,
-                    "Two approvers resolve on the evidence that it never executed; do not resend",
-                    "We have evidence this payment never reached the Federal Reserve. Two "
-                    "people are confirming it before your money is returned.",
+                    last, f"Not executed, on written evidence ({self.evidence(pay.uetr)})",
+                    None, OPERATIONS,
+                    "Two approvers resolve on the written evidence that it did not execute; "
+                    "do not resend",
+                    "We have written confirmation that this payment was not executed. Two "
+                    "people are checking it before your money is returned.",
                 )  # fmt: skip
+            # Review UX-1, finding UX-01: a missing Fed reference is evidence, not proof.
+            # The receipt may be late or lost, so the wording states only what is known.
+            seen = (
+                f"Last confirmed at our USD clearer ({CLEARER_NAME})"
+                if "CLEARER_ACCEPTED" in hops
+                else f"Sent to our USD clearer ({CLEARER_NAME}), not yet acknowledged"
+            )
             return Location(
-                last, f"Before the Fed, at our USD clearer ({CLEARER_NAME})", None, OPERATIONS,
-                f"No Fed reference (IMAD) exists, so it never reached the Fed; chase "
-                f"{CLEARER_NAME}; do not resend",
-                "Your payment has not reached the Federal Reserve. We are working with our "
-                "US dollar clearing bank. Your money is held, not lost, and will not be "
-                "sent twice.",
+                last, f"{seen}; Fedwire settlement unconfirmed", None, OPERATIONS,
+                f"No Fed reference (IMAD) received. Ask {CLEARER_NAME} whether it released "
+                "the payment to Fedwire and, if it did, for the IMAD; do not resend",
+                "Your payment was last confirmed at our US dollar clearing bank. We have no "
+                "confirmation from the Federal Reserve yet, and our payments team is tracing "
+                "it. Your money is held, not lost, and will not be sent twice.",
             )  # fmt: skip
         if status in (ReservationStatus.RESERVED.value, ReservationStatus.IN_FLIGHT.value):
             place = "At Talvane Bank" if last is None else f"With {CLEARER_NAME}"
