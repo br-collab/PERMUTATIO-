@@ -240,7 +240,7 @@ window.SNAPSHOT = {
    "outcome": "REQUIRES_HUMAN_GROUP_LIMIT",
    "payment_id": "PAY-BW-005",
    "reasons": [
-    "group outstanding 1092300.00 exceeds 1000000.00"
+    "this payment would bring group outstanding to 1092300.00, above the limit 1000000.00"
    ],
    "usd_equivalent": "305000.00"
   },
@@ -718,10 +718,10 @@ window.SNAPSHOT = {
   ],
   "payments": [
    {
-    "action": "No Fed reference (IMAD) exists, so it never reached the Fed; chase Ashgrove Clearing Bank; do not resend",
+    "action": "No Fed reference (IMAD) received. Ask Ashgrove Clearing Bank whether it released the payment to Fedwire and, if it did, for the IMAD; do not resend",
     "amount": "41250.75",
     "beneficiary": "Pellam Freight",
-    "client_text": "Your payment has not reached the Federal Reserve. We are working with our US dollar clearing bank. Your money is held, not lost, and will not be sent twice.",
+    "client_text": "Your payment was last confirmed at our US dollar clearing bank. We have no confirmation from the Federal Reserve yet, and our payments team is tracing it. Your money is held, not lost, and will not be sent twice.",
     "currency": "USD",
     "fed": null,
     "hops": [
@@ -730,7 +730,7 @@ window.SNAPSHOT = {
     ],
     "owner": "Payments operations",
     "payment_id": "PAY-SIM-E2E-00002",
-    "place": "Before the Fed, at our USD clearer (Ashgrove Clearing Bank)",
+    "place": "Last confirmed at our USD clearer (Ashgrove Clearing Bank); Fedwire settlement unconfirmed",
     "status": "UNRESOLVED"
    },
    {
@@ -751,7 +751,7 @@ window.SNAPSHOT = {
     ],
     "owner": "Payments operations",
     "payment_id": "PAY-SIM-E2E-00005",
-    "place": "The beneficiary's bank",
+    "place": "Settled at Fedwire; credit to the supplier unconfirmed",
     "status": "SETTLED"
    }
   ]

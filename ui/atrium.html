@@ -50,7 +50,17 @@
 .bubble.me { background: var(--select-bg); color: var(--select-ink); margin-left: 15%; }
 .limits li { margin-bottom: 4px; }
 .note { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
-@media (max-width: 860px) { .grid2, .ask { grid-template-columns: minmax(0, 1fr); } .head { grid-template-columns: minmax(0, 1fr); } .who { text-align: left; } }
+.todo { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.todo li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 15px; }
+.todo li b { font-weight: 700; }
+.step { font-size: 12px; color: var(--ink-2); display: block; margin-top: 4px; }
+@media (max-width: 860px) {
+  .grid2, .ask { grid-template-columns: minmax(0, 1fr); } .head { grid-template-columns: minmax(0, 1fr); } .who { text-align: left; }
+  /* Review UX-1, UX-02: on a phone the decisions come before the context. */
+  main.wrap { display: flex; flex-direction: column; }
+  main.wrap > .head { order: 1; } main.wrap > #pay { order: 2; } main.wrap > .grid2 { order: 3; }
+  main.wrap > #clock-sec { order: 4; } main.wrap > .ask { order: 5; } main.wrap > .foot { order: 6; }
+}
 </style>
 
 <div class="marker"><div class="wrap"><b>SIMULATOR, NO REAL MONEY, NOT A BANK.</b> Fictional bank, fictional client, synthetic data.</div></div>
@@ -63,11 +73,11 @@
 
 <main class="wrap">
   <div class="head">
-    <h1 id="headline">Good morning.</h1>
+    <div><h1 id="headline">Good morning.</h1><ul class="todo" id="todo" aria-label="Your next steps, in order"></ul></div>
     <div class="who"><b>Orvane Industries Group</b>Large multinational corporate (LMNC), J. Moreau, group treasury approver (sample user)</div>
   </div>
 
-  <section aria-labelledby="rw">
+  <section id="clock-sec" aria-labelledby="rw">
     <h2 id="rw" class="sub" style="margin-bottom:6px">Today's cut-offs, New York time, for the rails your payments use</h2>
     <div class="runway" id="runway" role="img" aria-label="Timeline of payment cut-offs today by currency"></div>
     <div class="cap" id="runway-cap"></div>
@@ -86,13 +96,13 @@
     </section>
   </div>
 
-  <section class="panel" style="margin-top:18px" aria-labelledby="pay-h">
+  <section class="panel" id="pay" style="margin-top:18px" aria-labelledby="pay-h">
     <h2 id="pay-h">Payments today</h2>
     <div class="scroll"><table class="stack">
       <thead><tr><th>Payment</th><th>Amount</th><th>Disposition and why</th><th>Status</th><th>Action</th></tr></thead>
       <tbody id="payments"></tbody>
     </table></div>
-    <p class="note">You keyed none of these, so you may check any of them. A payment can never be approved by the person who entered it.</p>
+    <p class="note">Eligibility is shown on each payment. The person who entered a payment can never approve it; your checker entitlement for each entity and amount is sample data until Phase B.</p>
   </section>
 
   <div class="ask" id="ask">
@@ -134,8 +144,17 @@
   const gbp = firstClose(routes["Orvane UK, GBP via CHAPS"].legs);
   const mine = ["Orvane, USD wire via Fedwire", "Orvane, EUR leg via CLS", "Orvane UK, GBP via CHAPS"].flatMap(n => routes[n].legs);
   const next = firstClose(mine.filter(l => l.window.startsWith("CLIENT_CUTOFF")));
-  document.getElementById("headline").textContent =
-    `${approvals.length + indeterminate.length + toRelease.length} payments need you. Your ${next.window.slice(-3)} cut-off is in ${until(next.deadline_utc).replace(" left", "")}.`;
+  // Review UX-1, UX-02: lead with the one action and its own deadline, not a count.
+  const cutoffOf = (d) => routes[routeFor[d.payment_id]].legs.find(l => l.window.startsWith("CLIENT_CUTOFF"));
+  const first = approvals[0], rel = toRelease[0], unknown = indeterminate[0];
+  document.getElementById("headline").textContent = first
+    ? `One approval due by ${time(cutoffOf(first).deadline_utc)} New York.`
+    : `Nothing needs your approval. Your next cut-off is ${time(next.deadline_utc)} New York.`;
+  document.getElementById("todo").innerHTML = [
+    first && [chip("HOLD", "hold"), `<b>Approve</b> ${esc(first.currency)} ${esc(short(first.amount))} to ${esc(first.beneficiary)} by ${esc(time(cutoffOf(first).deadline_utc))} New York (${esc(until(cutoffOf(first).deadline_utc))}).`],
+    rel && [chip("PASS", "pass"), `<b>Release</b> ${esc(rel.currency)} ${esc(short(rel.amount))} to ${esc(rel.beneficiary)} by ${esc(time(cutoffOf(rel).deadline_utc))} New York.`],
+    unknown && [chip("INDETERMINATE", "unknown"), `<b>Leave alone:</b> ${esc(unknown.currency)} ${esc(short(unknown.amount))} to ${esc(unknown.beneficiary)} is under investigation. Do not resend.`],
+  ].filter(Boolean).map(([c, txt]) => `<li>${c}<span>${txt}</span></li>`).join("");
 
   const tiles = [
     [approvals.length, "To approve", "hold", `Checker and second channel. Oldest 47 min (sample).`],
@@ -145,11 +164,13 @@
   document.getElementById("tiles").innerHTML = tiles.map(([n, t, k, r]) =>
     `<div class="tile ${k}"><div class="n num">${esc(n)}</div><div class="t">${esc(t)}</div><div class="r">${esc(r)}</div></div>`).join("");
 
+  // Review UX-1, UX-03: this bar answers one question only, group exposure. The per-payment
+  // ceiling is a different test and is shown on the payment it applies to.
   const g = S.groups[GROUP], used = Number(g.used_usd), lim = Number(g.limit_usd), ceil = Number(g.ceiling_usd);
-  document.getElementById("meter").innerHTML = `<h2 style="font-size:15px">Group limit, all entities and currencies</h2>
-    <div class="track" role="img" aria-label="USD ${short(used)} of ${short(lim)} used"><div class="fill" style="width:${(used / lim * 100).toFixed(1)}%"></div><div class="tick" style="left:${(ceil / lim * 100).toFixed(1)}%"></div></div>
-    <div class="row"><span class="num">USD ${esc(short(used))} reserved of ${esc(short(lim))}</span><span>Orange mark: USD ${esc(short(ceil))} per-payment ceiling</span></div>
-    <p class="note">Payments to the same supplier across currencies and entities count together over 24 hours.</p>`;
+  document.getElementById("meter").innerHTML = `<h2 style="font-size:15px">Group exposure, all entities and currencies</h2>
+    <div class="track" role="img" aria-label="USD ${short(used)} outstanding of a ${short(lim)} group limit"><div class="fill" style="width:${(used / lim * 100).toFixed(1)}%"></div></div>
+    <div class="row"><span class="num">USD ${esc(short(used))} outstanding of a USD ${esc(short(lim))} group limit</span></div>
+    <p class="note">Room here does not mean a payment can go. Each payment is also tested against the USD ${esc(short(ceil))} per-payment ceiling, counting payments to the same supplier across currencies and entities over 24 hours; that test is shown on the payment.</p>`;
 
   // Accounts: settled cash is the only available figure.
   const label = { RESERVED: "Reserved for payments", TOKEN_TRANSFER: "Tokenized deposit in transfer", REDEMPTION_PENDING: "Fund redemption pending", REDEMPTION_RECEIVABLE: "Fund redemption receivable", BLOCKED: "Blocked", IN_FLIGHT: "In flight", UNRESOLVED: "Unresolved" };
@@ -165,22 +186,26 @@
   }).join("");
 
   // Payments with disposition, reasons and route status.
-  document.getElementById("payments").innerHTML = decisions.map(d => {
+  // Rows in the same order as the steps above: approve, release, then leave alone.
+  const rank = (d) => d.outcome === "REQUIRES_CHECKER_AND_SECOND_CHANNEL" ? 0 : resv[d.payment_id]?.status === "RESERVED" ? 1 : 2;
+  document.getElementById("payments").innerHTML = [...decisions].sort((a, b) => rank(a) - rank(b)).map(d => {
     const [word, kind, plain] = disposition(d.outcome);
     const r = resv[d.payment_id];
     const st = r ? (STATUS[r.status] || [r.status, "unknown"]) : ["NOT RESERVED", "unknown"];
     const route = routes[routeFor[d.payment_id]];
     const rc = route ? ROUTE[route.status] : null;
-    const action = kind === "hold" ? `<button type="button">Approve as checker</button>`
-      : r?.status === "UNRESOLVED" ? `<button class="ghost" type="button">Open case</button>`
+    const action = kind === "hold" ? `<button type="button">Approve as checker, step 1 of 2</button><span class="step">You are an eligible checker: you did not enter this payment (sample entitlement). Independent confirmation on a second channel is also required before it is reserved.</span>`
+      : r?.status === "UNRESOLVED" ? `<button class="ghost" type="button">View existing case</button><span class="step">A case is already open. Do not resend.</span>`
       : r?.status === "RESERVED" ? `<button type="button">Release</button>` : "";
+    const m = d.measures || {};
+    const linked = kind === "hold" && m.linked_total_usd ? `<div class="why"><b>Linked payments USD ${esc(short(m.linked_total_usd))} of a USD ${esc(short(m.ceiling_usd))} per-payment ceiling.</b></div>` : "";
     const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     const fmt = (s) => s.replace(/\b\d{5,}\.\d{2}\b/g, (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 }));
     const why = (kind === "pass" ? d.reasons.map(cap) : [plain, ...d.reasons.map(cap)]).map(fmt).map(esc).join(". ");
     return `<tr><td data-l="Payment"><b>${esc(d.beneficiary)}</b><div class="why">${esc(d.memo)}, ${esc(d.payment_id)}</div></td>
       <td data-l="Amount" class="num">${esc(money(d.amount, d.currency))}<div class="why">USD ${esc(short(d.usd_equivalent))} equivalent</div></td>
-      <td data-l="Disposition">${chip(word, kind)}<div class="why">${why}.</div></td>
-      <td data-l="Status">${chip(st[0], st[1])}${rc ? `<div class="why">${esc(routeFor[d.payment_id].split(" via ")[1])} route ${esc(rc[0].toLowerCase())}</div>` : ""}</td>
+      <td data-l="Disposition">${chip(word, kind)}${linked}<div class="why">${why}.</div></td>
+      <td data-l="Status">${chip(st[0], st[1])}${rc ? `<div class="why">${esc(routeFor[d.payment_id].split(" via ")[1])} route ${esc(rc[0].toLowerCase())}${route.status === "NOT_REACHABLE" ? "; no alternative route selected yet" : ""}</div>` : ""}</td>
       <td data-l="Action"><div class="actions">${action}</div></td></tr>`;
   }).join("");
 
@@ -240,6 +265,6 @@
   const ro = new ResizeObserver(draw); ro.observe(el);
   const cls = legs.CLS_PAYIN_USD_EUR;
   document.getElementById("runway-cap").innerHTML =
-    `<span>${chip("REACHABLE", "pass")} still open</span><span>Instant rails (FedNow, SEPA Instant, Faster Payments) are open all day</span><span>${chip("NOT REACHABLE", "block")} CLS pay-in closed at ${esc(time(cls.deadline_utc))}, so EUR goes by T2</span><span>${chip("UNRESOLVED", "unknown")} EURO1 window not verified, treated as closed</span>`;
+    `<span>${chip("REACHABLE", "pass")} still open</span><span>Instant rails (FedNow, SEPA Instant, Faster Payments) are open all day</span><span>${chip("NOT REACHABLE", "block")} CLS pay-in closed at ${esc(time(cls.deadline_utc))}. T2 is open until ${esc(time(legs.T2.deadline_utc))} as an alternative; no route is selected for the EUR payment yet</span><span>${chip("UNRESOLVED", "unknown")} EURO1 window not verified, treated as closed</span>`;
 }
 </script>

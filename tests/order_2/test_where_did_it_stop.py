@@ -66,9 +66,12 @@ def test_p2_no_fed_reference_means_chase_the_clearer() -> None:
     here = lab.where(pay)
     assert lab.status(pay) == "UNRESOLVED"
     assert here.fed is None
-    assert "Before the Fed" in here.place
-    assert "chase" in here.action and "do not resend" in here.action
-    assert "has not reached the Federal Reserve" in here.client_text
+    assert "Last confirmed at our USD clearer" in here.place
+    assert "Fedwire settlement unconfirmed" in here.place
+    assert "whether it released" in here.action and "do not resend" in here.action
+    # UX-01: a missing receipt is evidence, not proof; the client is told only what is known.
+    assert "no confirmation from the Federal Reserve" in here.client_text
+    assert "never" not in here.client_text.lower().replace("will not be sent twice", "")
     assert "held, not lost" in here.client_text
     retry = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", str(AMOUNT), "USD", replaces=pay)
     assert retry.outcome == "REFUSED_ORIGINAL_UNRESOLVED"
@@ -106,7 +109,7 @@ def test_p4_a_fed_reference_settles_finally_and_points_at_the_beneficiary_bank()
     here = lab.where(pay)
     assert lab.status(pay) == "SETTLED"  # silence after the Fed is not UNRESOLVED
     assert here.fed == fed
-    assert "beneficiary's bank" in here.place.lower()
+    assert here.place == "Settled at Fedwire; credit to the supplier unconfirmed"
     assert fed.imad in here.action and "do not resend" in here.action
     assert "settled at the Federal Reserve" in here.client_text and fed.imad in here.client_text
     retry = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", str(AMOUNT), "USD", replaces=pay)
@@ -213,8 +216,8 @@ def test_p9_live_demo_pays_once_wherever_it_breaks(break_at: str, cents: int) ->
 def test_p9_the_two_break_points_stop_in_different_places() -> None:
     late = run_live("Corbel Packaging", "75000", break_at="beneficiary-bank")
     early = run_live("Corbel Packaging", "75000", break_at="clearer")
-    assert "beneficiary" in str(late["stopped_at"]).lower()
-    assert "Before the Fed" in str(early["stopped_at"])
+    assert "Settled at Fedwire" in str(late["stopped_at"])
+    assert "Fedwire settlement unconfirmed" in str(early["stopped_at"])
 
 
 def test_p9_an_unknown_break_point_is_refused() -> None:
@@ -247,8 +250,8 @@ def test_p10_the_operator_picture_shows_both_sides_of_the_fed_and_the_client_fil
     snapshot = module.build()
     rows = snapshot["where"]["payments"]
     assert [r["fed"] is None for r in rows] == [True, False]
-    assert "Before the Fed" in rows[0]["place"] and rows[0]["status"] == "UNRESOLVED"
-    assert "beneficiary" in rows[1]["place"].lower() and rows[1]["status"] == "SETTLED"
+    assert "unconfirmed" in rows[0]["place"] and rows[0]["status"] == "UNRESOLVED"
+    assert "Settled at Fedwire" in rows[1]["place"] and rows[1]["status"] == "SETTLED"
     assert rows[1]["fed"]["imad"] in rows[1]["client_text"]
     client = json.dumps(module.client_view(snapshot))
     assert "where" not in json.loads(client) and "IMAD" not in client

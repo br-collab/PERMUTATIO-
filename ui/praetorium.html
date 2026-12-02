@@ -46,6 +46,17 @@
 .hops span.on { border-color: var(--brand); color: var(--ink); font-weight: 600; }
 .said { border-left: 3px solid var(--brand); padding-left: 10px; font-size: 14px; }
 .rhythm { background: var(--brand-deep); color: var(--on-brand); font-size: 13px; padding-block: 10px; margin-top: 24px; }
+.scen { display: inline-block; font-size: 12px; font-weight: 600; border: 1px dashed var(--line); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+.proj { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: 8px; margin: 6px 0; }
+.proj div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.proj b { display: block; font: 700 20px/1.1 "Inter Tight", sans-serif; }
+.proj span { font-size: 12px; color: var(--ink-2); }
+@media (max-width: 860px) {
+  /* Review UX-1, phone: the escalated decision before the rest of the agenda. */
+  main.wrap { display: flex; flex-direction: column; }
+  main.wrap > .head { order: 1; } main.wrap > #escalated { order: 2; margin-bottom: 16px; } main.wrap > * { order: 3; }
+  main.wrap > .foot { order: 4; }
+}
 @media (max-width: 860px) { .grid2 { grid-template-columns: minmax(0, 1fr); } .head { grid-template-columns: minmax(0, 1fr); } .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .liq .row { grid-template-columns: 3em minmax(0, 1fr); } .liq .v { grid-column: 2; text-align: left; } }
 </style>
 
@@ -88,10 +99,10 @@
   </div>
 
   <section class="panel" style="margin-top:18px" aria-labelledby="w-h">
-    <h2 id="w-h">Silent payments: where did each one stop?</h2>
+    <h2 id="w-h">Silent payments: where was each one last confirmed? <span class="scen" id="w-when"></span></h2>
     <p class="sub" id="w-sub"></p>
     <div class="scroll"><table class="stack">
-      <thead><tr><th>Payment</th><th>Hops proven</th><th>Stopped</th><th>Next step</th><th>What the client is told</th></tr></thead>
+      <thead><tr><th>Payment</th><th>What we know</th><th>Hops confirmed</th><th>Next step</th><th>What the client is told</th></tr></thead>
       <tbody id="where"></tbody>
     </table></div>
   </section>
@@ -124,7 +135,7 @@
 
   // Decisions the engine handed to humans, plus one policy decision and one frozen by an unverified source.
   const q = [
-    { id: "D1", title: `Raise the Brightwell Tools group limit to USD 1.5m, or hold ${by["BW-005"].beneficiary}`, who: "Commercial coverage head (sample)", d: by["BW-005"], age: 52, due: "Today", policy: true },
+    { id: "D1", title: `Raise the Brightwell Tools group limit to USD 1.5m, or hold ${by["BW-005"].beneficiary}`, who: "Commercial coverage head (sample)", d: by["BW-005"], age: 52, due: "Overdue", policy: true },
     { id: "D2", title: `Release Orvane EUR ${short(by["OR-002"].amount)} to ${by["OR-002"].beneficiary}`, who: "Client checker plus second channel", d: by["OR-002"], age: 0.8, dueLeg: legOf("Orvane, EUR leg via CLS", "CLIENT_CUTOFF_EUR") },
     { id: "D3", title: `Approve Quillfern USD ${short(by["QF-001"].amount)} fund subscription`, who: "Institutional desk, two officers", d: by["QF-001"], age: 0.5, dueLeg: legOf("Orvane, USD wire via Fedwire", "CLIENT_CUTOFF_USD") },
     { id: "D4", title: `Approve Brightwell USD ${short(by["BW-004"].amount)} to ${by["BW-004"].beneficiary}`, who: "Client checker plus second channel", d: by["BW-004"], age: 1.2, dueLeg: legOf("Orvane, USD wire via Fedwire", "CLIENT_CUTOFF_USD") },
@@ -135,22 +146,31 @@
   document.getElementById("queue").innerHTML = q.map(x => {
     const ev = x.frozen ? `<span class="src">Source unverified: ${esc(x.frozen.window)} window, ${esc(x.frozen.reason)}</span>`
       : `${chip(disposition(x.d.outcome)[0], disposition(x.d.outcome)[1])} <span class="sub">${esc(fmt(x.d.reasons[0]))}</span>`;
-    const due = x.dueLeg ? `${time(x.dueLeg.deadline_utc)} NY<div class="sub">${esc(until(x.dueLeg.deadline_utc))}</div>` : esc(x.due);
+    const due = x.dueLeg ? `${time(x.dueLeg.deadline_utc)} NY<div class="sub">${esc(until(x.dueLeg.deadline_utc))}</div>`
+      : x.due === "Overdue" ? `Overdue<div class="sub">${esc(Math.round(x.age - 48))}h past the 48-hour rule</div>` : esc(x.due);
     return `<tr><td data-l="ID">${esc(x.id)}</td><td data-l="Decision">${esc(x.title)}<div class="sub">Open ${x.age >= 1 ? Math.round(x.age) + "h" : Math.round(x.age * 60) + " min"} (sample)</div></td>
       <td data-l="Brought by">${esc(x.who)}</td><td data-l="Evidence">${ev}</td><td data-l="Due" class="num">${due}</td><td data-l="Status">${status(x)}</td></tr>`;
   }).join("");
 
-  const e = q[0], g = S.groups["SIM-GRP-BRIGHTWELL"];
+  // Review UX-1, UX-04: current, requested and projected side by side; the breach is prospective.
+  const e = q[0], g = S.groups["SIM-GRP-BRIGHTWELL"], em = e.d.measures;
+  const over = Number(em.group_outstanding_usd) - Number(em.group_limit_usd);
   document.getElementById("escalated").innerHTML = `
     <h2>${esc(e.id)}: Brightwell Tools group limit ${chip("ESCALATED", "block")}</h2>
-    <p class="meta">Brought by ${esc(e.who)}. Authority: credit committee delegate. Open ${e.age}h, past the 48-hour rule, escalated to the head of transaction banking.</p>
+    <p class="meta">Brought by ${esc(e.who)}. Decision owner: credit committee delegate (sample). Decide by: now; open ${e.age}h, past the 48-hour rule, escalated to the head of transaction banking.</p>
     <h3>What the engine did</h3>
-    <p>${esc(fmt(e.d.reasons[0]))}. The ${esc(money(e.d.amount, e.d.currency))} payment to ${esc(e.d.beneficiary)} was not reserved and nothing was posted. Brightwell has USD ${esc(short(g.used_usd))} in use of a USD ${esc(short(g.limit_usd))} limit.</p>
+    <div class="proj">
+      <div><span>In use now</span><b class="num">USD ${esc(short(g.used_usd))}</b></div>
+      <div><span>This payment</span><b class="num">USD ${esc(short(e.d.amount))}</b></div>
+      <div><span>Projected if approved</span><b class="num">USD ${esc(short(em.group_outstanding_usd))}</b></div>
+      <div><span>Group limit</span><b class="num">USD ${esc(short(em.group_limit_usd))}</b></div>
+    </div>
+    <p>No limit has been breached. Approving the ${esc(money(e.d.amount, e.d.currency))} payment to ${esc(e.d.beneficiary)} would take Brightwell USD ${esc(short(over))} over its limit, so the engine did not reserve it and nothing was posted.</p>
     <h3>Options</h3>
     <ul><li>A. Raise the commercial group limit to USD 1.5m for 30 days, with the per-payment ceiling unchanged at USD ${esc(short(g.ceiling_usd))}.</li>
-    <li>B. Keep the limit. The client pays Northfield Electric tomorrow after today's payments settle.</li></ul>
+    <li>B. Keep the limit and reassess when outstanding payments settle. At least USD ${esc(short(over))} of today's outstanding payments must settle before this payment fits.</li></ul>
     <h3>Recommendation</h3>
-    <p class="rec">B. The client's settled cash covers the payment, but the limit exists to cap unattended exposure. Tomorrow costs the client one day; raising a limit on demand teaches the opposite.</p>
+    <p class="rec">B. The client's settled cash covers the payment, but the limit exists to cap unattended exposure. Waiting for settlement likely costs the client a day; raising a limit on demand teaches the opposite.</p>
     <h3>Cost of waiting</h3>
     <p>The retrofit deposit misses today. Every further day the client routes around the limit by phone, which is the behaviour the limit is meant to stop.</p>
     <p><button type="button">Record this decision</button> <span class="sub">Recorded with its inputs, approver and evidence; replays from the record.</span></p>`;
@@ -192,14 +212,17 @@
 
   // ORDER PERMUTATIO-2: the Fed's reference decides which side of Fedwire a silent payment is on.
   const W = S.where, HOP = { SENT: "Talvane", CLEARER_ACCEPTED: "USD clearer", FED_SETTLED: "Fedwire", BENEFICIARY_CREDITED: "Beneficiary's bank" };
-  document.getElementById("w-sub").textContent = `As of ${time(W.as_of_utc)} New York, after Fedwire's cut-off. No Fed reference means it never reached the Fed: chase the clearer. A Fed reference means the money left, finally: chase the beneficiary's bank.`;
+  // Review UX-1, UX-01: this panel is a separate end-of-day scenario with its own clock, and a
+  // missing Fed reference is shown as missing evidence, not as proof of where the money is.
+  document.getElementById("w-when").textContent = `Scenario at ${time(W.as_of_utc)} New York`;
+  document.getElementById("w-sub").textContent = `A separate scenario after Fedwire's cut-off; the rest of this page is as of ${time(S.as_of_utc)}. With a Fed reference, the money has left Talvane and settlement is final: chase the beneficiary's bank. Without one, there is no evidence it reached the Fed: ask the clearer and say only what is confirmed. Neither case is ever resent.`;
   document.getElementById("where").innerHTML = W.payments.map(p => {
     const ladder = W.hops_in_order.map(h => `<span class="${p.hops.includes(h) ? "on" : ""}">${p.hops.includes(h) ? "\u2713 " : ""}${esc(HOP[h])}</span>`).join("");
     const ref = p.fed ? `<div class="sub">IMAD ${esc(p.fed.imad)}<br>settled ${esc(time(p.fed.at))} NY</div>` : `<div class="sub">No Fed reference</div>`;
     const k = (PX.STATUS[p.status] || [p.status, "unknown"]);
     return `<tr><td data-l="Payment"><b>${esc(p.payment_id)}</b><div class="sub">${esc(money(p.amount, p.currency, 2))} to ${esc(p.beneficiary)}</div>${chip(k[0], k[1])}</td>
-      <td data-l="Hops proven"><div class="hops">${ladder}</div>${ref}</td>
-      <td data-l="Stopped">${esc(p.place)}</td>
+      <td data-l="What we know"><b>${esc(p.place)}</b></td>
+      <td data-l="Hops confirmed"><div class="hops">${ladder}</div>${ref}</td>
       <td data-l="Next step"><b>${esc(p.owner)}</b><div class="sub">${esc(cap(p.action))}</div></td>
       <td data-l="Client is told"><div class="said">${esc(p.client_text)}</div></td></tr>`;
   }).join("");

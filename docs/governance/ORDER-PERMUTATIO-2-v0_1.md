@@ -18,7 +18,7 @@
 Until this order, PERMUTATIO treated "the street" as one black box. When a payment went silent past Fedwire's cut-off, it said *that* the payment was silent (UNRESOLVED), never *where*. Bill's incident shows the location is the whole diagnosis:
 
 * Fedwire Funds is an RTGS system: a payment the Fed accepts is settled between the banks, and that settlement is final. Its receipt is the IMAD and OMAD.
-* **No Fed reference** means the payment never reached the Fed. It stopped at an earlier hop, here the USD clearer. The money has not left; the right action is to chase the clearer.
+* **No Fed reference** means there is no evidence the payment reached the Fed. Most likely it stopped at an earlier hop, here the USD clearer, and the right action is to chase the clearer. It is evidence, not proof: the receipt can be late or lost, which is why P7 exists. (Amended 2 Dec 2026 after review UX-1, finding UX-01: the screens and the client wording now say only what is confirmed.)
 * **A Fed reference** with no credit to the supplier means the money left finally. The problem is at the beneficiary's bank; a resend would pay twice, and calling the payment "not executed" would be false.
 
 The two cases need opposite actions, so the system must tell them apart from evidence, not from a person's memory.
