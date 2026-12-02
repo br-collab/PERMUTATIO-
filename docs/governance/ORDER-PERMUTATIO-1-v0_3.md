@@ -1,7 +1,8 @@
-# ORDER PERMUTATIO-1: the messages, v0.2
+# ORDER PERMUTATIO-1: the messages, v0.3
 
 **Status:** ISSUED for build. Bill approved the draft, including decisions M1 to M5 as recommended, on 1 Dec 2026, 23:19 US Eastern.
-**Version history:** v0.1 drafted 1 Dec 2026. v0.2 issued on approval; text unchanged apart from status.
+**Version history:** v0.1 drafted 1 Dec 2026. v0.2 issued on approval; text unchanged apart from status. v0.3, 2 Dec 2026: ADR-002 folded in as WP9 (decision V2), and the as-built record added (Section 10).
+**Build status:** BUILT on 2 Dec 2026, except test 12 (schema validation), which waits for the official schema files (decision M1). Bill's message of 2 Dec 2026 at 07:28 ("Approved to build with Python") was taken as approving ADR-002 decisions V1 to V3 as recommended, since the build was to include them; overturn here if that reading was wrong.
 **Drafted:** 012330R DEC 26 (Tue 1 Dec 2026, 23:30 US Eastern).
 **Author:** Claude. **Builder:** Claude. **Merges:** automated once CI is green (standing instruction from Bill, 1 Dec 2026). **Verifies:** Claude.
 **Governing document:** PERMUTATIO-POL-001 v0.12, especially rules B4 (position states), B14 (simulator marker), B17 (double entry), B18 (append-only record), B20 (payment and obligation identity, no replacement while unresolved), B22 (deterministic decisions).
@@ -117,6 +118,13 @@ A deterministic, seeded responder plays the other banks and market infrastructur
 
 Export lifecycle events into the UI snapshot so ATRIUM **Cases** and **Search** and PRAETORIUM **Exceptions** run on message history instead of sample data (UX-0 Phase B).
 
+### WP9. Value dates and settlement cycles (from ADR-002, decision V2)
+
+1. Settlement cycles are versioned reference data per product and market, with effective dates. T+0 is cycle 0.
+2. One value-date function returns a business day on every calendar involved, and fails closed.
+3. Every posting carries a value date as well as its booking time; positions can be read as of any value date (the cash ladder). Money arriving with a future value date is not available until that date.
+4. Two-leg settlement (PvP, DvP) posts every leg or none.
+
 ## 5. Out of scope (later orders)
 
 Rail-specific gates and scheme rules, sanctions and fraud screening, FX execution, sweeps and the forecasting model, agents and the release engine, the correspondent platform, any real network.
@@ -159,3 +167,31 @@ Each test asserts the outcome and its side effects: postings balanced per entity
 | M3 | No IBANs. Accounts use proprietary `SIM-` identifiers inside the standard's "other" account field | Approve. A well-formed synthetic IBAN can collide with a real account; a `SIM-` identifier cannot |
 | M4 | Every bank-to-bank message carries a Business Application Header | Approve. It is how real networks name sender and receiver, and duplicate detection uses it |
 | M5 | Structured postal addresses only, stricter than the market's hybrid option | Approve. Simpler, and it is where the market is going |
+
+## 9. Tests added by WP9
+
+19. A trade the day before a holiday in one currency only gets a value date that is a business day in both.
+20. The EU and UK securities cycle changes from T+2 to T+1 on 11 October 2027 by data alone.
+21. T+0, T+1 and T+2 run through one function; a property test (1,000 examples) always lands on a joint business day.
+22. A two-leg settlement with one bad leg posts nothing.
+23. Cash with a future value date is not available today.
+24. The cash ladder equals settled cash plus every posting dated on or before each day.
+
+## 10. As built (2 Dec 2026)
+
+| Item | Where | State |
+|---|---|---|
+| Message model, render and parse (WP1, WP2, WP7) | `permutatio/messages/model.py` | Built. Versions pinned in `VERSIONS`, still to be confirmed (M2) |
+| Identity, duplicates, orphans (WP3) | `permutatio/messages/lab.py` | Built |
+| Lifecycle drives the books (WP4) | `permutatio/messages/lab.py`, `permutatio/reservations.py` | Built. Reservation transitions now move the money between position states in the same transaction, and IN_FLIGHT to RELEASED is allowed for a definitive rejection only |
+| Street responder (WP5) | `permutatio/messages/lab.py` | Built: settle, reject, silence, late settlement after cancellation, returns, duplicates, early status |
+| Client reporting (WP6) | `permutatio/messages/lab.py` | Built: `camt.053` and `camt.054`, reconciled to the ledger |
+| Feed the screens (WP8) | | Not yet: the screens still read the PERMUTATIO-0 snapshot. Next, with UX-0 Phase B |
+| Value dates and cycles (WP9) | `permutatio/settlement.py`, `data/settlement_cycles.json`, `permutatio/ledger.py` | Built |
+| Demo day | `permutatio/cli.py`, `.github/workflows/demo-day.yml` | Built |
+| Tests | `tests/order_1/` | 17 of 18 order tests pass; test 12 is a strict expected failure until M1 is met. WP9 tests 19 to 24 and the demo test pass |
+
+**Limits of this build, stated plainly:**
+- The lab runs one entity and currency (Talvane Bank, N.A., USD) against a scripted street. Cross-currency and multi-entity message flows come with the rails and FX orders.
+- The XML follows ISO 20022 element names for the main paths but is not yet proven against the official schemas.
+- The simulator marker travels in supplementary data and an XML comment, which a real network would not carry; that is deliberate.

@@ -1,0 +1,18 @@
+{
+  "version": "CYC-2026-12-02",
+  "effective_from": "2026-12-02",
+  "note": "Settlement cycles as data (ADR-002). cycle_days is the number of joint business days after the trade date. SOURCED rows cite the regulator; CONVENTION rows are market practice, not law; POLICY rows are the simulated bank's own choice; SYNTHETIC rows are fictional fund terms. A switch such as EU and UK T+1 is a dated row, never a code change.",
+  "cycles": [
+    {"product": "FX_SPOT", "market": "EUR/USD", "cycle_days": 2, "calendars": ["USD_FED", "EUR_TARGET"], "effective_from": "2000-01-01", "effective_to": null, "status": "CONVENTION", "source": "Market convention for spot FX"},
+    {"product": "FX_SPOT", "market": "GBP/USD", "cycle_days": 2, "calendars": ["USD_FED", "GBP_UK"], "effective_from": "2000-01-01", "effective_to": null, "status": "CONVENTION", "source": "Market convention for spot FX"},
+    {"product": "FX_SPOT", "market": "EUR/GBP", "cycle_days": 2, "calendars": ["EUR_TARGET", "GBP_UK"], "effective_from": "2000-01-01", "effective_to": null, "status": "CONVENTION", "source": "Market convention for spot FX"},
+    {"product": "SECURITIES", "market": "EU", "cycle_days": 2, "calendars": ["EUR_TARGET"], "effective_from": "2014-10-06", "effective_to": "2027-10-10", "status": "SOURCED", "source": "https://finance.ec.europa.eu/news/shorter-settlement-cycle-2025-07-03_en"},
+    {"product": "SECURITIES", "market": "EU", "cycle_days": 1, "calendars": ["EUR_TARGET"], "effective_from": "2027-10-11", "effective_to": null, "status": "SOURCED", "source": "https://finance.ec.europa.eu/news/shorter-settlement-cycle-2025-07-03_en"},
+    {"product": "SECURITIES", "market": "UK", "cycle_days": 2, "calendars": ["GBP_UK"], "effective_from": "2014-10-06", "effective_to": "2027-10-10", "status": "SOURCED", "source": "https://www.fca.org.uk/markets/about-t1-settlement"},
+    {"product": "SECURITIES", "market": "UK", "cycle_days": 1, "calendars": ["GBP_UK"], "effective_from": "2027-10-11", "effective_to": null, "status": "SOURCED", "source": "https://www.fca.org.uk/markets/about-t1-settlement"},
+    {"product": "MMF_DEALING", "market": "SIM-TAM-USD-GOV", "cycle_days": 0, "calendars": ["USD_FED"], "effective_from": "2026-12-01", "effective_to": null, "status": "SYNTHETIC", "source": "Fictional fund terms"},
+    {"product": "MMF_DEALING", "market": "SIM-TAM-IE-EUR-LIQ", "cycle_days": 1, "calendars": ["EUR_TARGET"], "effective_from": "2026-12-01", "effective_to": null, "status": "SYNTHETIC", "source": "Fictional fund terms"},
+    {"product": "ON_US_TRANSFER", "market": "ANY", "cycle_days": 0, "calendars": [], "effective_from": "2026-12-01", "effective_to": null, "status": "POLICY", "source": "docs/reference/RAIL-HOURS.md RH-ONUS"},
+    {"product": "ON_US_TOKEN", "market": "ANY", "cycle_days": 0, "calendars": [], "effective_from": "2026-12-01", "effective_to": null, "status": "POLICY", "source": "docs/reference/RAIL-HOURS.md RH-ONUS-TOKEN"}
+  ]
+}

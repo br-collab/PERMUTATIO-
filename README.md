@@ -17,6 +17,20 @@ The Romans had a word for moving money without moving coins. As quoted by the Fe
 
 Two thousand years later the paper is ISO 20022 messages and the place to place is Fedwire, T2, CHAPS and CLS. The problem is the same: the money has to arrive, on time, once, in the right books.
 
+## Try it in two minutes
+
+Requires Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
+
+```bash
+git clone https://github.com/br-collab/PERMUTATIO-.git && cd PERMUTATIO-
+uv sync
+uv run permutatio demo --out demo-out
+```
+
+The demo runs one scripted business day through the real engine and narrates it: payments instructed (`pain.001`), reserved against settled cash, a payment above the ceiling held for a checker, payments sent (`pacs.008`), one settled (`pacs.002` ACSC), one rejected (RJCT), one gone silent past Fedwire's cut-off and refused a replacement, a cancellation confirmed by the street (`camt.029`) but resolved only by two different people, then the end-of-day statement (`camt.053`) reconciled to the ledger and the whole day replayed from the message log. Every message is written to `demo-out/` as ISO 20022 XML. The command exits non-zero if anything fails to reconcile, balance or replay.
+
+No install? Open the repository's **Actions** tab, choose **demo-day**, then **Run workflow**. The story appears in the run summary and the messages download as an artifact.
+
 ## Status
 
 Built in orders, each with must-fail tests. This README is the authoritative list of what exists.
@@ -25,7 +39,7 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 |---|---|---|
 | **PERMUTATIO-0** | The books, the accounts and the clock | **Built** |
 | **PERMUTATIO-UX-0** | ATRIUM (client portal) and PRAETORIUM (bank operating picture) | **Phase A built**: screens on engine data, no live actions. Phase B not built |
-| PERMUTATIO-1 | The messages: ISO 20022 `pain`, `pacs`, `camt`, the payment lifecycle and settlement postings | **Order issued, tests written** (`tests/order_1/`, expected failures). Not built |
+| **PERMUTATIO-1** | The messages: ISO 20022 `pain`, `pacs`, `camt`, the payment lifecycle, settlement postings, statements; plus value dates and settlement cycles (ADR-002) | **Built**, except schema validation, which waits for the official schema files (decision M1) |
 | Later | Rails and the rail gate, sanctions and fraud screening, FX execution, sweeps and the forecasting model, agents and the release engine, the correspondent platform | Not built |
 
 ### Built in PERMUTATIO-0
@@ -45,9 +59,24 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 | Institutional unattended release disabled | `data/limits.json`, `permutatio/reservations.py` | B21 |
 | Every decision recorded with its inputs; replay re-decides from recorded values and fails loudly on any difference | `permutatio/record.py` | B18, B22 |
 
+### Built in PERMUTATIO-1
+
+| Capability | Where |
+|---|---|
+| Typed ISO 20022 messages (`pain.001`, `pacs.008`, `pacs.002`, `pacs.004`, `camt.056`, `camt.029`, `camt.054`, `camt.053`) with a business header, rendered to XML and parsed back from one field list | `permutatio/messages/model.py` |
+| Fail-closed data rules: structured addresses only, no rounding of excess decimals, no truncation, a conservative character set, test BICs and `SIM-` accounts only | `permutatio/messages/model.py` |
+| One UETR per payment; duplicate messages recorded once; a second send of the same UETR refused; a status that arrives early held, then applied once | `permutatio/messages/lab.py` |
+| The ledger moves with the street's answers, in one transaction: sent, settled, rejected, silent past the rail's deadline (UNRESOLVED), returned; unmatched returns go to suspense as exceptions | `permutatio/messages/lab.py`, `permutatio/reservations.py` |
+| Cancellation: the street's confirmation is evidence, never authority; two different people resolve; a settlement after a cancellation request wins | `permutatio/messages/lab.py` |
+| End-of-day statement and notifications, reconciled to the ledger to the cent | `permutatio/messages/lab.py` |
+| Replay of the whole day from the message log, matching every reservation and posting | `permutatio/messages/lab.py` |
+| Settlement cycles as dated data (T+0 ready, T+2 compliant; EU and UK T+1 on 11 October 2027 as a data row), one value-date function across calendars, value-dated postings, a cash ladder, atomic two-leg settlement | `permutatio/settlement.py`, `data/settlement_cycles.json`, `permutatio/ledger.py` |
+| A demo day anyone can run, locally or from GitHub Actions | `permutatio/cli.py`, `.github/workflows/demo-day.yml` |
+
 ### Not built yet (and therefore not claimed)
 
-- No payment messages yet, so nothing settles: a reservation can go "in flight" but the ledger does not move until PERMUTATIO-1 adds settlement postings.
+- Messages are not yet validated against the official ISO 20022 schemas. The schema files must be added to the repository (decision M1); the build environment cannot download them. Message versions are pinned but still to be confirmed against current usage guidelines (decision M2).
+- The message lab runs one entity and currency (Talvane Bank, N.A., USD) against a scripted street. Multi-entity and cross-currency message flows arrive with the rails and FX orders.
 - No rails, no screening, no FX execution, no sweeps, no forecasting model.
 - No agents and no language model. Everything built so far is rules code.
 - The client portal and the operating picture are Phase A screens only: they read an engine snapshot and their buttons do nothing. No correspondent platform.
@@ -128,11 +157,14 @@ permutatio/          domain code
   ledger.py          event store, double-entry ledger, position states
   reservations.py    pure decide(), reservation engine, state transitions
   record.py          replay of recorded decisions
+  settlement.py      settlement cycles, value dates, atomic two-leg settlement
+  cli.py             the demo day: `uv run permutatio demo`
+  messages/          ISO 20022 messages, the message lab and the street responder
 data/                versioned reference data (fictional, sourced or labelled)
 tests/               one folder per build order (see tests/README.md)
   order_0/           books, accounts and clock: must-fail and property tests
   ux_0/              screen rules: marker, palette, contrast, snapshot drift
-  order_1/           messages: must-fail tests written before the build
+  order_1/           messages, settlement cycles and the demo day
   fixtures/          synthetic sample messages (from PERMUTATIO-1)
 ui/                  ATRIUM and PRAETORIUM, Columbia palette tokens, engine snapshot
 docs/governance/     charter and build orders
@@ -180,7 +212,7 @@ Tests are organised by the order that requires them (`tests/README.md` has the m
 
 - `tests/order_0/` holds the seventeen must-fail tests of PERMUTATIO-0 and the reservation property tests. Each would fail on a naive build, and each asserts side effects (postings, reservations, events, state after restart), not only the response.
 - `tests/ux_0/` checks the screens: marker, non-affiliation, palette, contrast, no other bank's name, and that the snapshot equals the engine.
-- `tests/order_1/` holds the eighteen PERMUTATIO-1 tests, written before the code. They are strict expected failures: they must fail today, and CI turns red the moment one passes until its marker is removed.
+- `tests/order_1/` holds the eighteen PERMUTATIO-1 tests (written before the code, now passing except the schema test), the settlement-cycle tests from ADR-002, and the demo day. The schema test stays a strict expected failure until the official schemas are added: CI turns red the moment it passes, so its marker must then be removed.
 
 Continuous integration runs all of the above on every pull request.
 
@@ -191,7 +223,7 @@ Continuous integration runs all of the above on every pull request.
 | [PERMUTATIO-POL-001 v0.12](docs/governance/PERMUTATIO-POL-001-v0_12.md) | The charter: rules B1 to B33, must-fail tests C1 to C61, Annexes A to G |
 | [ORDER PERMUTATIO-0 v0.1](docs/governance/ORDER-PERMUTATIO-0-v0_1.md) | The books, the accounts and the clock (built) |
 | [ORDER PERMUTATIO-UX-0 v0.2](docs/governance/ORDER-PERMUTATIO-UX-0-v0_2.md) | ATRIUM and PRAETORIUM: names, Columbia palette, guardrails, must-fail tests (Phase A built) |
-| [ORDER PERMUTATIO-1 v0.2](docs/governance/ORDER-PERMUTATIO-1-v0_2.md) | The messages: ISO 20022 lifecycle, settlement postings, statements (issued, not built) |
+| [ORDER PERMUTATIO-1 v0.3](docs/governance/ORDER-PERMUTATIO-1-v0_3.md) | The messages: ISO 20022 lifecycle, settlement postings, statements, value dates (built, except schema validation) |
 
 ### Where it runs
 
@@ -199,7 +231,7 @@ PERMUTATIO runs from GitHub: scheduled and manually dispatched GitHub Actions jo
 
 ### Settlement cycles
 
-The platform is designed to be ready for T+0 settlement while complying with today's T+2 and T+1 cycles: the cycle is versioned reference data, so a market's move from T+2 to T+1 (the EU and UK on 11 October 2027) is a dated data change, not a code release. See [ADR-002](docs/decisions/ADR-002-Settlement-Cycle-Agnostic.md) (proposed). This project writes cycles with a plus sign, because T2 alone is the name of the euro RTGS system.
+The platform is designed to be ready for T+0 settlement while complying with today's T+2 and T+1 cycles: the cycle is versioned reference data, so a market's move from T+2 to T+1 (the EU and UK on 11 October 2027) is a dated data change, not a code release. See [ADR-002](docs/decisions/ADR-002-Settlement-Cycle-Agnostic.md) (accepted, built). This project writes cycles with a plus sign, because T2 alone is the name of the euro RTGS system.
 
 ### How work moves
 
@@ -214,7 +246,7 @@ The platform is designed to be ready for T+0 settlement while complying with tod
 
 | Next | Scope | Depends on |
 |---|---|---|
-| PERMUTATIO-1 | Messages, lifecycle, settlement postings, statements | Issued |
+| M1 and M2 | Official schema files and confirmed message versions | Schema files from the owner |
 | UX-0 Phase B | ATRIUM Cases and Search, PRAETORIUM Exceptions on message history; live checker and release actions | PERMUTATIO-1 |
 | Rails | Rail gate and scheme rules for Fedwire, CHIPS, FedNow, T2, SEPA, CHAPS, Faster Payments, CLS | PERMUTATIO-1 |
 | Screening | Sanctions and fraud screening with PASS, HOLD, BLOCK, INDETERMINATE dispositions | Rails |

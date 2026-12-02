@@ -12,10 +12,10 @@ window.SNAPSHOT = {
    "owner": "SIM-CLI-BRIGHTWELL",
    "states": {
     "BLOCKED": "0",
-    "IN_FLIGHT": "0",
+    "IN_FLIGHT": "126400.00",
     "REDEMPTION_PENDING": "1200000.00",
     "REDEMPTION_RECEIVABLE": "0",
-    "RESERVED": "787300.00",
+    "RESERVED": "660900.00",
     "SETTLED_CASH": "4062700.00",
     "TOKEN_TRANSFER": "750000.00",
     "UNRESOLVED": "0"
@@ -48,13 +48,13 @@ window.SNAPSHOT = {
    "owner": "SIM-CLI-ORVANE-US",
    "states": {
     "BLOCKED": "0",
-    "IN_FLIGHT": "0",
+    "IN_FLIGHT": "0.00",
     "REDEMPTION_PENDING": "5000000.00",
     "REDEMPTION_RECEIVABLE": "0",
-    "RESERVED": "15000000.00",
+    "RESERVED": "0.00",
     "SETTLED_CASH": "49000000.00",
     "TOKEN_TRANSFER": "0",
-    "UNRESOLVED": "0"
+    "UNRESOLVED": "15000000.00"
    }
   },
   {
@@ -315,7 +315,7 @@ window.SNAPSHOT = {
   }
  ],
  "engine_version": "0.1.0",
- "event_seq": 47,
+ "event_seq": 50,
  "groups": {
   "SIM-GRP-ANA": {
    "ceiling_usd": "50000.00",

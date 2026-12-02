@@ -1,11 +1,8 @@
-"""ORDER PERMUTATIO-1, Section 6: the eighteen must-fail tests, written before the build.
+"""ORDER PERMUTATIO-1, Section 6: the eighteen must-fail tests.
 
-Every test here is an expected failure until the messages layer exists. The marker
-is strict: when a test starts passing, the build fails until the marker on it is
-removed, so a finished capability can never hide behind "expected to fail".
-
-The calls below sketch the intended interface of ``permutatio.messages`` and the
-street responder. The builder may refine names; the asserted behaviour is the order.
+Written before the build, now passing, except test 12 (schema validation), which is
+a strict expected failure until the official ISO 20022 schema files are added
+(decision M1). When it starts passing, CI fails until its marker is removed.
 """
 
 from __future__ import annotations
@@ -13,8 +10,6 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-
-pytestmark = pytest.mark.xfail(strict=True, reason="PERMUTATIO-1 is issued but not built yet")
 
 D = Decimal
 
@@ -126,6 +121,11 @@ def test_11_truncation_is_refused(lab) -> None:  # type: ignore[no-untyped-def]
         )
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="Decision M1: the official ISO 20022 schema files must be added to schemas/; "
+    "the build environment cannot download them",
+)
 def test_12_every_rendered_message_validates_against_its_schema(lab) -> None:  # type: ignore[no-untyped-def]
     for message in lab.sample_of_every_message_type():
         assert lab.schema_errors(message.render()) == []
@@ -133,6 +133,7 @@ def test_12_every_rendered_message_validates_against_its_schema(lab) -> None:  #
 
 def test_13_render_then_parse_round_trips() -> None:
     from hypothesis import given, settings
+
     from permutatio.messages import parse
     from permutatio.messages.strategies import any_message
 

@@ -22,7 +22,7 @@ import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any
@@ -129,7 +129,8 @@ CREATE TABLE IF NOT EXISTS posting_lines (
     entity TEXT NOT NULL,
     currency TEXT NOT NULL,
     state TEXT NOT NULL,
-    amount TEXT NOT NULL
+    amount TEXT NOT NULL,
+    value_date TEXT
 );
 CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
 BEGIN SELECT RAISE(ABORT, 'events are append-only'); END;
@@ -268,8 +269,13 @@ class Ledger:
         idempotency_key: str,
         memo: str,
         disposition: DispositionEvidence | None = None,
+        value_date: date | None = None,
     ) -> EventRecord:
-        """Post a balanced set of lines atomically, or refuse and post nothing."""
+        """Post a balanced set of lines atomically, or refuse and post nothing.
+
+        ``value_date`` is when the money is good (ADR-002). ``None`` means the lines
+        take effect when booked. Booking time is always the event's own record time.
+        """
         with self.store.transaction():
             existing = self.store.find(idempotency_key)
             if existing is not None:
@@ -281,6 +287,7 @@ class Ledger:
                 "POSTING",
                 {
                     "memo": memo,
+                    "value_date": None if value_date is None else value_date.isoformat(),
                     "lines": [
                         {
                             "account_id": p.account_id,
@@ -304,8 +311,8 @@ class Ledger:
                 acct = accounts[p.account_id]
                 self.store.conn.execute(
                     "INSERT INTO posting_lines"
-                    " (event_seq, account_id, entity, currency, state, amount)"
-                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    " (event_seq, account_id, entity, currency, state, amount, value_date)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (
                         event.seq,
                         acct.id,
@@ -313,6 +320,7 @@ class Ledger:
                         acct.currency.value,
                         p.state.value,
                         str(p.amount),
+                        None if value_date is None else value_date.isoformat(),
                     ),
                 )
             return event
@@ -370,19 +378,65 @@ class Ledger:
         return amount < 0
 
     # ---- balances -------------------------------------------------------
-    def balance(self, account_id: str, state: PositionState) -> Decimal:
-        """Balance on the account's normal side, derived from posting lines."""
+    def balance(self, account_id: str, state: PositionState, as_of: date | None = None) -> Decimal:
+        """Balance on the account's normal side, derived from posting lines.
+
+        Without ``as_of`` every line counts, whatever its value date (the booked view).
+        With ``as_of`` only undated lines and lines valued on or before that date count.
+        """
         acct = self.account(account_id)
-        rows = self.store.conn.execute(
-            "SELECT amount FROM posting_lines WHERE account_id = ? AND state = ?",
-            (account_id, state.value),
-        ).fetchall()
+        query = "SELECT amount FROM posting_lines WHERE account_id = ? AND state = ?"
+        params: tuple[str, ...] = (account_id, state.value)
+        if as_of is not None:
+            query += " AND (value_date IS NULL OR value_date <= ?)"
+            params = (*params, as_of.isoformat())
+        rows = self.store.conn.execute(query, params).fetchall()
         total = sum((Decimal(r[0]) for r in rows), Decimal(0))
         return -total if acct.type in CREDIT_NORMAL else total
 
-    def available(self, account_id: str) -> Decimal:
-        """Spendable balance: settled cash only (rule B4)."""
-        return sum((self.balance(account_id, s) for s in AVAILABLE_STATES), Decimal(0))
+    def available(self, account_id: str, as_of: date | None = None) -> Decimal:
+        """Spendable balance: settled cash only (rule B4).
+
+        Cash with a value date after ``as_of`` is never available (ADR-002). Without
+        ``as_of``, any dated settled cash still to come counts only once its date is given.
+        """
+        if as_of is None:
+            rows = self.store.conn.execute(
+                "SELECT amount FROM posting_lines WHERE account_id = ? AND state = ?"
+                " AND value_date IS NULL",
+                (account_id, PositionState.SETTLED_CASH.value),
+            ).fetchall()
+            total = sum((Decimal(r[0]) for r in rows), Decimal(0))
+            acct = self.account(account_id)
+            undated = -total if acct.type in CREDIT_NORMAL else total
+            dated_out = self._dated_outflows(account_id)
+            return undated + dated_out
+        return sum((self.balance(account_id, s, as_of) for s in AVAILABLE_STATES), Decimal(0))
+
+    def _dated_outflows(self, account_id: str) -> Decimal:
+        """Dated lines that reduce settled cash count at once, whatever their date.
+
+        Money leaving is unavailable from the moment it is committed; money arriving
+        becomes available only on its value date. This asymmetry is deliberate: it
+        fails closed in both directions.
+        """
+        acct = self.account(account_id)
+        rows = self.store.conn.execute(
+            "SELECT amount FROM posting_lines WHERE account_id = ? AND state = ?"
+            " AND value_date IS NOT NULL",
+            (account_id, PositionState.SETTLED_CASH.value),
+        ).fetchall()
+        total = Decimal(0)
+        for (raw,) in rows:
+            amount = Decimal(raw)
+            normal = -amount if acct.type in CREDIT_NORMAL else amount
+            if normal < 0:
+                total += normal
+        return total
+
+    def cash_ladder(self, account_id: str, dates: list[date]) -> dict[date, Decimal]:
+        """Projected settled cash on each value date (ADR-002 rule 3)."""
+        return {d: self.balance(account_id, PositionState.SETTLED_CASH, d) for d in dates}
 
     def entity_trial_balance(self, entity: str, currency: Currency) -> Decimal:
         rows = self.store.conn.execute(
