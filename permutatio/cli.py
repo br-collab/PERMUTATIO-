@@ -2,6 +2,10 @@
 
     uv run permutatio demo            narrate the day in the terminal
     uv run permutatio demo --out out  also write every message as XML, and a summary
+    uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000
+                                      the audience picks the supplier and the amount;
+                                      the payment goes silent, then settles late, and
+                                      the trace proves that supplier was paid
 
 SIMULATOR, NO REAL MONEY, NOT A BANK.
 """
@@ -10,13 +14,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from decimal import Decimal
 from pathlib import Path
 
 from permutatio import SIMULATOR_MARKER, __version__
 from permutatio.ledger import PositionState
-from permutatio.messages import parse
+from permutatio.messages import Party, PostalAddress, parse
 from permutatio.messages.lab import CB_ACCOUNT, MessageLab, Payment
+from permutatio.messages.model import MessageError
 
 ACCOUNT = "SIM-DDA-BRIGHTWELL-USD"
 
@@ -125,12 +131,87 @@ def run_demo(out: Path | None = None) -> dict[str, object]:
     return summary
 
 
+def _party(name: str) -> Party:
+    slug = re.sub(r"[^A-Z0-9]+", "-", name.upper()).strip("-")[:20] or "SUPPLIER"
+    address = PostalAddress("Commerce Street", "100", "10001", "New York", "US")
+    return Party(name, address, f"SIM-EXT-{slug}")
+
+
+def run_live(beneficiary: str, amount: str, out: Path | None = None) -> dict[str, object]:
+    """The audience's own payment: their supplier, their amount, then a late answer.
+
+    Proves the reviewer's test live: whatever the room chooses, the outbound message,
+    the books and the client's explanation all follow those choices.
+    """
+    say = print
+    lab = MessageLab.fresh(seed=11)
+    try:
+        supplier = _party(beneficiary)
+        pay = lab.instruct_and_reserve(
+            "SIM-CLI-BRIGHTWELL", amount, "USD", creditor=supplier, remittance="Live demo invoice"
+        )
+    except (MessageError, ValueError, ArithmeticError) as exc:
+        say(f"Refused before anything moved: {exc}")
+        return {"refused": str(exc), "healthy": True}
+    say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: live payment chosen by the audience\n")
+    say(f"09:00  Brightwell Tools instructs {_usd(pay.amount)} to {supplier.name}.")
+    say(f"       Supplier account {supplier.account}.")
+    if pay.outcome != "RESERVED":
+        say(f"       Not reserved: {pay.outcome}. Above Brightwell's limits, a checker decides.")
+        say("       Nothing moved and nothing was sent. Try an amount under USD 500,000.")
+        return {"outcome": pay.outcome, "healthy": True}
+    say(f"       Reserved. Available now {_usd(lab.available(ACCOUNT))}.")
+    lab.send(pay)
+    say("09:15  Sent to the receiving bank (pacs.008).")
+    lab.clock.advance_past_deadline(pay)
+    owner, action = lab.next_action(pay)
+    say("19:01  No answer by Fedwire's cut-off. Status: outcome unknown.")
+    say("       What the client sees: money held, not lost.")
+    say(f"       Next step: {owner}. {action}.")
+    retry = lab.instruct_and_reserve(
+        "SIM-CLI-BRIGHTWELL", amount, "USD", replaces=pay, creditor=supplier
+    )
+    say(f"       The client tries to resend: refused ({retry.outcome}). It could pay twice.")
+    lab.street.reply(pay, "ACSC")
+    say("Later  The late answer arrives: settled (pacs.002 ACSC). Paid exactly once.\n")
+    say("Trace: the supplier and amount at every stage")
+    trace = lab.trace(pay)
+    for stage, values in trace.items():
+        if stage != "returned":
+            say(f"  {stage:<12} {values['creditor']:<28} {_usd(Decimal(values['amount']))}")
+    paid = {v["creditor"] for k, v in trace.items() if k != "returned"} == {supplier.account}
+    statement = lab.camt053(ACCOUNT)
+    clean = not lab.reconcile(statement).breaks and lab.all_entity_trial_balances_zero()
+    say(f"\nThe supplier you chose was paid, and only them: {paid}")
+    say(f"Books balanced and the statement reconciles: {clean}")
+    summary: dict[str, object] = {
+        "beneficiary": supplier.name,
+        "account": supplier.account,
+        "amount": str(pay.amount),
+        "status": lab.status(pay),
+        "paid_chosen_supplier": paid,
+        "clean": clean,
+        "healthy": paid and clean,
+    }
+    if out is not None:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "live_pacs008.xml").write_text(lab.sent()[pay.uetr].render(), encoding="utf-8")
+        (out / "live_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="permutatio", description=SIMULATOR_MARKER)
     sub = parser.add_subparsers(dest="command", required=True)
     demo = sub.add_parser("demo", help="run the scripted demo day")
     demo.add_argument("--out", type=Path, default=None, help="folder for messages and summary")
+    live = sub.add_parser("live", help="the audience picks the supplier and the amount")
+    live.add_argument("--beneficiary", required=True, help="supplier name, letters and digits")
+    live.add_argument("--amount", required=True, help="USD amount, for example 75000 or 1250.50")
+    live.add_argument("--out", type=Path, default=None, help="folder for the message and summary")
     args = parser.parse_args(argv)
+    if args.command == "live":
+        return 0 if run_live(args.beneficiary, args.amount, args.out)["healthy"] else 1
     if args.command == "demo":
         summary = run_demo(args.out)
         healthy = (

@@ -31,6 +31,8 @@ The demo runs one scripted business day through the real engine and narrates it:
 
 No install? Open the repository's **Actions** tab, choose **demo-day**, then **Run workflow**. The story appears in the run summary and the messages download as an artifact.
 
+**Let the audience choose.** `uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000` (or the **live-demo** workflow, which asks for both in its Run form) sends a payment to whatever supplier and amount the room picks, lets it go silent past Fedwire's cut-off, refuses the resend, settles it late, and prints a trace of the supplier and amount at every stage. It ends by stating whether the chosen supplier, and only that supplier, was paid, and whether the books reconcile.
+
 ## Status
 
 Built in orders, each with must-fail tests. This README is the authoritative list of what exists.
