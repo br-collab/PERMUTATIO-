@@ -48,7 +48,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from permutatio.clock import Clock, Leg, LegStatus
-from permutatio.errors import PermutatioError
+from permutatio.errors import IdempotencyKeyReused, PermutatioError
 from permutatio.ledger import Account, AccountType, EventStore, Ledger, PositionState, Posting
 from permutatio.messages import model as m
 from permutatio.messages.model import (
@@ -82,6 +82,14 @@ START = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
 
 BANK_BIC = "TALVUS30"
 STREET_BIC = "STRTUS30"
+PEOPLE: dict[str, str] = {
+    "ops.a": "P-ALICE",
+    "alice.mobile": "P-ALICE",
+    "risk.b": "P-BOB",
+    "head.c": "P-CARA",
+}
+"""Logins resolve to people: two logins of one person are one person (B7; CTRL-1, F07)."""
+
 CLEARER_BIC = "ASHGUS30"
 CLEARER_NAME = "Ashgrove Clearing Bank"
 BENEFICIARY_BANK_NAME = "the beneficiary's bank"
@@ -421,6 +429,21 @@ class MessageLab:
     def payment(self, uetr: str) -> Payment:
         return self.payments()[uetr]
 
+    def original_of(self, pay: Payment) -> str | None:
+        """The UETR this payment replaces, if it is a replacement."""
+        for event in self.store.events("ACTION"):
+            p = event.payload
+            if p["type"] == "reserved" and p["uetr"] == pay.uetr:
+                return p.get("replaces")
+        return None
+
+    def replacements_of(self, pay: Payment) -> list[str]:
+        """UETRs of payments created to replace this one."""
+        return [
+            e.payload["uetr"] for e in self.store.events("ACTION")
+            if e.payload["type"] == "reserved" and e.payload.get("replaces") == pay.uetr
+        ]  # fmt: skip
+
     def sent(self) -> dict[str, Pacs008]:
         return {msg.uetr: msg for msg in self._messages("MESSAGE_OUT") if isinstance(msg, Pacs008)}
 
@@ -539,6 +562,15 @@ class MessageLab:
 
     def _reserve(self, msg: Pain001, client: str, replaces: Payment | None) -> Payment:
         key = msg.end_to_end_id
+        if replaces is not None and self.fed_reference(replaces) is not None:
+            # The original executed at the Fed: a replacement would pay twice (CTRL-1, F01).
+            uetr = uetr_for(self.seed, key)
+            self._action(
+                {"type": "reserved", "e2e": key, "client": client, "uetr": uetr,
+                 "replaces": replaces.uetr, "outcome": "REFUSED_ORIGINAL_EXECUTED"},
+                apply=False,
+            )  # fmt: skip
+            return self.payment(uetr)
         request = ReservationRequest(
             request_key=key,
             payment_id=f"PAY-{key}",
@@ -575,6 +607,12 @@ class MessageLab:
     def send(self, pay: Payment) -> Pacs008:
         if pay.uetr in self.sent():
             raise DuplicateUetr(f"UETR {pay.uetr} was already sent; nothing is sent twice")
+        original = self.original_of(pay)
+        if original is not None and self.fed_reference(self.payment(original)) is not None:
+            raise DuplicateUetr(
+                f"{pay.payment_id} replaces a payment the Fed has since settled; sending it "
+                "would pay twice (CTRL-1, F01)"
+            )
         name, _, _ = CLIENTS[pay.client]
         msg = Pacs008(
             self._next("PACS"), self.clock.now, Bic(BANK_BIC), Bic(STREET_BIC), pay.uetr,
@@ -596,6 +634,9 @@ class MessageLab:
     def _apply_send(self, msg: Pacs008) -> None:
         pay = self.payment(msg.uetr)
         with self.store.transaction():
+            # Rechecked under the write lock: a second writer cannot send the same UETR (F09).
+            if msg.uetr in self.sent():
+                raise DuplicateUetr(f"UETR {msg.uetr} was already sent; nothing is sent twice")
             self.store.append(f"out:{msg.msg_id}", "MESSAGE_OUT", {"xml": msg.render()})
             self.engine.transition(
                 pay.reservation_id, ReservationStatus.IN_FLIGHT, f"sent:{pay.uetr}"
@@ -616,6 +657,11 @@ class MessageLab:
         return msg
 
     def _apply_cancel_request(self, msg: Camt056) -> None:
+        from permutatio.messages.schema import schema_errors
+
+        problems = schema_errors(msg.render())
+        if problems:  # every outbound type passes the same boundary (review CTRL-1, F10)
+            raise m.MessageError(f"camt.056 fails its official schema, not sent: {problems[0]}")
         self.store.append(f"out:{msg.msg_id}", "MESSAGE_OUT", {"xml": msg.render()})
         self._case(msg.original_uetr, msg.msg_id, case_id=msg.case_id, status="REQUESTED")
 
@@ -626,6 +672,11 @@ class MessageLab:
             key = f"in:{msg.sender.code}:{msg.msg_id}"
             prior = self.store.find(key)
             if prior is not None:
+                if prior.payload.get("xml") != msg.render():
+                    raise IdempotencyKeyReused(
+                        f"{msg.sender.code} reused message id {msg.msg_id} for different content; "
+                        "the first stands (review CTRL-1, F05)"
+                    )
                 return Receipt(prior.seq, prior.seq)
             event = self.store.append(key, "MESSAGE_IN", {"xml": msg.render()})
             self._apply_inbound(msg)
@@ -705,6 +756,16 @@ class MessageLab:
 
     def _apply_return(self, msg: Pacs004) -> None:
         pay = self.payments().get(msg.original_uetr)
+        if pay is not None and msg.currency != pay.currency:
+            # Never credit one currency's amount as another's (review CTRL-1, F06).
+            self._exception(
+                msg.return_id,
+                "RETURN_CURRENCY_MISMATCH",
+                f"{msg.return_id}: returns {msg.currency} {msg.amount} for {pay.payment_id}, "
+                f"which was paid in {pay.currency}; nothing booked, investigate",
+                pay.uetr,
+            )
+            return
         settled = pay is not None and self.status(pay) == ReservationStatus.SETTLED.value
         remaining = Decimal(0)
         if pay is not None and settled:
@@ -811,7 +872,8 @@ class MessageLab:
                 at=payload["at"],
             )
             current = ReservationStatus(self.status(pay))
-            if current in (ReservationStatus.IN_FLIGHT, ReservationStatus.UNRESOLVED):
+            if current is ReservationStatus.RESOLVED_NOT_EXECUTED:
+                # The cash is still held: the Fed's receipt overrides the resolution.
                 self.engine.transition(
                     pay.reservation_id,
                     ReservationStatus.SETTLED,
@@ -819,10 +881,23 @@ class MessageLab:
                     settlement_account=CB_ACCOUNT,
                     value_date=at.astimezone(NEW_YORK).date(),
                 )
-            elif current in (
-                ReservationStatus.RELEASED,
-                ReservationStatus.RESOLVED_NOT_EXECUTED,
-            ):
+                self._exception(
+                    f"fed-contradicts:{pay.uetr}",
+                    "RESOLUTION_CONTRADICTED",
+                    f"{pay.payment_id}: resolved as not executed, but Fedwire settled it (IMAD "
+                    f"{payload['imad']}); settled from the held cash, nothing released; review "
+                    "the evidence and the two approvers",
+                    pay.uetr,
+                )
+            elif current in (ReservationStatus.IN_FLIGHT, ReservationStatus.UNRESOLVED):
+                self.engine.transition(
+                    pay.reservation_id,
+                    ReservationStatus.SETTLED,
+                    f"fed:{pay.uetr}",
+                    settlement_account=CB_ACCOUNT,
+                    value_date=at.astimezone(NEW_YORK).date(),
+                )
+            elif current is ReservationStatus.RELEASED:
                 # The client already has the cash back; the Fed debited Talvane anyway.
                 # Talvane carries it in suspense, named, until it is recovered.
                 self.ledger.post(
@@ -841,6 +916,15 @@ class MessageLab:
                     "client's cash was released; held in suspense, recover from the beneficiary",
                     pay.uetr,
                 )
+                for rep_uetr in self.replacements_of(pay):
+                    if rep_uetr in self.sent():
+                        self._exception(
+                            f"dup-risk:{rep_uetr}",
+                            "POSSIBLE_DUPLICATE_PAYOUT",
+                            f"replacement {rep_uetr} was already sent and the original has now "
+                            f"settled at the Fed (IMAD {payload['imad']}); recover one of them",
+                            rep_uetr,
+                        )
 
     def _sweep_deadlines(self) -> None:
         """Every payment still in flight after its rail's deadline becomes UNRESOLVED."""
@@ -868,7 +952,10 @@ class MessageLab:
             raise TransitionRefused(
                 "no evidence from the street that the payment did not execute; nothing to resolve"
             )
-        if authorized_by == approved_by:
+        first, second = PEOPLE.get(authorized_by), PEOPLE.get(approved_by)
+        if first is None or second is None:
+            raise TransitionRefused("both resolvers must be registered people (review CTRL-1, F07)")
+        if first == second:
             raise TransitionRefused("resolution needs two different people (Annex G3)")
         self._action(
             {
@@ -912,7 +999,7 @@ class MessageLab:
                 last, "Returned to the client", None, "No one", "Complete",
                 "This payment did not go. Your money is back in your account.",
             )  # fmt: skip
-        if status == ReservationStatus.RESOLVED_NOT_EXECUTED.value:
+        if status == ReservationStatus.RESOLVED_NOT_EXECUTED.value and fed is None:
             return Location(
                 last, "Proven not executed", None, OPERATIONS,
                 "Release the held cash to the client",

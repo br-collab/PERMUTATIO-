@@ -206,20 +206,34 @@ class SweepDecision:
         return sum((leg.amount for leg in self.legs), Decimal(0))
 
 
-def _authority_problem(a: SweepAgreement) -> str | None:
-    if not a.approved_by_client or not a.approved_by_bank:
-        return "the sweep agreement is not signed by both the client and the bank"
-    if a.approved_by_client == a.approved_by_bank:
+SWEEP_PEOPLE: dict[str, str] = {
+    "client.treasurer": "P-CLIENT-TREASURER",
+    "client.treasurer.mobile": "P-CLIENT-TREASURER",
+    "bank.coverage": "P-BANK-COVERAGE",
+    "ops.a": "P-ALICE",
+    "alice.mobile": "P-ALICE",
+    "risk.b": "P-BOB",
+    "head.c": "P-CARA",
+}
+"""Login to registered person. Two logins of one person are one person, so a signer cannot
+be their own second approver by using another login (rule B7; review CTRL-1, F07). SYNTHETIC."""
+
+
+def _authority_problem(a: SweepAgreement, people: dict[str, str] = SWEEP_PEOPLE) -> str | None:
+    client, bank = people.get(a.approved_by_client), people.get(a.approved_by_bank)
+    if client is None or bank is None:
+        return "the sweep agreement is not signed by two registered people (rule B6)"
+    if client == bank:
         return "the sweep agreement needs two different people (rule B6)"
     for change in a.fund_list_changes:
-        if change.changed_by_kind != "HUMAN" and (
-            change.approved_by is None or change.approved_by == change.changed_by
-        ):
+        approver = people.get(change.approved_by) if change.approved_by else None
+        maker = people.get(change.changed_by, change.changed_by)
+        if change.changed_by_kind != "HUMAN" and (approver is None or approver == maker):
             return (
                 f"the eligible fund list was changed by {change.changed_by} (an agent) without "
                 "a second human; standing sweeps stop until a person approves (rule B6)"
             )
-        if change.approved_by is None or change.approved_by == change.changed_by:
+        if approver is None or approver == maker:
             return "the eligible fund list was changed without a second person (rule B6)"
     return None
 
@@ -232,6 +246,10 @@ def _forecast_problem(
         return "HOLD", "no forecast; automatic sizing stopped"
     if f.low is None or f.high is None or f.level is None:
         return "BLOCK", "a sweep sized on a point estimate with no interval is refused (8.4 rule 1)"
+    if not all(x.is_finite() for x in (f.point, f.low, f.high, f.level)):
+        return "BLOCK", "the forecast contains a figure that is not a number"
+    if not (Decimal(0) < f.level < Decimal(1)):
+        return "BLOCK", f"forecast confidence level {f.level} is not between 0 and 1"
     if not (f.low <= f.point <= f.high):
         return "BLOCK", "the forecast interval does not contain its point estimate"
     missing = [s for s in a.required_sources if s not in f.sources]
@@ -240,6 +258,8 @@ def _forecast_problem(
             "HOLD",
             f"critical forecast source missing ({', '.join(missing)}); sizing stopped (B16)",
         )
+    if f.as_of > now:
+        return "HOLD", f"forecast is dated {f.as_of}, after now ({now}); clock error, not used"
     if now - f.as_of > FRESHNESS:
         return "HOLD", f"forecast is {now - f.as_of} old, beyond the {FRESHNESS} freshness gate"
     return None

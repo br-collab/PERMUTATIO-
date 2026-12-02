@@ -198,6 +198,10 @@ def admit(
     def out(d: Disposition, reason: str) -> Admission:
         return Admission(d, reason, tuple(checks))
 
+    if not payment.amount.is_finite() or payment.amount <= 0:
+        return out(Disposition.BLOCK, f"amount {payment.amount} is not a positive payment (F04)")
+    if not vostro_balance.is_finite():
+        return out(Disposition.INDETERMINATE, "the vostro balance could not be read as a number")
     r = register.respondents.get(payment.sender_bic)
     if r is None:
         return out(Disposition.BLOCK, "no correspondent relationship with the sender")

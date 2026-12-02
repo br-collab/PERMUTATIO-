@@ -31,6 +31,7 @@ from permutatio import SIMULATOR_MARKER
 from permutatio.errors import (
     BlockedPropertyViolation,
     DisabledProduct,
+    IdempotencyKeyReused,
     InterEntityNotPermitted,
     UnbalancedPosting,
     UnknownAccount,
@@ -279,6 +280,17 @@ class Ledger:
         with self.store.transaction():
             existing = self.store.find(idempotency_key)
             if existing is not None:
+                same_lines = existing.payload.get("lines") == [
+                    {"account_id": p.account_id, "state": p.state.value, "amount": str(p.amount)}
+                    for p in postings
+                ]
+                same_date = existing.payload.get("value_date") == (
+                    None if value_date is None else value_date.isoformat()
+                )
+                if existing.kind != "POSTING" or not (same_lines and same_date):
+                    raise IdempotencyKeyReused(
+                        f"key {idempotency_key} was already used for different postings"
+                    )
                 return existing
             accounts = {p.account_id: self.account(p.account_id) for p in postings}
             self._validate(postings, accounts, disposition)
@@ -397,8 +409,9 @@ class Ledger:
     def available(self, account_id: str, as_of: date | None = None) -> Decimal:
         """Spendable balance: settled cash only (rule B4).
 
-        Cash with a value date after ``as_of`` is never available (ADR-002). Without
-        ``as_of``, any dated settled cash still to come counts only once its date is given.
+        Cash arriving with a value date after ``as_of`` is never available (ADR-002).
+        Cash leaving is unavailable from the moment it is committed, whatever its value
+        date, in both views (review CTRL-1, F03: one spendable-cash rule everywhere).
         """
         if as_of is None:
             rows = self.store.conn.execute(
@@ -411,9 +424,10 @@ class Ledger:
             undated = -total if acct.type in CREDIT_NORMAL else total
             dated_out = self._dated_outflows(account_id)
             return undated + dated_out
-        return sum((self.balance(account_id, s, as_of) for s in AVAILABLE_STATES), Decimal(0))
+        matured = sum((self.balance(account_id, s, as_of) for s in AVAILABLE_STATES), Decimal(0))
+        return matured + self._dated_outflows(account_id, after=as_of)
 
-    def _dated_outflows(self, account_id: str) -> Decimal:
+    def _dated_outflows(self, account_id: str, after: date | None = None) -> Decimal:
         """Dated lines that reduce settled cash count at once, whatever their date.
 
         Money leaving is unavailable from the moment it is committed; money arriving
@@ -421,11 +435,15 @@ class Ledger:
         fails closed in both directions.
         """
         acct = self.account(account_id)
-        rows = self.store.conn.execute(
+        query = (
             "SELECT amount FROM posting_lines WHERE account_id = ? AND state = ?"
-            " AND value_date IS NOT NULL",
-            (account_id, PositionState.SETTLED_CASH.value),
-        ).fetchall()
+            " AND value_date IS NOT NULL"
+        )
+        params: tuple[str, ...] = (account_id, PositionState.SETTLED_CASH.value)
+        if after is not None:
+            query += " AND value_date > ?"
+            params = (*params, after.isoformat())
+        rows = self.store.conn.execute(query, params).fetchall()
         total = Decimal(0)
         for (raw,) in rows:
             amount = Decimal(raw)
