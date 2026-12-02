@@ -18,6 +18,11 @@ from lxml import etree
 SCHEMA_DIR = Path(__file__).resolve().parents[2] / "schemas" / "iso20022"
 HEAD_VERSION = "head.001.001.04"
 
+SAFE_PARSER = etree.XMLParser(
+    resolve_entities=False, no_network=True, load_dtd=False, dtd_validation=False, huge_tree=False
+)
+"""Parser for untrusted messages: no entities, no DTD, no network, no huge trees."""
+
 
 @cache
 def _schema(version: str) -> etree.XMLSchema | None:
@@ -33,7 +38,13 @@ def available_versions() -> set[str]:
 
 def schema_errors(xml: str) -> list[str]:
     """Every schema error in a rendered message; an empty list means it validates."""
-    root = etree.fromstring(xml.encode("utf-8"))
+    from permutatio.messages.model import MessageError, check_untrusted_xml
+
+    try:
+        check_untrusted_xml(xml)
+    except MessageError as exc:
+        return [str(exc)]
+    root = etree.fromstring(xml.encode("utf-8"), parser=SAFE_PARSER)
     errors: list[str] = []
     for part in root:
         if not isinstance(part.tag, str):

@@ -16,7 +16,7 @@ confirmed against the CBPR+ and Fedwire usage guidelines (decision M2).
 from __future__ import annotations
 
 import re
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # nosec B405
 from dataclasses import dataclass, fields
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
@@ -702,9 +702,27 @@ MESSAGE_TYPES: tuple[type[Message], ...] = (
 )  # fmt: skip
 
 
+MAX_MESSAGE_BYTES = 1_000_000
+"""Largest inbound message accepted. Real payment messages are a few kilobytes. POLICY."""
+
+
+def check_untrusted_xml(xml: str) -> None:
+    """Refuse inbound XML that could expand, reference outside files or exhaust memory.
+
+    ISO 20022 messages never need a document type declaration or entities, so any
+    DOCTYPE or ENTITY is refused outright (OWASP XML External Entity guidance).
+    """
+    if len(xml.encode("utf-8")) > MAX_MESSAGE_BYTES:
+        raise MessageError(f"message larger than {MAX_MESSAGE_BYTES} bytes")
+    upper = xml.upper()
+    if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
+        raise MessageError("message declares a DOCTYPE or ENTITY; refused")
+
+
 def parse(xml: str) -> Message:
     """Parse any supported message back into its typed object."""
-    root = ET.fromstring(xml)
+    check_untrusted_xml(xml)  # refuses DOCTYPE, ENTITY and oversized input first
+    root = ET.fromstring(xml)  # nosec B314
     ns_hdr = "{" + HEAD_NS + "}"
     kind = _required(root, f"{ns_hdr}AppHdr/{ns_hdr}MsgDefIdr")
     for cls in MESSAGE_TYPES:
