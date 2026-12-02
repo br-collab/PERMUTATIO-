@@ -198,19 +198,23 @@ REQUESTS: list[tuple[Any, ...]] = [
 ]
 
 ROUTES = [
-    (
-        "Brightwell, USD wire to Hartley Steel",
-        ["CLIENT_CUTOFF_USD", "FEDWIRE_FUNDS"],
-        date(2027, 3, 3),
-    ),
-    ("Brightwell, USD instant to Pellam Freight", ["FEDNOW"], date(2027, 3, 3)),
-    ("Orvane, USD wire via Fedwire", ["CLIENT_CUTOFF_USD", "FEDWIRE_FUNDS"], date(2027, 3, 3)),
-    ("Orvane, EUR leg via CLS", ["CLIENT_CUTOFF_EUR", "CLS_PAYIN_USD_EUR", "T2"], date(2027, 3, 3)),
-    ("Orvane, EUR high-value via EURO1", ["CLIENT_CUTOFF_EUR", "EURO1"], date(2027, 3, 3)),
-    ("Orvane UK, GBP via CHAPS", ["CLIENT_CUTOFF_GBP", "CHAPS"], date(2027, 3, 3)),
-    ("Brightwell, USD to Tokyo supplier", ["BOJ_NET"], date(2027, 3, 3)),
-    ("Ana R., EUR instant (SEPA)", ["SEPA_INST"], date(2027, 3, 3)),
-]
+    # (name, owning group, windows, value date). The group is set when the route is made, so
+    # the client view filters by exact identifier, never by a name (review CTRL-1, F13).
+    ("Brightwell, USD wire to Hartley Steel", "SIM-GRP-BRIGHTWELL",
+     ["CLIENT_CUTOFF_USD", "FEDWIRE_FUNDS"], date(2027, 3, 3)),
+    ("Brightwell, USD instant to Pellam Freight", "SIM-GRP-BRIGHTWELL", ["FEDNOW"],
+     date(2027, 3, 3)),
+    ("Orvane, USD wire via Fedwire", "SIM-GRP-ORVANE", ["CLIENT_CUTOFF_USD", "FEDWIRE_FUNDS"],
+     date(2027, 3, 3)),
+    ("Orvane, EUR leg via CLS", "SIM-GRP-ORVANE",
+     ["CLIENT_CUTOFF_EUR", "CLS_PAYIN_USD_EUR", "T2"], date(2027, 3, 3)),
+    ("Orvane, EUR high-value via EURO1", "SIM-GRP-ORVANE", ["CLIENT_CUTOFF_EUR", "EURO1"],
+     date(2027, 3, 3)),
+    ("Orvane UK, GBP via CHAPS", "SIM-GRP-ORVANE", ["CLIENT_CUTOFF_GBP", "CHAPS"],
+     date(2027, 3, 3)),
+    ("Brightwell, USD to Tokyo supplier", "SIM-GRP-BRIGHTWELL", ["BOJ_NET"], date(2027, 3, 3)),
+    ("Ana R., EUR instant (SEPA)", "SIM-GRP-ANA", ["SEPA_INST"], date(2027, 3, 3)),
+]  # fmt: skip
 
 
 def where_did_it_stop() -> dict[str, Any]:
@@ -383,11 +387,12 @@ def build() -> dict[str, Any]:
 
     clock = Clock()
     routes = []
-    for name, windows, value_date in ROUTES:
+    for name, group_id, windows, value_date in ROUTES:
         result = clock.route_status([Leg(w, value_date) for w in windows], NOW)
         routes.append(
             {
                 "name": name,
+                "group_id": group_id,
                 "status": result.status.value,
                 "legs": [
                     {
@@ -461,7 +466,6 @@ def client_view(snapshot: dict[str, Any], group: str = CLIENT_GROUP) -> dict[str
     No other group's balances, decisions, reservations or limits; no bank-wide
     liquidity. Built from the same engine run as the operator view.
     """
-    prefix = snapshot["groups"][group]["name"].split()[0]
     return {
         "marker": snapshot["marker"],
         "audience": f"client:{group}",
@@ -471,7 +475,7 @@ def client_view(snapshot: dict[str, Any], group: str = CLIENT_GROUP) -> dict[str
         "balances": [b for b in snapshot["balances"] if b["group_id"] == group],
         "decisions": [d for d in snapshot["decisions"] if d["group_id"] == group],
         "reservations": [r for r in snapshot["reservations"] if r["group_id"] == group],
-        "routes": [r for r in snapshot["routes"] if r["name"].startswith(prefix)],
+        "routes": [r for r in snapshot["routes"] if r["group_id"] == group],
         "groups": {group: snapshot["groups"][group]},
         "sample": snapshot["sample"],
     }

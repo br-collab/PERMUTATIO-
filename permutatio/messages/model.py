@@ -722,6 +722,11 @@ def check_untrusted_xml(xml: str) -> None:
 def parse(xml: str) -> Message:
     """Parse any supported message back into its typed object."""
     check_untrusted_xml(xml)  # refuses DOCTYPE, ENTITY and oversized input first
+    from permutatio.messages.schema import schema_errors
+
+    problems = schema_errors(xml)  # the envelope and its schema before any object (CTRL-1, F10)
+    if problems:
+        raise MessageError(f"inbound message fails validation: {problems[0]}")
     root = ET.fromstring(xml)  # nosec B314
     ns_hdr = "{" + HEAD_NS + "}"
     kind = _required(root, f"{ns_hdr}AppHdr/{ns_hdr}MsgDefIdr")

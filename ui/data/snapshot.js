@@ -573,6 +573,7 @@ window.SNAPSHOT = {
  ],
  "routes": [
   {
+   "group_id": "SIM-GRP-BRIGHTWELL",
    "legs": [
     {
      "deadline_utc": "2027-03-03T22:30:00+00:00",
@@ -591,6 +592,7 @@ window.SNAPSHOT = {
    "status": "REACHABLE"
   },
   {
+   "group_id": "SIM-GRP-BRIGHTWELL",
    "legs": [
     {
      "deadline_utc": null,
@@ -603,6 +605,7 @@ window.SNAPSHOT = {
    "status": "REACHABLE"
   },
   {
+   "group_id": "SIM-GRP-ORVANE",
    "legs": [
     {
      "deadline_utc": "2027-03-03T22:30:00+00:00",
@@ -621,6 +624,7 @@ window.SNAPSHOT = {
    "status": "REACHABLE"
   },
   {
+   "group_id": "SIM-GRP-ORVANE",
    "legs": [
     {
      "deadline_utc": "2027-03-03T15:30:00+00:00",
@@ -645,6 +649,7 @@ window.SNAPSHOT = {
    "status": "NOT_REACHABLE"
   },
   {
+   "group_id": "SIM-GRP-ORVANE",
    "legs": [
     {
      "deadline_utc": "2027-03-03T15:30:00+00:00",
@@ -663,6 +668,7 @@ window.SNAPSHOT = {
    "status": "UNRESOLVED"
   },
   {
+   "group_id": "SIM-GRP-ORVANE",
    "legs": [
     {
      "deadline_utc": "2027-03-03T17:00:00+00:00",
@@ -681,6 +687,7 @@ window.SNAPSHOT = {
    "status": "REACHABLE"
   },
   {
+   "group_id": "SIM-GRP-BRIGHTWELL",
    "legs": [
     {
      "deadline_utc": null,
@@ -693,6 +700,7 @@ window.SNAPSHOT = {
    "status": "DISABLED"
   },
   {
+   "group_id": "SIM-GRP-ANA",
    "legs": [
     {
      "deadline_utc": null,

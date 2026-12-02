@@ -30,3 +30,7 @@ class UnknownAccount(PermutatioError):
 
 class ReplayMismatch(PermutatioError):
     """Replaying a recorded decision produced a different result (rule B22)."""
+
+
+class IdempotencyKeyReused(PermutatioError):
+    """The same idempotency key was presented with different content (review CTRL-1, F05)."""

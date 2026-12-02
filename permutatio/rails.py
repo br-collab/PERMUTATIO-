@@ -193,6 +193,12 @@ class Position:
 
 def funding(position: Position, amount: Decimal) -> tuple[Funding, str]:
     """One of the six answers, with the arithmetic that produced it."""
+    if not amount.is_finite() or amount <= 0:
+        return Funding.INDETERMINATE, f"amount {amount} is not a positive payment"
+    for figure in (position.available, position.expected_credits, position.redemption_pending,
+                   position.facility_headroom):  # fmt: skip
+        if figure is not None and not figure.is_finite():
+            return Funding.INDETERMINATE, "a position figure is not a finite number"
     if position.available is None:
         return Funding.INDETERMINATE, "the settled cash position could not be read"
     if position.available >= amount:
@@ -277,7 +283,10 @@ def submission_date(clock: Clock, rail: Rail, value_date: date) -> date | None:
     day, left = value_date, rail.lead_business_days
     for _ in range(20):
         day -= timedelta(days=1)
-        statuses = [clock.calendars[c].business_day(day)[0] for c in window.calendars]
+        try:
+            statuses = [clock.calendars[c].business_day(day)[0] for c in window.calendars]
+        except (KeyError, ValueError):
+            return None  # a calendar we do not hold: unknown, never a guessed date (CTRL-1)
         if any(s not in (LegStatus.REACHABLE, LegStatus.NOT_REACHABLE) for s in statuses):
             return None
         if all(s is LegStatus.REACHABLE for s in statuses):
@@ -352,6 +361,12 @@ def decide(
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
     versions = {"rails": register.version, **clock.versions()}
+    if not req.amount.is_finite() or req.amount <= 0:
+        return RouteDecision(
+            req.payment_id, Disposition.BLOCK, None, Funding.INDETERMINATE,
+            "no funding check for an invalid amount", "Do not send",
+            (f"amount {req.amount} is not a positive payment (review CTRL-1, F04)",), (), versions,
+        )  # fmt: skip
     fund, fund_reason = funding(position, req.amount)
 
     def out(

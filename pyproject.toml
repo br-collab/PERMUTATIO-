@@ -7,7 +7,10 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Guillermo (Bill) Ravelo" }]
-dependencies = []
+dependencies = [
+    # Runtime: ISO 20022 schema validation and the hardened XML parser (review CTRL-1, F14).
+    "lxml>=6.2.1",
+]
 
 [project.scripts]
 permutatio = "permutatio.cli:main"
@@ -18,7 +21,6 @@ dev = [
     "hypothesis>=6.100",
     "ruff>=0.6",
     "mypy>=1.11",
-    "lxml>=6.2.1",
     "types-lxml>=2026.2.16",
 ]
 

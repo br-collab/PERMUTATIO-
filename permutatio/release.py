@@ -103,6 +103,8 @@ class Directory:
     """login -> person id. Two logins of one person map to the same person (B7)."""
     agents: dict[str, Tier]
     """agent id -> maximum tier (section 8.2)."""
+    screeners: frozenset[str] = frozenset({"screening-service"})
+    """System identities whose results may clear a party (B3; review CTRL-1, F02)."""
 
     def person(self, login: str) -> str | None:
         return self.people.get(login)
@@ -144,6 +146,24 @@ class Order:
     beneficiary_on_us: bool = False
     parties: tuple[str, ...] = ()
     """Every party screening must cover (debtor, creditor, agents in the chain)."""
+
+    def required_parties(self) -> tuple[str, ...]:
+        """Every party screening must cover: derived from the order itself, never only from
+        a caller's list, so the debtor and the beneficiary can never be left out (F02)."""
+        derived = {self.principal, self.account_owner, self.beneficiary_account}
+        return tuple(sorted(derived | set(self.parties)))
+
+    def problems(self) -> list[str]:
+        """Shape checks every public entry point applies (review CTRL-1, F04)."""
+        out = []
+        if not self.amount.is_finite() or self.amount <= 0:
+            out.append(f"amount {self.amount} must be a finite positive number")
+        elif self.amount != self.amount.quantize(Decimal("0.01")):
+            out.append(f"amount {self.amount} has more than two decimal places")
+        for name in ("principal", "debit_account", "beneficiary_account", "beneficiary_name"):
+            if not str(getattr(self, name)).strip():
+                out.append(f"{name} is empty")
+        return out
 
     def canonical(self) -> dict[str, Any]:
         d = asdict(self)
@@ -187,6 +207,8 @@ class Mandate:
     checker_above: Decimal
     """Above this amount a checker and a second channel are required (B5, B23)."""
     status: str = "ACTIVE"
+    currency: str = "USD"
+    """Limits are in this currency; orders in another currency are refused (F08)."""
 
 
 # ---- results ------------------------------------------------------------------------------------
@@ -211,6 +233,9 @@ class ReleaseResult:
             if self.disposition is Disposition.PASS:
                 code = "ACCP"
             return {"order_id": self.order_id, "status": self.disposition.value, "code": code}
+        if audience != "person":
+            # Unknown audiences get the least, never the most (review CTRL-1, F12).
+            return {"order_id": self.order_id, "status": self.disposition.value}
         return {
             "order_id": self.order_id, "status": self.disposition.value, "code": self.code,
             "reason": self.reason, "rail": self.rail or "",
@@ -249,6 +274,7 @@ class ReleaseEngine:
         return Mandate(
             m["mandate_id"], int(m["version"]), m["principal"], Decimal(m["per_payment_limit"]),
             Decimal(m["daily_limit"]), Decimal(m["checker_above"]), m["status"],
+            m.get("currency", "USD"),
         )  # fmt: skip
 
     # -- people and agents act --
@@ -263,7 +289,7 @@ class ReleaseEngine:
         who = self.directory.require(actor, "revoke_mandate")
         m = self.mandate(mandate_id)
         revoked = Mandate(m.mandate_id, m.version + 1, m.principal, m.per_payment_limit,
-                          m.daily_limit, m.checker_above, "REVOKED")  # fmt: skip
+                          m.daily_limit, m.checker_above, "REVOKED", m.currency)  # fmt: skip
         self.set_mandate(actor, revoked)
         self.store.append(f"revoke:{mandate_id}:{m.version}", "MANDATE_REVOKED",
                           {"mandate_id": mandate_id, "by": who})  # fmt: skip
@@ -271,6 +297,9 @@ class ReleaseEngine:
     def stage(self, actor: str, order: Order, provenance: Provenance | None) -> str:
         """An agent (A2) or a person stages an order. Agents must carry provenance."""
         who = self.directory.require(actor, "stage")
+        problems = order.problems()
+        if problems:
+            raise PermutatioError("order refused before staging: " + "; ".join(problems))
         if self.directory.is_agent(actor) and (provenance is None or provenance.agent != actor):
             raise AuthorityError("an agent's staged order must carry its own provenance (8.3)")
         self.store.append(
@@ -291,14 +320,19 @@ class ReleaseEngine:
         )  # fmt: skip
 
     def screen(
-        self, order_id: str, digest: str, party: str, result: str, source: str, note: str = ""
+        self, actor: str, order_id: str, digest: str, party: str, result: str, note: str = ""
     ) -> None:
-        """A screening result for one party. Only AUTHORITATIVE sources can clear (B3)."""
+        """A screening result for one party, bound to its issuer (B3; review CTRL-1, F02).
+
+        Only a registered screening service issues an AUTHORITATIVE result. Anyone else's
+        result (an agent's extraction, a person's note) is recorded as non-authoritative.
+        """
+        source = "AUTHORITATIVE" if actor in self.directory.screeners else "NON_AUTHORITATIVE"
         self.store.append(
             f"screen:{order_id}:{digest}:{party}:{len(self.store.events('SCREENING'))}",
             "SCREENING",
             {"order_id": order_id, "digest": digest, "party": party, "result": result,
-             "source": source, "note": note},
+             "source": source, "issuer": actor, "note": note},
         )  # fmt: skip
 
     def halt(self, actor: str, on: bool) -> None:
@@ -313,9 +347,12 @@ class ReleaseEngine:
             p = e.payload
             if p["order_id"] == order.order_id and p["digest"] == digest:
                 results.setdefault(p["party"], []).append(p)
-        for party in order.parties:
+        for party in order.required_parties():
             rows = results.get(party, [])
-            authoritative = [r for r in rows if r["source"] == "AUTHORITATIVE"]
+            authoritative = [
+                r for r in rows
+                if r["source"] == "AUTHORITATIVE" and r.get("issuer") in self.directory.screeners
+            ]  # fmt: skip
             if any(r["result"] != "CLEAR" for r in authoritative):
                 return Disposition.HOLD, f"screening for {party} is not clear; a person decides"
             if not authoritative:
@@ -332,13 +369,18 @@ class ReleaseEngine:
                     Disposition.HOLD,
                     f"the screening note for {party} reads like an instruction; not a clearance",
                 )
-        return Disposition.PASS, "every party of the exact order is clear"
+        parties = order.required_parties()
+        return Disposition.PASS, f"all {len(parties)} parties of the exact order are clear"
 
-    def _released_today(self, principal: str, day: date) -> Decimal:
+    def _released_today(self, principal: str, day: date, currency: str) -> Decimal:
         total = Decimal(0)
         for e in self.store.events("RELEASE_INTENT"):
             p = e.payload
-            if p["principal"] == principal and p["value_date"] == day.isoformat():
+            if (
+                p["principal"] == principal
+                and p["value_date"] == day.isoformat()
+                and p.get("currency", "USD") == currency
+            ):
                 total += Decimal(p["amount"])
         return total
 
@@ -361,7 +403,9 @@ class ReleaseEngine:
                 "RELEASE_DECISION",
                 {"order_id": order_id, "disposition": disp.value, "code": code,
                  "reason": reason, "rail": rail, "actor": actor, "checks": checks,
-                 "position": position_to_dict(position), "now": now.isoformat()},
+                 "mandate_id": mandate_id, "position": position_to_dict(position),
+                 "now": now.isoformat(),
+                 "versions": {"rails": self.register.version, **self.clock.versions()}},
             )  # fmt: skip
             return result
 
@@ -388,6 +432,15 @@ class ReleaseEngine:
             return done(Disposition.BLOCK, "MAND", f"mandate {mandate_id} is {mandate.status}")
         if mandate.principal != order.principal:
             return done(Disposition.BLOCK, "MAND", "the mandate does not cover this principal")
+        if order.currency != mandate.currency:
+            return done(
+                Disposition.BLOCK, "MAND",
+                f"the mandate's limits are in {mandate.currency}; a {order.currency} order is "
+                "refused rather than summed with unlike units (F08)",
+            )  # fmt: skip
+        problems = order.problems()
+        if problems:
+            return done(Disposition.BLOCK, "SHAPE", "; ".join(problems))
         if order.amount > mandate.per_payment_limit:
             return done(Disposition.BLOCK, "MAND", "amount above the mandate's per-payment limit")
 
@@ -408,7 +461,9 @@ class ReleaseEngine:
             return done(
                 Disposition.HOLD, "AUTH", "awaiting approval by a person other than the maker"
             )
-        if order.amount > mandate.checker_above and not any(a["second_channel"] for a in bound):
+        if order.amount > mandate.checker_above and not any(
+            a["second_channel"] and a["checker"] in checkers for a in bound
+        ):
             return done(
                 Disposition.HOLD, "AUTH",
                 "above the checker threshold: a confirmation on a second channel is required (B5)",
@@ -435,12 +490,33 @@ class ReleaseEngine:
         # One commit point (B22): recheck the mandate and the daily limit, then bind the
         # approved digest, the decision and the outbound intent in one transaction.
         with self.store.transaction():
+            # A retry returns the committed result; a changed order never inherits it (F05).
+            prior = self.store.find(f"intent:{order_id}")
+            if prior is not None:
+                if prior.payload["digest"] == digest:
+                    checks.append(("commit", f"already committed as intent {prior.seq}"))
+                    return done(Disposition.PASS, "ACCP", "already released", prior.payload["rail"],
+                                prior.seq)  # fmt: skip
+                return done(
+                    Disposition.BLOCK, "AUTH",
+                    "a different version of this order was already released; a change needs a "
+                    "new order",
+                )  # fmt: skip
+            # Recheck what could have changed since the gates ran (F09).
+            if self.halted():
+                return done(Disposition.HOLD, "HALT", "the emergency halt came on before commit")
+            latest = self._latest("ORDER_STAGED", "order_id", order_id)
+            if latest is None or latest["digest"] != digest:
+                return done(Disposition.BLOCK, "AUTH", "the order changed before the commit point")
+            sdisp2, sreason2 = self._screening(order, digest)
+            if sdisp2 is not Disposition.PASS:
+                return done(sdisp2, "SCRN", f"before commit: {sreason2}")
             current = self.mandate(mandate_id)
             if current.status != "ACTIVE" or current.version != mandate.version:
                 return done(
                     Disposition.BLOCK, "MAND", "the mandate changed before the commit point"
                 )
-            used = self._released_today(order.principal, order.value_date)
+            used = self._released_today(order.principal, order.value_date, order.currency)
             if used + order.amount > current.daily_limit:
                 return done(
                     Disposition.BLOCK, "MAND",
@@ -451,7 +527,8 @@ class ReleaseEngine:
             intent = self.store.append(
                 f"intent:{order_id}", "RELEASE_INTENT",
                 {"order_id": order_id, "digest": digest, "principal": order.principal,
-                 "amount": str(order.amount), "value_date": order.value_date.isoformat(),
+                 "amount": str(order.amount), "currency": order.currency,
+                 "value_date": order.value_date.isoformat(),
                  "rail": route.rail, "mandate_version": current.version,
                  "checkers": sorted(checkers), "at": now.isoformat()},
             )  # fmt: skip

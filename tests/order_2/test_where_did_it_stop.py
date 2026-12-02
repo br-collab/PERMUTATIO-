@@ -113,7 +113,7 @@ def test_p4_a_fed_reference_settles_finally_and_points_at_the_beneficiary_bank()
     assert fed.imad in here.action and "do not resend" in here.action
     assert "settled at the Federal Reserve" in here.client_text and fed.imad in here.client_text
     retry = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", str(AMOUNT), "USD", replaces=pay)
-    assert retry.outcome == "REFUSED_ORIGINAL_UNRESOLVED"
+    assert retry.outcome == "REFUSED_ORIGINAL_EXECUTED"  # the Fed's receipt proves it went
     lab.street.reply(pay, "ACSC")
     assert lab.where(pay).place == "Credited to the supplier"
     assert lab.all_entity_trial_balances_zero()

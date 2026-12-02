@@ -42,6 +42,7 @@ class Outcome(StrEnum):
     REQUIRES_HUMAN_GROUP_LIMIT = "REQUIRES_HUMAN_GROUP_LIMIT"
     REQUIRES_HUMAN_PLATFORM_CAP = "REQUIRES_HUMAN_PLATFORM_CAP"
     REFUSED_DUPLICATE_PAYMENT = "REFUSED_DUPLICATE_PAYMENT"
+    REFUSED_INVALID_AMOUNT = "REFUSED_INVALID_AMOUNT"
 
 
 class ReservationStatus(StrEnum):
@@ -68,7 +69,11 @@ _ALLOWED_TRANSITIONS: dict[ReservationStatus, frozenset[ReservationStatus]] = {
     ReservationStatus.UNRESOLVED: frozenset(
         {ReservationStatus.SETTLED, ReservationStatus.RESOLVED_NOT_EXECUTED}
     ),
-    ReservationStatus.RESOLVED_NOT_EXECUTED: frozenset({ReservationStatus.RELEASED}),
+    # Evidence of execution (a Fed receipt) overrides a not-executed resolution while the
+    # cash is still held: finality is a fact (review CTRL-1, F01).
+    ReservationStatus.RESOLVED_NOT_EXECUTED: frozenset(
+        {ReservationStatus.RELEASED, ReservationStatus.SETTLED}
+    ),
     ReservationStatus.SETTLED: frozenset(),
     ReservationStatus.RELEASED: frozenset(),
 }
@@ -202,6 +207,13 @@ def decide(inputs: DecisionInputs) -> Decision:
     amount = Decimal(req["amount"])
     now = datetime.fromisoformat(inputs.now)
 
+    # 0. A payment amount is finite and positive (review CTRL-1, F04). Signed amounts are for
+    # posting lines, never for payments: a negative payment would reverse the arithmetic.
+    if not amount.is_finite() or amount <= 0:
+        return Decision(
+            Outcome.REFUSED_INVALID_AMOUNT, (f"amount {amount} is not a positive payment",), None
+        )
+
     # 1. Disabled currency on the debit leg (rule B15).
     if currency not in ENABLED_CURRENCIES:
         return Decision(Outcome.REFUSED_DISABLED, (f"{currency} is disabled (rule B15)",), None)
@@ -236,6 +248,11 @@ def decide(inputs: DecisionInputs) -> Decision:
     rate = inputs.rate
     if rate["currency"] != currency.value or not rate["source"]:
         return Decision(Outcome.REFUSED_STALE_RATE, ("rate does not match or has no source",), None)
+    rate_value = Decimal(rate["usd_per_unit"])
+    if not rate_value.is_finite() or rate_value <= 0:
+        return Decision(
+            Outcome.REFUSED_STALE_RATE, (f"rate {rate_value} is not a positive number (F04)",), None
+        )
     age = now - datetime.fromisoformat(rate["as_of"])
     if age > timedelta(minutes=inputs.max_rate_age_minutes) or age < timedelta(0):
         return Decision(
