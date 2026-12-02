@@ -41,6 +41,10 @@
 .gaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap: 10px; }
 .gaps div { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
 .gaps div b { display: block; margin-bottom: 4px; }
+.hops { display: flex; flex-wrap: wrap; gap: 4px; }
+.hops span { font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: var(--ink-2); }
+.hops span.on { border-color: var(--brand); color: var(--ink); font-weight: 600; }
+.said { border-left: 3px solid var(--brand); padding-left: 10px; font-size: 14px; }
 .rhythm { background: var(--brand-deep); color: var(--on-brand); font-size: 13px; padding-block: 10px; margin-top: 24px; }
 @media (max-width: 860px) { .grid2 { grid-template-columns: minmax(0, 1fr); } .head { grid-template-columns: minmax(0, 1fr); } .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .liq .row { grid-template-columns: 3em minmax(0, 1fr); } .liq .v { grid-column: 2; text-align: left; } }
 </style>
@@ -82,6 +86,15 @@
       <div class="scroll"><table class="stack"><thead><tr><th>Group</th><th>Segment</th><th>Used</th><th>Limit</th><th style="width:30%">Share</th></tr></thead><tbody id="groups"></tbody></table></div>
     </section>
   </div>
+
+  <section class="panel" style="margin-top:18px" aria-labelledby="w-h">
+    <h2 id="w-h">Silent payments: where did each one stop?</h2>
+    <p class="sub" id="w-sub"></p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Payment</th><th>Hops proven</th><th>Stopped</th><th>Next step</th><th>What the client is told</th></tr></thead>
+      <tbody id="where"></tbody>
+    </table></div>
+  </section>
 
   <section class="panel" style="margin-top:18px" aria-labelledby="x-h">
     <h2 id="x-h">Exceptions by disposition</h2>
@@ -177,6 +190,20 @@
     ["INDETERMINATE", "unknown", indet, "sent, outcome unknown, funds kept reserved"], ["ROUTES CLOSED", "block", closed, "not reachable, unresolved or disabled today"],
   ].map(([w, k, n, t]) => `<div>${chip(w, k)}<b class="num">${n}</b><span>${esc(t)}</span></div>`).join("");
 
+  // ORDER PERMUTATIO-2: the Fed's reference decides which side of Fedwire a silent payment is on.
+  const W = S.where, HOP = { SENT: "Talvane", CLEARER_ACCEPTED: "USD clearer", FED_SETTLED: "Fedwire", BENEFICIARY_CREDITED: "Beneficiary's bank" };
+  document.getElementById("w-sub").textContent = `As of ${time(W.as_of_utc)} New York, after Fedwire's cut-off. No Fed reference means it never reached the Fed: chase the clearer. A Fed reference means the money left, finally: chase the beneficiary's bank.`;
+  document.getElementById("where").innerHTML = W.payments.map(p => {
+    const ladder = W.hops_in_order.map(h => `<span class="${p.hops.includes(h) ? "on" : ""}">${p.hops.includes(h) ? "\u2713 " : ""}${esc(HOP[h])}</span>`).join("");
+    const ref = p.fed ? `<div class="sub">IMAD ${esc(p.fed.imad)}<br>settled ${esc(time(p.fed.at))} NY</div>` : `<div class="sub">No Fed reference</div>`;
+    const k = (PX.STATUS[p.status] || [p.status, "unknown"]);
+    return `<tr><td data-l="Payment"><b>${esc(p.payment_id)}</b><div class="sub">${esc(money(p.amount, p.currency, 2))} to ${esc(p.beneficiary)}</div>${chip(k[0], k[1])}</td>
+      <td data-l="Hops proven"><div class="hops">${ladder}</div>${ref}</td>
+      <td data-l="Stopped">${esc(p.place)}</td>
+      <td data-l="Next step"><b>${esc(p.owner)}</b><div class="sub">${esc(cap(p.action))}</div></td>
+      <td data-l="Client is told"><div class="said">${esc(p.client_text)}</div></td></tr>`;
+  }).join("");
+
   const passed = S.decisions.filter(d => d.outcome === "RESERVED").length;
   document.getElementById("headline").textContent = `${q.length} decisions open. One escalated, one frozen on an unverified source.`;
   document.getElementById("figs").innerHTML = [
@@ -186,7 +213,7 @@
   document.getElementById("gaps").innerHTML = [
     ["EURO1 window unverified", "Routes through it resolve to UNRESOLVED and Decision D5 is frozen. Owner: head of payments (sample). Size: all EUR high-value flow."],
     ["Some cut-off times are not yet sourced", "Fedwire, FedNow, RTP, TIPS and CHAPS are sourced in RAIL-HOURS. T2, CHIPS, ACH, SEPA credit transfer, Bacs and CLS are labelled assumptions. Owner: reference data (sample)."],
-    ["Six message types not schema-validated yet", "Payments, status reports and headers pass the official ISO 20022 schemas. Initiation, returns, cancellations and statements wait for their schema files (decision M1). Owner: build."],
+    ["Message versions not yet confirmed against CBPR+ and Fedwire", "Every message validates against its official ISO 20022 schema. Whether these versions are the ones CBPR+ and Fedwire run today is open (decision M2), and Fed references are synthetic until the Fedwire guide is pinned. Owner: build."],
     ["Intraday credit facility not counted", "The account type exists; no facility is counted as available. No owner assigned yet. Size not yet estimated."],
   ].map(([t, d]) => `<div><b>${esc(t)}</b>${esc(d)}</div>`).join("");
 
