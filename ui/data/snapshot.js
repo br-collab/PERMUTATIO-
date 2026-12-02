@@ -512,7 +512,7 @@ window.SNAPSHOT = {
      "window": "CLIENT_CUTOFF_USD"
     },
     {
-     "deadline_utc": "2027-03-03T23:00:00+00:00",
+     "deadline_utc": "2027-03-04T00:00:00+00:00",
      "reason": "before cut-off",
      "status": "REACHABLE",
      "window": "FEDWIRE_FUNDS"
@@ -542,7 +542,7 @@ window.SNAPSHOT = {
      "window": "CLIENT_CUTOFF_USD"
     },
     {
-     "deadline_utc": "2027-03-03T23:00:00+00:00",
+     "deadline_utc": "2027-03-04T00:00:00+00:00",
      "reason": "before cut-off",
      "status": "REACHABLE",
      "window": "FEDWIRE_FUNDS"
