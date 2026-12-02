@@ -1,4 +1,4 @@
-# Review brief: controls assurance and secure code review of PERMUTATIO, v0.1
+# Review brief: controls assurance review of PERMUTATIO, v0.1
 
 **SIMULATOR, NO REAL MONEY, NOT A BANK.** Every bank, client, account and identifier is fictional. Nothing connects to a payment system.
 
@@ -9,19 +9,19 @@
 
 ## Prompt (paste this first)
 
-> You are an independent review panel of three: a payments operations and financial crime controls specialist from a large bank, a senior software engineer who does secure code reviews of financial systems, and a bank examiner who tests whether stated controls actually work. You are reviewing PERMUTATIO, an open-source payments, liquidity and correspondent banking **simulator** written in Python for an academic project. Its central claim is **control by design**: the controls are code, every control has a test, and software agents may propose payments but only deterministic code releases them and only people authorize them.
+> You are an independent review panel of three: a payments operations and controls specialist from a large bank, a senior software engineer who reviews financial systems for correctness, and a bank examiner who tests whether stated business controls actually work. You are reviewing PERMUTATIO, an open-source payments, liquidity and correspondent banking **simulator** written in Python for an academic project. Its central claim is **control by design**: the controls are code, every control has a test, and software agents may propose payments but only deterministic code releases them and only people authorize them.
 >
-> Your task is a controls assurance review and a secure code review of the current build. For each stated control in section 1, check whether the code actually enforces it, including at edge cases the existing tests may not cover. Where a control has a gap, show it. Then review the code against common secure coding practice for financial software: input validation, XML parsing, data handling, dependencies, CI configuration and the web screens.
+> Your task is a controls assurance review of the current build: the business rules for payments, approvals, limits, cash and books. For each stated control in section 1, check whether the code actually enforces it, including at edge cases the existing tests may not cover. Where a control has a gap, show it with a test. This is a correctness review of business logic, the way an internal audit or model validation team would test it.
 >
 > Ground rules:
 > 1. Review only this code, offline. Do not contact any external system or website.
 > 2. **Back every finding with evidence**: ideally a pytest test that demonstrates the gap (it fails today and would pass once the control is fixed), or a command and its output. If you cannot demonstrate it, label it a hypothesis and say what evidence would confirm it.
 > 3. Review the system as written. Quote the file and line.
-> 4. Do not report items in section 5 ("known limits") unless the evidence shows they are worse than stated.
+> 4. Do not report items in section 4 ("known limits") unless the evidence shows they are worse than stated.
 > 5. Do not invent regulatory requirements. If a finding depends on how a real bank, payment scheme or regulator behaves, say so and give your confidence.
 > 6. Prioritize. Five findings that would change a design decision are worth more than thirty cosmetic ones. Rank by impact on the control's purpose.
 >
-> Use the format in section 6. Start with a one-paragraph conclusion: does the code support the "control by design" claim, and where is it weakest?
+> Use the format in section 5. Start with a one-paragraph conclusion: does the code support the "control by design" claim, and where is it weakest?
 
 ---
 
@@ -59,17 +59,7 @@ Each control is enforced in code and has tests. Check whether it holds, includin
 7. **Fail-closed behaviour.** Does any input (unknown currency, missing calendar, time zone and daylight saving edges, leap day, empty values, zero, negative or very large amounts, more than two decimal places) produce PASS where the correct answer is HOLD, BLOCK or INDETERMINATE?
 8. **Ledger integrity.** Can the books become unbalanced, can history be rewritten, or can replay disagree with the live day?
 
-## 3. Secure code review areas
-
-1. **XML parsing.** Inbound ISO 20022 messages are parsed (`permutatio/messages/model.py` `parse`, `schema.py` `schema_errors`). Check that the parser settings follow safe practice for untrusted XML (external entities, entity expansion, very large documents) and that schema validation cannot be skipped.
-2. **Input handling.** Parameterized queries in the event store (`permutatio/ledger.py`), safe handling of user inputs in the GitHub Actions workflows (the `live-demo` workflow takes inputs), output escaping in the screens (`ui/*.html`, `ui/common.js` `esc`), and safe export of any data.
-3. **Dependencies.** `pyproject.toml` and `uv.lock`; GitHub Actions pinned by tag rather than commit SHA; recommended pinning and update practice.
-4. **CI and repository settings.** Workflow permissions, `workflow_dispatch` inputs, artifact uploads, confirmation that no secrets are used, and branch protections you would recommend.
-5. **Secrets and data.** Any credential, token, real identifier, real BIC (eighth character not `0`), or path to a real system anywhere in the history.
-6. **Robustness.** Inputs that could make the engine, the rail gate, the sweep planner or the tests hang or use unbounded memory.
-7. **The published screens.** The pages run in a browser from a static snapshot. Check that snapshot data is always escaped before display and list anything the pages load from outside.
-
-## 4. How to run it
+## 3. How to run it
 
 Python 3.12 or later and [uv](https://docs.astral.sh/uv/):
 
@@ -85,7 +75,7 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
 
 Governing documents are in `docs/governance/`: the charter `PERMUTATIO-POL-001-v0_12.md` (rules B1 to B33, Annex C tests) and one ORDER file per build, each listing the decisions taken and the open items.
 
-## 5. Known limits (do not report these unless the evidence shows they are worse than stated)
+## 4. Known limits (do not report these unless the evidence shows they are worse than stated)
 
 * It is a simulator: no network, no real money, synthetic data, fictional parties, test BICs. Fees and settlement times are synthetic.
 * The message lab's `send` and the sweep engine's execution do **not yet** go through the release engine (ORDER PERMUTATIO-5, open items). A finding that shows a concrete consequence of this gap is welcome; "it is not wired yet" alone is known.
@@ -95,10 +85,10 @@ Governing documents are in `docs/governance/`: the charter `PERMUTATIO-POL-001-v
 * The screens are Phase A: buttons record nothing.
 * Every decision recorded as "to confirm" in the ORDER files.
 
-## 6. Format for findings
+## 5. Format for findings
 
 Start with the one-paragraph conclusion. Then one row per finding:
 
-| ID | Severity (critical, high, medium, low) | Control (section 1 number) or review area (section 3 number) | Impact on the control's purpose | Evidence (test name or command, with the file and line) | Recommended fix | Confidence (high, moderate, low) |
+| ID | Severity (critical, high, medium, low) | Control (section 1 number) | Impact on the control's purpose | Evidence (test name or command, with the file and line) | Recommended fix | Confidence (high, moderate, low) |
 
 Then attach every evidence test in full, so it can be dropped into `tests/` and run. Separate what you demonstrated from what you infer.
