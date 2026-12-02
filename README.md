@@ -197,6 +197,10 @@ Continuous integration runs all of the above on every pull request.
 
 PERMUTATIO runs from GitHub: scheduled and manually dispatched GitHub Actions jobs run the simulator and record results, while builds happen outside the runtime in build sessions and land by pull request. There is no separate hosting platform. See [ADR-001](docs/decisions/ADR-001-Run-From-GitHub.md) for the rules this creates (event log as text, guards against dropped schedules, daily reconciliation that turns red, two-person actions from two different GitHub accounts).
 
+### Settlement cycles
+
+The platform is designed to be ready for T+0 settlement while complying with today's T+2 and T+1 cycles: the cycle is versioned reference data, so a market's move from T+2 to T+1 (the EU and UK on 11 October 2027) is a dated data change, not a code release. See [ADR-002](docs/decisions/ADR-002-Settlement-Cycle-Agnostic.md) (proposed). This project writes cycles with a plus sign, because T2 alone is the name of the euro RTGS system.
+
 ### How work moves
 
 1. **Policy first.** The charter sets the rules; an order sets the scope, the hard limits and the tests that must fail on a naive build.
