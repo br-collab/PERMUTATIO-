@@ -8,8 +8,9 @@ are refused, never repaired.
 Each class declares its XML layout once, as a list of fields (attribute, path,
 codec). The same list drives rendering and parsing, so the two cannot drift.
 Paths follow the ISO 20022 element names for the pinned versions in ``VERSIONS``.
-The pins are to be confirmed against the published usage guidelines (decision M2),
-and schema validation waits for the official schema files (decision M1).
+Every message type validates against its official schema file in
+``schemas/iso20022`` (decision M1, closed 2 Dec 2026). The pins are still to be
+confirmed against the CBPR+ and Fedwire usage guidelines (decision M2).
 """
 
 from __future__ import annotations
@@ -26,19 +27,19 @@ from permutatio.errors import PermutatioError
 from permutatio.money import MINOR_UNITS, Currency
 
 VERSIONS: dict[str, str] = {
-    "pain.001": "pain.001.001.09",
+    "pain.001": "pain.001.001.13",
     "pain.002": "pain.002.001.10",
     "pacs.008": "pacs.008.001.14",
     "pacs.002": "pacs.002.001.16",
-    "pacs.004": "pacs.004.001.09",
-    "camt.056": "camt.056.001.08",
-    "camt.029": "camt.029.001.09",
-    "camt.054": "camt.054.001.08",
-    "camt.053": "camt.053.001.08",
+    "pacs.004": "pacs.004.001.15",
+    "camt.056": "camt.056.001.12",
+    "camt.029": "camt.029.001.14",
+    "camt.054": "camt.054.001.14",
+    "camt.053": "camt.053.001.14",
 }
-"""Pinned message versions. pacs.008, pacs.002 and the header follow the official
-schema files held in ``schemas/iso20022`` (decision A of 2 Dec 2026); the rest wait
-for their schema files and confirmation against CBPR+ and Fedwire guidelines (M2)."""
+"""Pinned message versions, each matching an official schema file held in
+``schemas/iso20022`` (decision M1). pain.002 is pinned but not yet built. Confirmation
+against the CBPR+ and Fedwire usage guidelines remains open (decision M2)."""
 
 HEAD_NS = "urn:iso:std:iso:20022:tech:xsd:head.001.001.04"
 
@@ -195,7 +196,29 @@ class Field:
     attr: str
     path: str
     codec: str = "str"
-    """str, int, decimal, date, datetime, bic, party:<account path>, amount:<currency attr>."""
+    """str, int, decimal, date, datetime, bic, party:<account path>, amount:<currency attr>.
+
+    Header codecs read the message's own identity and are not parsed back from the body:
+    ``msg_id``, ``created``, ``sender``, ``receiver`` and ``name`` (a party's name).
+    ``balances`` renders a statement's opening and closing balances (camt.053)."""
+
+
+_IDENTITY: dict[str, Any] = {
+    "msg_id": lambda msg: msg.msg_id,
+    "created": lambda msg: msg.created.isoformat(),
+    "sender": lambda msg: msg.sender.code,
+    "receiver": lambda msg: msg.receiver.code,
+}
+
+
+def _assignment(prefix: str = "Assgnmt") -> tuple[Field, ...]:
+    """The case assignment block of an investigation message (camt.056, camt.029)."""
+    return (
+        Field("", f"{prefix}/Id", "msg_id"),
+        Field("", f"{prefix}/Assgnr/Agt/FinInstnId/BICFI", "sender"),
+        Field("", f"{prefix}/Assgne/Agt/FinInstnId/BICFI", "receiver"),
+        Field("", f"{prefix}/CreDtTm", "created"),
+    )
 
 
 # ---- the messages ------------------------------------------------------------------
@@ -253,8 +276,15 @@ class Message:
         if kind == "const":
             _child(body, f.path).text = arg
             return
+        if kind in _IDENTITY:
+            _child(body, f.path).text = _IDENTITY[kind](self)
+            return
         value: Any = getattr(self, f.attr)
         if value is None:
+            return
+        if kind == "name":
+            assert isinstance(value, Party)
+            _child(body, f.path).text = value.name
             return
         if kind == "party":
             assert isinstance(value, Party)
@@ -285,7 +315,9 @@ class Message:
                 amt.text = str(entry.amount)
                 amt.set("Ccy", self.currency.value)  # type: ignore[attr-defined]
                 _child(ntry, "CdtDbtInd").text = entry.credit_debit
+                _child(ntry, "Sts/Cd").text = "BOOK"
                 _child(ntry, "ValDt/Dt").text = entry.value_date.isoformat()
+                _child(ntry, "BkTxCd/Prtry/Cd").text = "SIM"
         else:
             _child(body, f.path).text = str(value)
 
@@ -317,7 +349,18 @@ class Message:
 
         for f in cls.BODY:
             kind, _, arg = f.codec.partition(":")
-            if kind == "const":
+            if kind == "const" or kind in _IDENTITY or kind == "name":
+                continue
+            if kind == "balances":
+                for bal in body.findall(q(f.path)):
+                    signed = Decimal(_required(bal, q("Amt")))
+                    if _required(bal, q("CdtDbtInd")) == "DBIT":
+                        signed = -signed
+                    which = (
+                        "opening" if _required(bal, q("Tp/CdOrPrtry/Cd")) == "OPBD" else "closing"
+                    )
+                    values[which] = signed
+                    values["statement_date"] = date.fromisoformat(_required(bal, q("Dt/Dt")))
                 continue
             if kind == "party":
                 node = body.find(q(f.path))
@@ -387,10 +430,17 @@ class Pain001(Message):
     KIND: ClassVar[str] = "pain.001"
     ROOT: ClassVar[str] = "CstmrCdtTrfInitn"
     BODY: ClassVar[tuple[Field, ...]] = (
-        Field("end_to_end_id", "PmtInf/CdtTrfTxInf/PmtId/EndToEndId"),
-        Field("amount", "PmtInf/CdtTrfTxInf/Amt/InstdAmt", "amount:currency"),
+        Field("", "GrpHdr/MsgId", "msg_id"),
+        Field("", "GrpHdr/CreDtTm", "created"),
+        Field("", "GrpHdr/NbOfTxs", "const:1"),
+        Field("debtor", "GrpHdr/InitgPty/Nm", "name"),
+        Field("", "PmtInf/PmtInfId", "msg_id"),
+        Field("", "PmtInf/PmtMtd", "const:TRF"),
         Field("requested_date", "PmtInf/ReqdExctnDt/Dt", "date"),
         Field("debtor", "PmtInf/Dbtr", "party:PmtInf/DbtrAcct"),
+        Field("", "PmtInf/DbtrAgt/FinInstnId/BICFI", "sender"),
+        Field("end_to_end_id", "PmtInf/CdtTrfTxInf/PmtId/EndToEndId"),
+        Field("amount", "PmtInf/CdtTrfTxInf/Amt/InstdAmt", "amount:currency"),
         Field("creditor_agent", "PmtInf/CdtTrfTxInf/CdtrAgt/FinInstnId/BICFI", "bic"),
         Field("creditor", "PmtInf/CdtTrfTxInf/Cdtr", "party:PmtInf/CdtTrfTxInf/CdtrAcct"),
         Field("remittance", "PmtInf/CdtTrfTxInf/RmtInf/Ustrd"),
@@ -492,6 +542,7 @@ class Pacs004(Message):
 
     KIND: ClassVar[str] = "pacs.004"
     ROOT: ClassVar[str] = "PmtRtr"
+    GROUP_HEADER: ClassVar[str | None] = "CLRG"
     BODY: ClassVar[tuple[Field, ...]] = (
         Field("return_id", "TxInf/RtrId"),
         Field("original_uetr", "TxInf/OrgnlUETR"),
@@ -517,7 +568,9 @@ class Camt056(Message):
     KIND: ClassVar[str] = "camt.056"
     ROOT: ClassVar[str] = "FIToFIPmtCxlReq"
     BODY: ClassVar[tuple[Field, ...]] = (
+        *_assignment(),
         Field("case_id", "Case/Id"),
+        Field("", "Case/Cretr/Agt/FinInstnId/BICFI", "sender"),
         Field("original_uetr", "Undrlyg/TxInf/OrgnlUETR"),
         Field("reason", "Undrlyg/TxInf/CxlRsnInf/Rsn/Cd"),
     )
@@ -538,7 +591,9 @@ class Camt029(Message):
     KIND: ClassVar[str] = "camt.029"
     ROOT: ClassVar[str] = "RsltnOfInvstgtn"
     BODY: ClassVar[tuple[Field, ...]] = (
-        Field("case_id", "Case/Id"),
+        *_assignment(),
+        Field("case_id", "RslvdCase/Id"),
+        Field("", "RslvdCase/Cretr/Agt/FinInstnId/BICFI", "receiver"),
         Field("status", "Sts/Conf"),
         Field("original_uetr", "CxlDtls/TxInfAndSts/OrgnlUETR"),
     )
@@ -579,11 +634,16 @@ class Camt054(Message):
     KIND: ClassVar[str] = "camt.054"
     ROOT: ClassVar[str] = "BkToCstmrDbtCdtNtfctn"
     BODY: ClassVar[tuple[Field, ...]] = (
+        Field("", "GrpHdr/MsgId", "msg_id"),
+        Field("", "GrpHdr/CreDtTm", "created"),
+        Field("", "Ntfctn/Id", "msg_id"),
         Field("account", "Ntfctn/Acct/Id/Othr/Id"),
         Field("entry_ref", "Ntfctn/Ntry/NtryRef"),
         Field("amount", "Ntfctn/Ntry/Amt", "amount:currency"),
         Field("credit_debit", "Ntfctn/Ntry/CdtDbtInd"),
+        Field("", "Ntfctn/Ntry/Sts/Cd", "const:BOOK"),
         Field("value_date", "Ntfctn/Ntry/ValDt/Dt", "date"),
+        Field("", "Ntfctn/Ntry/BkTxCd/Prtry/Cd", "const:SIM"),
     )
 
     def __post_init__(self) -> None:
@@ -607,13 +667,27 @@ class Camt053(Message):
     KIND: ClassVar[str] = "camt.053"
     ROOT: ClassVar[str] = "BkToCstmrStmt"
     BODY: ClassVar[tuple[Field, ...]] = (
+        Field("", "GrpHdr/MsgId", "msg_id"),
+        Field("", "GrpHdr/CreDtTm", "created"),
+        Field("", "Stmt/Id", "msg_id"),
         Field("account", "Stmt/Acct/Id/Othr/Id"),
         Field("currency", "Stmt/Acct/Ccy", "currency"),
-        Field("statement_date", "Stmt/FrToDt/ToDtTm", "date"),
-        Field("opening", "Stmt/Bal/OpngAmt", "decimal"),
-        Field("closing", "Stmt/Bal/ClsgAmt", "decimal"),
+        Field("opening", "Stmt/Bal", "balances"),
         Field("entries", "Stmt/Ntry", "entries"),
     )
+
+    def _render_field(self, body: ET.Element, f: Field) -> None:
+        if f.codec != "balances":
+            super()._render_field(body, f)
+            return
+        for code, amount in (("OPBD", self.opening), ("CLBD", self.closing)):
+            bal = ET.SubElement(_child(body, f.path.rsplit("/", 1)[0]), "Bal")
+            _child(bal, "Tp/CdOrPrtry/Cd").text = code
+            amt = _child(bal, "Amt")
+            amt.text = str(abs(amount))
+            amt.set("Ccy", self.currency.value)
+            _child(bal, "CdtDbtInd").text = "CRDT" if amount >= 0 else "DBIT"
+            _child(bal, "Dt/Dt").text = self.statement_date.isoformat()
 
     def with_entry_removed(self, index: int) -> Camt053:
         kept = tuple(e for i, e in enumerate(self.entries) if i != index)

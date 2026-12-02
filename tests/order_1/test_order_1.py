@@ -1,9 +1,8 @@
 """ORDER PERMUTATIO-1, Section 6: the eighteen must-fail tests.
 
 Written before the build, now passing. Test 12 validates pacs.008, pacs.002 and the
-business header against the official ISO 20022 schemas; test 12b, every message type,
-stays a strict expected failure until the remaining schema files are added (decision
-M1). When it starts passing, CI fails until its marker is removed.
+business header against the official ISO 20022 schemas; test 12b validates every
+message type against its own official schema (decision M1, closed 2 Dec 2026).
 """
 
 from __future__ import annotations
@@ -135,14 +134,22 @@ def test_12_payment_status_and_header_validate_against_the_official_schemas(lab)
     assert lab.schema_errors(broken) != []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Decision M1: schema files for pain.001, pacs.004, camt.056, camt.029, camt.054 "
-    "and camt.053 are not yet in schemas/iso20022",
-)
 def test_12b_every_message_type_validates_against_its_schema(lab) -> None:  # type: ignore[no-untyped-def]
-    for message in lab.sample_of_every_message_type():
-        assert lab.schema_errors(message.render()) == []
+    from permutatio.messages import parse
+    from permutatio.messages.model import MESSAGE_TYPES
+
+    sample = lab.sample_of_every_message_type()
+    assert {type(m) for m in sample} == set(MESSAGE_TYPES)  # every type is covered
+    for message in sample:
+        xml = message.render()
+        assert lab.schema_errors(xml) == [], type(message).__name__
+        assert parse(xml) == message  # and still round-trips
+    # Not a rubber stamp for the newly validated types either: a statement balance
+    # without its credit or debit indicator fails.
+    statement = next(m for m in sample if type(m).__name__ == "Camt053").render()
+    broken = statement.replace("<CdtDbtInd>CRDT</CdtDbtInd>", "", 1)
+    assert broken != statement
+    assert lab.schema_errors(broken) != []
 
 
 def test_13_render_then_parse_round_trips() -> None:
