@@ -230,3 +230,27 @@ def test_p9_value_date_of_a_fed_settlement_is_new_york_date() -> None:
     lab.clearer.settle_at_fed(pay)
     dates = {vd for memo, vd, _ in lab.postings() if memo == f"settle {pay.reservation_id}"}
     assert dates == {"2027-03-03"}
+
+
+# P10 (screens) ---------------------------------------------------------------------------
+def test_p10_the_operator_picture_shows_both_sides_of_the_fed_and_the_client_file_does_not() -> (
+    None
+):
+    import importlib.util
+    import json
+
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location("x", root / "scripts" / "export_snapshot.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    snapshot = module.build()
+    rows = snapshot["where"]["payments"]
+    assert [r["fed"] is None for r in rows] == [True, False]
+    assert "Before the Fed" in rows[0]["place"] and rows[0]["status"] == "UNRESOLVED"
+    assert "beneficiary" in rows[1]["place"].lower() and rows[1]["status"] == "SETTLED"
+    assert rows[1]["fed"]["imad"] in rows[1]["client_text"]
+    client = json.dumps(module.client_view(snapshot))
+    assert "where" not in json.loads(client) and "IMAD" not in client
+    page = (root / "ui" / "praetorium.html").read_text(encoding="utf-8")
+    assert "S.where" in page and 'id="where"' in page

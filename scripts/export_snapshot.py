@@ -20,6 +20,7 @@ from typing import Any
 from permutatio import SIMULATOR_MARKER, __version__
 from permutatio.clock import Clock, Leg
 from permutatio.ledger import Account, AccountType, EventStore, Ledger, PositionState, Posting
+from permutatio.messages.lab import HOPS, SECOND_SUPPLIER, STREET_PARTY, MessageLab
 from permutatio.money import Currency, Money
 from permutatio.refdata import load_reference_data
 from permutatio.reservations import (
@@ -212,6 +213,49 @@ ROUTES = [
 ]
 
 
+def where_did_it_stop() -> dict[str, Any]:
+    """Two silent payments through the message lab, one each side of the Fed (ORDER 2).
+
+    Each row is read from the lab after Fedwire's cut-off: the hops the payment is
+    proven to have reached, the Fed's reference if any, where it stopped, who owns
+    the next step, and the words the client sees. Operator view only.
+    """
+    lab = MessageLab.fresh(seed=7)
+    before = lab.instruct_and_reserve(
+        "SIM-CLI-BRIGHTWELL", "41250.75", "USD", creditor=SECOND_SUPPLIER
+    )
+    after = lab.instruct_and_reserve(
+        "SIM-CLI-BRIGHTWELL", "126400.00", "USD", creditor=STREET_PARTY
+    )
+    for pay in (before, after):
+        lab.send(pay)
+    lab.clock.advance_to(lab.clock.now + timedelta(minutes=20))
+    lab.clearer.accept(before)
+    lab.clearer.settle_at_fed(after)
+    lab.clock.advance_past_deadline(before)
+    rows = []
+    for pay in (before, after):
+        here = lab.where(pay)
+        rows.append(
+            {
+                "payment_id": pay.payment_id,
+                "beneficiary": pay.creditor.name,
+                "amount": str(pay.amount),
+                "currency": pay.currency.value,
+                "status": lab.status(pay),
+                "hops": lab.hops(pay),
+                "place": here.place,
+                "fed": None
+                if here.fed is None
+                else {"imad": here.fed.imad, "omad": here.fed.omad, "at": here.fed.at.isoformat()},
+                "owner": here.owner,
+                "action": here.action,
+                "client_text": here.client_text,
+            }
+        )
+    return {"as_of_utc": lab.clock.now.isoformat(), "hops_in_order": list(HOPS), "payments": rows}
+
+
 def build() -> dict[str, Any]:
     refdata = load_reference_data()
     store = EventStore(":memory:")
@@ -399,6 +443,7 @@ def build() -> dict[str, Any]:
         "routes": routes,
         "groups": groups,
         "liquidity": liquidity,
+        "where": where_did_it_stop(),
         "sample": {
             "note": "Sample data for screens the engine does not drive yet: "
             "cases, decision ages, owners.",
