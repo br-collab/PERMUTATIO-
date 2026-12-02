@@ -41,6 +41,7 @@ class Outcome(StrEnum):
     REQUIRES_CHECKER_AND_SECOND_CHANNEL = "REQUIRES_CHECKER_AND_SECOND_CHANNEL"
     REQUIRES_HUMAN_GROUP_LIMIT = "REQUIRES_HUMAN_GROUP_LIMIT"
     REQUIRES_HUMAN_PLATFORM_CAP = "REQUIRES_HUMAN_PLATFORM_CAP"
+    REFUSED_DUPLICATE_PAYMENT = "REFUSED_DUPLICATE_PAYMENT"
 
 
 class ReservationStatus(StrEnum):
@@ -80,6 +81,16 @@ _HELD_STATE: dict[ReservationStatus, PositionState] = {
     ReservationStatus.RESOLVED_NOT_EXECUTED: PositionState.UNRESOLVED,
 }
 """Where a reservation's money sits on the ledger while the reservation is open."""
+
+
+class IdempotencyConflict(PermutatioError):
+    """A request key reused for a different instruction (ORDER 1H, H7)."""
+
+
+NOT_EXECUTED_STATUSES = frozenset(
+    {ReservationStatus.RELEASED.value, ReservationStatus.RESOLVED_NOT_EXECUTED.value}
+)
+"""Statuses that prove the money never left: excluded from authorized-value windows."""
 
 
 class TransitionRefused(PermutatioError):
@@ -153,6 +164,11 @@ class DecisionInputs:
     original_status: str | None
     active: list[dict[str, Any]] = field(default_factory=list)
     versions: dict[str, str] = field(default_factory=dict)
+    window: list[dict[str, Any]] | None = None
+    """Value authorized in the linkage window, any status except never-executed (H6).
+    None on decisions recorded before ORDER 1H, which used ``active`` instead."""
+    duplicate_of: str | None = None
+    """A reservation already holding this payment identifier (H7)."""
 
 
 @dataclass(frozen=True)
@@ -161,6 +177,8 @@ class Decision:
     reasons: tuple[str, ...]
     usd_equivalent: str | None
     matched_reservations: tuple[str, ...] = ()
+    measures: dict[str, str] = field(default_factory=dict)
+    """The numbers the decision turned on, so explanations never retype them (H5)."""
 
 
 def _aggregation_match(req: dict[str, Any], group_id: str, r: dict[str, Any]) -> bool:
@@ -187,6 +205,15 @@ def decide(inputs: DecisionInputs) -> Decision:
     # 1. Disabled currency on the debit leg (rule B15).
     if currency not in ENABLED_CURRENCIES:
         return Decision(Outcome.REFUSED_DISABLED, (f"{currency} is disabled (rule B15)",), None)
+
+    # 1b. One payment, one reservation (rule B20, ORDER 1H H7).
+    if inputs.duplicate_of is not None:
+        return Decision(
+            Outcome.REFUSED_DUPLICATE_PAYMENT,
+            (f"payment {req['payment_id']} is already held by {inputs.duplicate_of}",),
+            None,
+            (inputs.duplicate_of,),
+        )
 
     # 2. A replacement while the original is not resolved (rule B20).
     # RELEASED is reachable only from RESERVED (never sent) or from RESOLVED_NOT_EXECUTED,
@@ -242,22 +269,30 @@ def decide(inputs: DecisionInputs) -> Decision:
 
     ceiling = Decimal(inputs.per_payment_ceiling_usd)
     # 6. Per-payment ceiling (Annex E3).
+    base = {"usd_equivalent": str(usd_eq), "ceiling_usd": str(ceiling)}
     if usd_eq > ceiling:
         return Decision(
             Outcome.REQUIRES_CHECKER_AND_SECOND_CHANNEL,
             (f"USD equivalent {usd_eq} exceeds the {inputs.segment} ceiling {ceiling}",),
             str(usd_eq),
+            measures=base,
         )
 
     window_start = now - timedelta(hours=inputs.window_hours)
-    in_window = [
-        r for r in inputs.active if datetime.fromisoformat(r["created_at"]) >= window_start
-    ]
+    population = inputs.window if inputs.window is not None else inputs.active
+    in_window = [r for r in population if datetime.fromisoformat(r["created_at"]) >= window_start]
     standing_active = [r for r in inputs.active if r["authority"] == Authority.STANDING.value]
 
-    # 7. Anti-structuring and linked obligations (rule B23).
+    # 7. Anti-structuring and linked obligations (rule B23): value authorized in the
+    # window, settled or not, so a payment cannot leave the count by settling (H6).
     linked = [r for r in in_window if _aggregation_match(req, inputs.group_id, r)]
     linked_total = sum((Decimal(r["usd_equivalent"]) for r in linked), Decimal(0)) + usd_eq
+    linked_measures = {
+        **base,
+        "linked_total_usd": str(linked_total),
+        "window_hours": str(inputs.window_hours),
+        "linked_count": str(len(linked) + 1),
+    }
     if linked_total > ceiling:
         return Decision(
             Outcome.REQUIRES_CHECKER_AND_SECOND_CHANNEL,
@@ -267,25 +302,29 @@ def decide(inputs: DecisionInputs) -> Decision:
             ),
             str(usd_eq),
             tuple(r["reservation_id"] for r in linked),
+            linked_measures,
         )
 
-    # 8. Client-group outstanding limit (Annex G2).
+    # 8. Client-group outstanding limit (Annex G2): exposure still open, whoever approved it.
+    exposure = inputs.active if inputs.window is not None else standing_active
     group_total = (
         sum(
-            (
-                Decimal(r["usd_equivalent"])
-                for r in standing_active
-                if r["group_id"] == inputs.group_id
-            ),
+            (Decimal(r["usd_equivalent"]) for r in exposure if r["group_id"] == inputs.group_id),
             Decimal(0),
         )
         + usd_eq
     )
+    group_measures = {
+        **linked_measures,
+        "group_outstanding_usd": str(group_total),
+        "group_limit_usd": inputs.group_outstanding_limit_usd,
+    }
     if group_total > Decimal(inputs.group_outstanding_limit_usd):
         return Decision(
             Outcome.REQUIRES_HUMAN_GROUP_LIMIT,
             (f"group outstanding {group_total} exceeds {inputs.group_outstanding_limit_usd}",),
             str(usd_eq),
+            measures=group_measures,
         )
 
     # 9. Platform caps (Annex G2): group-wide USD and per-currency liquidity share.
@@ -312,7 +351,9 @@ def decide(inputs: DecisionInputs) -> Decision:
             str(usd_eq),
         )
 
-    return Decision(Outcome.RESERVED, ("within standing authority",), str(usd_eq))
+    return Decision(
+        Outcome.RESERVED, ("within standing authority",), str(usd_eq), measures=group_measures
+    )
 
 
 def _request_dict(req: ReservationRequest) -> dict[str, Any]:
@@ -371,13 +412,30 @@ class ReservationEngine:
         with self.store.transaction():
             prior = self.store.find(f"decision:{request.request_key}")
             if prior is not None:
+                if prior.payload["inputs"]["request"] != _request_dict(request):
+                    raise IdempotencyConflict(
+                        f"request key {request.request_key} was already used for a different "
+                        "instruction; a changed instruction needs a new key (H7)"
+                    )
                 d = prior.payload["decision"]
                 return Decision(
                     Outcome(d["outcome"]),
                     tuple(d["reasons"]),
                     d["usd_equivalent"],
                     tuple(d["matched_reservations"]),
+                    dict(d.get("measures", {})),
                 )
+            reservations = self._reservations()
+            duplicate_of = next(
+                (
+                    rid
+                    for rid, r in reservations.items()
+                    if r["payment_id"] == request.payment_id
+                    and r["status"] not in NOT_EXECUTED_STATUSES
+                ),
+                None,
+            )
+            window = [r for r in reservations.values() if r["status"] not in NOT_EXECUTED_STATUSES]
             group_id = self.refdata.group_of(request.client_id)
             segment = self.refdata.segment_of_group(group_id)
             seg = self.refdata.limits.segments[segment]
@@ -406,6 +464,8 @@ class ReservationEngine:
                 else None,
                 active=self.active(),
                 versions=dict(self.refdata.versions),
+                window=window,
+                duplicate_of=duplicate_of,
             )
             decision = decide(inputs)
             self.store.append(
@@ -418,6 +478,7 @@ class ReservationEngine:
                         "reasons": list(decision.reasons),
                         "usd_equivalent": decision.usd_equivalent,
                         "matched_reservations": list(decision.matched_reservations),
+                        "measures": dict(decision.measures),
                     },
                 },
             )

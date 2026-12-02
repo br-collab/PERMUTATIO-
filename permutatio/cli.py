@@ -54,7 +54,7 @@ def run_demo(out: Path | None = None) -> dict[str, object]:
         step(pay, "in flight")
     try:
         lab.send(a)
-    except lab.errors.DuplicateUetr:  # type: ignore[attr-defined]
+    except lab.errors.DuplicateUetr:
         say("       A second send of the first payment is refused: same UETR, never paid twice.")
 
     lab.street.reply(a, "ACSC")

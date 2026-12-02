@@ -40,6 +40,7 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 | **PERMUTATIO-0** | The books, the accounts and the clock | **Built** |
 | **PERMUTATIO-UX-0** | ATRIUM (client portal) and PRAETORIUM (bank operating picture) | **Phase A built**: screens on engine data, no live actions. Phase B not built |
 | **PERMUTATIO-1** | The messages: ISO 20022 `pain`, `pacs`, `camt`, the payment lifecycle, settlement postings, statements; plus value dates and settlement cycles (ADR-002) | **Built**. Payments, status reports and headers validate against the official ISO 20022 schemas; six other message types wait for their schema files (decision M1) |
+| **PERMUTATIO-1H** | Hardening from two external reviews: beneficiary integrity, return caps, late rejection, restart from the store, explanations from recorded numbers, the linked-payment window, payment identity, the client disclosure boundary | **Built** |
 | Later | Rails and the rail gate, sanctions and fraud screening, FX execution, sweeps and the forecasting model, agents and the release engine, the correspondent platform | Not built |
 
 ### Built in PERMUTATIO-0
@@ -73,6 +74,19 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 | Replay of the whole day from the message log, matching every reservation and posting | `permutatio/messages/lab.py` |
 | Settlement cycles as dated data (T+0 ready, T+2 compliant; EU and UK T+1 on 11 October 2027 as a data row), one value-date function across calendars, value-dated postings, a cash ladder, atomic two-leg settlement | `permutatio/settlement.py`, `data/settlement_cycles.json`, `permutatio/ledger.py` |
 | A demo day anyone can run, locally or from GitHub Actions | `permutatio/cli.py`, `.github/workflows/demo-day.yml` |
+
+### Built in PERMUTATIO-1H (hardening)
+
+| Finding | What changed | Where |
+|---|---|---|
+| H1 Beneficiary integrity | The creditor the client instructed is the creditor paid; `trace()` shows creditor and amount at every stage, and dispatch refuses any divergence | `permutatio/messages/lab.py` |
+| H2 Return amount integrity | Returns are capped at what is still returnable; excess goes to suspense as an `EXCESS_RETURN` investigation | `permutatio/messages/lab.py` |
+| H3 Late rejection after silence | Opens a named investigation owned by payments operations; two different people release the cash | `permutatio/messages/lab.py` |
+| H4 Restart | The event store is the only truth: a lab reopened on the same store in a new process carries on where the last stopped | `permutatio/messages/lab.py` |
+| H5 Explanations from records | Every decision carries its measures (linked total, ceiling, window, group exposure, limit); the screens render sentences only from them | `permutatio/reservations.py`, `ui/atrium.html` |
+| H6 Linked-payment window | Linkage counts value authorized in 24 hours whatever its status; the group limit counts open exposure | `permutatio/reservations.py` |
+| H7 Payment identity | A reused key with changed content is refused; one payment cannot be reserved twice | `permutatio/reservations.py` |
+| H8 Client disclosure boundary | ATRIUM reads a client-only file holding just its own group's records | `scripts/export_snapshot.py`, `ui/data/client-orvane.js` |
 
 ### Not built yet (and therefore not claimed)
 
@@ -123,7 +137,7 @@ Key choices, and why:
 | **ATRIUM**, `ui/atrium.html` | A client's treasury team (shown as Orvane Industries Group) | Today's cut-offs as a runway per currency, what needs approval, the group limit, accounts by position state (only settled cash is available), payments with their disposition and reasons, and an assistant that can explain but never act |
 | **PRAETORIUM**, `ui/praetorium.html` | The bank's leadership and operations | The decision queue first, the escalated decision in full, a decision frozen on an unverified source, liquidity against the platform cap, client group limits, routes on the clock, exceptions, and what the picture cannot see |
 
-Every balance, disposition, reason and cut-off on both screens comes from the engine: `scripts/export_snapshot.py` runs a synthetic morning through the ledger, reservation engine and clock and writes `ui/data/snapshot.js`. User names, decision ages, owners and case notes are sample data and are labelled so on screen. A test fails the build if the committed snapshot drifts from what the engine produces.
+Every balance, disposition, reason and cut-off on both screens comes from the engine: `scripts/export_snapshot.py` runs a synthetic morning through the ledger, reservation engine and clock and writes `ui/data/snapshot.js` (the bank's view) and `ui/data/client-orvane.js` (only what that client may see). User names, decision ages, owners and case notes are sample data and are labelled so on screen. A test fails the build if the committed snapshot drifts from what the engine produces.
 
 To view them locally:
 
@@ -166,6 +180,7 @@ tests/               one folder per build order (see tests/README.md)
   order_0/           books, accounts and clock: must-fail and property tests
   ux_0/              screen rules: marker, palette, contrast, snapshot drift
   order_1/           messages, settlement cycles and the demo day
+  order_1h/          hardening: the reviewers' acceptance tests
   fixtures/          synthetic sample messages (from PERMUTATIO-1)
 ui/                  ATRIUM and PRAETORIUM, Columbia palette tokens, engine snapshot
 docs/governance/     charter and build orders

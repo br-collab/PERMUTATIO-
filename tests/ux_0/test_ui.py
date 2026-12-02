@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -148,6 +149,44 @@ def test_assistant_panel_offers_no_authority_actions() -> None:
         assert f">{verb}" not in panel
 
 
+def _load(name: str) -> dict[str, object]:
+    raw = (UI / "data" / name).read_text(encoding="utf-8")
+    return json.loads(raw[raw.index("{") : raw.rindex("}") + 1])  # type: ignore[no-any-return]
+
+
+def test_h8_client_file_holds_only_its_own_records() -> None:
+    client = _load("client-orvane.js")
+    text = json.dumps(client)
+    for other in ("BRIGHTWELL", "QUILLFERN", "COSTASERENA", "SIM-GRP-ANA", "SIM-CLI-ANA"):
+        assert other not in text, other
+    assert "liquidity" not in client
+    assert set(client["groups"]) == {"SIM-GRP-ORVANE"}  # type: ignore[call-overload]
+    page = (UI / "atrium.html").read_text(encoding="utf-8")
+    assert "data/client-orvane.js" in page and "data/snapshot.js" not in page
+
+
+def test_h5_screens_do_not_retype_amounts() -> None:
+    for page in PAGES:
+        script = page.read_text(encoding="utf-8").split("<script>")[-1]
+        numbers = set(re.findall(r"(?<![\w.])\d{5,}(?![\w])", script)) - {"20022"}  # ISO 20022
+        assert numbers == set(), page.name
+
+
+def test_h5_the_assistant_explanation_comes_from_the_decision() -> None:
+    client = _load("client-orvane.js")
+    hold = next(
+        d for d in client["decisions"] if d["outcome"] == "REQUIRES_CHECKER_AND_SECOND_CHANNEL"
+    )  # type: ignore[index, union-attr]
+    linked = [
+        d
+        for d in client["decisions"]
+        if d["key"] in {m.removeprefix("RSV-") for m in hold["matched"]}
+    ]  # type: ignore[index, union-attr]
+    total = sum(Decimal(d["usd_equivalent"]) for d in linked) + Decimal(hold["usd_equivalent"])  # type: ignore[index]
+    assert Decimal(hold["measures"]["linked_total_usd"]) == total  # type: ignore[index]
+    assert "hold.measures.linked_total_usd" in (UI / "atrium.html").read_text(encoding="utf-8")
+
+
 def test_snapshot_matches_the_engine() -> None:
     spec = importlib.util.spec_from_file_location(
         "export_snapshot", ROOT / "scripts" / "export_snapshot.py"
@@ -158,5 +197,7 @@ def test_snapshot_matches_the_engine() -> None:
     raw = (UI / "data" / "snapshot.js").read_text(encoding="utf-8")
     committed = json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
     regenerated = json.loads(json.dumps(module.build(), sort_keys=True))
-    assert committed == regenerated, "run: uv run python scripts/export_snapshot.py"
+    assert committed == {**regenerated, "audience": "operator"}, "run the exporter"
+    client = _load("client-orvane.js")
+    assert client == json.loads(json.dumps(module.client_view(module.build()), sort_keys=True))
     assert committed["marker"] == SIMULATOR_MARKER

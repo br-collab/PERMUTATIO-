@@ -1,25 +1,31 @@
 """The message lab: payments travel, the street answers, the books follow the answers.
 
-ORDER PERMUTATIO-1, WP3 to WP6. One synthetic bank (Talvane Bank, N.A.), its client
-accounts, a deterministic street responder, and the PERMUTATIO-0 ledger and
-reservation engine underneath. Every message in or out, and every human or clock
-action, is an append-only event, so the whole day can be replayed from the log.
+ORDER PERMUTATIO-1 (WP3 to WP6) and ORDER PERMUTATIO-1H (H1 to H4). One synthetic bank
+(Talvane Bank, N.A.), its client accounts, a deterministic street responder, and the
+PERMUTATIO-0 ledger and reservation engine underneath.
 
-Rules carried from the order:
+**The event store is the only truth.** Payments, sent messages, held statuses,
+cancellation cases, evidence, returns, exceptions and the lab's clock are all read
+from append-only events, never held in memory. A lab reopened on the same store in a
+new process therefore continues exactly where the last one stopped (H4).
 
-* One UETR per payment. A second pacs.008 with the same UETR is refused (WP3).
+Rules:
+
+* One UETR per payment, derived from its end-to-end identifier. A second pacs.008
+  with the same UETR is refused (WP3).
+* The creditor the client instructed is the creditor paid (H1). ``trace`` shows the
+  creditor and amount at every stage, so any divergence is visible.
 * A message repeated with the same sender and identifier is recorded once (WP3).
 * A status that arrives before its payment was sent is held, then applied once (WP3).
-* The ledger moves only on the street's answers (WP4): ACSC settles, RJCT releases,
-  silence past the rail's deadline makes the payment UNRESOLVED.
-* A camt.029 confirming cancellation is evidence, never authority: two different
-  people still resolve the payment (WP4, test 6).
-* A settlement that arrives after a cancellation request wins; the cancellation fails.
+* The ledger moves only on the street's answers (WP4).
+* A camt.029 confirming cancellation, or a rejection arriving after the payment went
+  UNRESOLVED, is evidence, never authority: two different people still resolve (H3).
+* Returns are capped at the amount still returnable; any excess goes to suspense for
+  investigation (H2).
 """
 
 from __future__ import annotations
 
-import random
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -64,6 +70,7 @@ STREET_BIC = "STRTUS30"
 CB_ACCOUNT = "SIM-CB-NA-USD"
 SUSPENSE = "SIM-SUS-NA-USD"
 RAIL_WINDOW = "FEDWIRE_FUNDS"
+OPERATIONS = "Payments operations"
 
 CLIENTS: dict[str, tuple[str, str, Decimal]] = {
     "SIM-CLI-BRIGHTWELL": ("Brightwell Tools Inc", "SIM-DDA-BRIGHTWELL-USD", Decimal("5000000.00")),
@@ -75,6 +82,15 @@ STREET_PARTY = Party(
     PostalAddress("Furnace Road", "40", "15201", "Pittsburgh", "US"),
     "SIM-EXT-HARTLEY",
 )
+SECOND_SUPPLIER = Party(
+    "Pellam Freight",
+    PostalAddress("Harbor Road", "7", "07114", "Newark", "US"),
+    "SIM-EXT-PELLAM",
+)
+
+
+class DuplicateUetr(PermutatioError):
+    """A second pacs.008 with a UETR already sent."""
 
 
 class Errors:
@@ -85,13 +101,7 @@ class Errors:
     WouldTruncate = m.WouldTruncate
     NotATestBic = m.NotATestBic
     TransitionRefused = TransitionRefused
-
-
-class DuplicateUetr(PermutatioError):
-    """A second pacs.008 with a UETR already sent."""
-
-
-Errors.DuplicateUetr = DuplicateUetr  # type: ignore[attr-defined]
+    DuplicateUetr = DuplicateUetr
 
 
 @dataclass(frozen=True)
@@ -112,12 +122,16 @@ class Payment:
     amount: Decimal
     currency: Currency
     outcome: str
+    creditor: Party
+    remittance: str
 
 
 @dataclass(frozen=True)
 class ExceptionItem:
     kind: str
     detail: str
+    owner: str = OPERATIONS
+    uetr: str | None = None
 
 
 @dataclass(frozen=True)
@@ -125,12 +139,22 @@ class Reconciliation:
     breaks: tuple[str, ...]
 
 
+def uetr_for(seed: int, end_to_end_id: str) -> str:
+    """A version 4 UETR derived from the instruction, so a restart never reissues one."""
+    digest = uuid.uuid5(uuid.NAMESPACE_URL, f"permutatio:{seed}:{end_to_end_id}")
+    return str(uuid.UUID(bytes=digest.bytes, version=4))
+
+
 @dataclass
 class SimClock:
-    """The lab's own time. Advancing it past a rail's deadline sweeps silent payments."""
+    """The lab's own time, persisted as events. Advancing past a deadline sweeps."""
 
     lab: MessageLab
-    now: datetime = START
+
+    @property
+    def now(self) -> datetime:
+        events = self.lab.store.events("CLOCK")
+        return datetime.fromisoformat(events[-1].payload["now"]) if events else START
 
     @property
     def today(self) -> date:
@@ -155,7 +179,7 @@ class Street:
         return f"SIM-{prefix}-{self.counter:05d}"
 
     def status_for(self, pay: Payment, status: str, reason: str | None = None) -> Pacs002:
-        sent = self.lab._sent.get(pay.uetr)
+        sent = self.lab.sent().get(pay.uetr)
         original = sent.msg_id if sent else f"SIM-UNSEEN-{pay.key}"
         return Pacs002(
             self._id("STS"),
@@ -173,46 +197,30 @@ class Street:
         return self.lab.receive(self.status_for(pay, status, reason))
 
     def answer_cancellation(self, pay: Payment, status: str) -> Receipt:
-        case = self.lab._cancellations[pay.uetr]["case_id"]
+        case = self.lab.cases()[pay.uetr]["case_id"]
         answer = Camt029(
-            self._id("RSL"),
-            self.lab.clock.now,
-            Bic(STREET_BIC),
-            Bic(BANK_BIC),
-            case,
-            pay.uetr,
-            status,
-        )
+            self._id("RSL"), self.lab.clock.now, Bic(STREET_BIC), Bic(BANK_BIC),
+            case, pay.uetr, status,
+        )  # fmt: skip
         return self.lab.receive(answer)
 
-    def return_funds(self, pay: Payment, reason: str) -> Pacs004:
+    def return_funds(
+        self, pay: Payment, reason: str, amount: str | None = None, return_id: str | None = None
+    ) -> Pacs004:
         return Pacs004(
-            self._id("RTN"),
-            self.lab.clock.now,
-            Bic(STREET_BIC),
-            Bic(BANK_BIC),
-            f"SIM-RTR-{pay.key}",
-            pay.uetr,
-            pay.amount,
-            pay.currency,
-            self.lab.clock.today,
-            reason,
-        )
+            self._id("RTN"), self.lab.clock.now, Bic(STREET_BIC), Bic(BANK_BIC),
+            return_id or f"SIM-RTR-{pay.key}", pay.uetr,
+            Decimal(amount) if amount is not None else pay.amount, pay.currency,
+            self.lab.clock.today, reason,
+        )  # fmt: skip
 
     def return_funds_unknown_uetr(self, amount: str, currency: str) -> Pacs004:
-        stray = str(uuid.UUID(int=self.lab._rng.getrandbits(128), version=4))
+        rid = self._id("RTN")
         return Pacs004(
-            self._id("RTN"),
-            self.lab.clock.now,
-            Bic(STREET_BIC),
-            Bic(BANK_BIC),
-            f"SIM-RTR-STRAY-{self.counter}",
-            stray,
-            Decimal(amount),
-            Currency(currency),
-            self.lab.clock.today,
-            "AC03",
-        )
+            rid, self.lab.clock.now, Bic(STREET_BIC), Bic(BANK_BIC),
+            f"SIM-RTR-STRAY-{self.counter}", uetr_for(self.lab.seed, rid),
+            Decimal(amount), Currency(currency), self.lab.clock.today, "AC03",
+        )  # fmt: skip
 
 
 @dataclass
@@ -226,28 +234,23 @@ class MessageLab:
     clock: SimClock = field(init=False)
     street: Street = field(init=False)
     errors: type[Errors] = Errors
-    _rng: random.Random = field(init=False)
     _counter: int = 0
-    _payments: dict[str, Payment] = field(default_factory=dict)
-    _sent: dict[str, Pacs008] = field(default_factory=dict)
-    _orphans: dict[str, Pacs002] = field(default_factory=dict)
-    _cancellations: dict[str, dict[str, Any]] = field(default_factory=dict)
-    _exceptions: list[ExceptionItem] = field(default_factory=list)
-    _day_start_seq: int = 0
-    _replaying: bool = False
 
     def __post_init__(self) -> None:
         self.clock = SimClock(self)
         self.street = Street(self)
-        self._rng = random.Random(self.seed)
 
     # ---- construction -------------------------------------------------------------------------
     @classmethod
-    def fresh(cls, seed: int = 7, path: str = ":memory:") -> MessageLab:
+    def _bare(cls, seed: int, path: str) -> MessageLab:
         refdata = load_reference_data()
         store = EventStore(path)
         ledger = Ledger(store, refdata)
-        lab = cls(seed, refdata, store, ledger, ReservationEngine(store, ledger, refdata), Clock())
+        return cls(seed, refdata, store, ledger, ReservationEngine(store, ledger, refdata), Clock())
+
+    @classmethod
+    def fresh(cls, seed: int = 7, path: str = ":memory:") -> MessageLab:
+        lab = cls._bare(seed, path)
         accounts = [
             Account(
                 CB_ACCOUNT, "TB-NA", AccountType.CENTRAL_BANK_SETTLEMENT, Currency.USD, "TB-NA"
@@ -258,9 +261,9 @@ class MessageLab:
             for client, (_name, acct, _amt) in CLIENTS.items()
         ]
         for acct in accounts:
-            ledger.open_account(acct, f"open:{acct.id}")
+            lab.ledger.open_account(acct, f"open:{acct.id}")
         for _client, (_name, dda, amount) in CLIENTS.items():
-            ledger.post(
+            lab.ledger.post(
                 [
                     Posting(CB_ACCOUNT, PositionState.SETTLED_CASH, amount),
                     Posting(dda, PositionState.SETTLED_CASH, -amount),
@@ -268,19 +271,129 @@ class MessageLab:
                 f"fund:{dda}",
                 "synthetic opening deposit",
             )
-        lab._day_start_seq = store.events()[-1].seq + 1
+        lab.store.append("day-start", "DAY_START", {"seed": seed, "at": START.isoformat()})
         return lab
+
+    @classmethod
+    def open(cls, path: str) -> MessageLab:
+        """Reopen a lab on an existing store in a new process and carry on (H4)."""
+        start = EventStore(path).events("DAY_START")
+        if not start:
+            raise PermutatioError(f"{path} holds no simulator day")
+        lab = cls._bare(int(start[0].payload["seed"]), path)
+        keys = [str(r[0]) for r in lab.store.conn.execute("SELECT idempotency_key FROM events")]
+        lab._counter = max(
+            (_serial(k) for k in keys if not k.startswith(f"in:{STREET_BIC}")), default=0
+        )
+        lab.street.counter = max(
+            (_serial(k) for k in keys if k.startswith(f"in:{STREET_BIC}")), default=0
+        )
+        return lab
+
+    @property
+    def day_start_seq(self) -> int:
+        return self.store.events("DAY_START")[0].seq
 
     # ---- identifiers --------------------------------------------------------------------------
     def _next(self, prefix: str) -> str:
         self._counter += 1
         return f"SIM-{prefix}-{self._counter:05d}"
 
-    def _uetr(self) -> str:
-        return str(uuid.UUID(int=self._rng.getrandbits(128), version=4))
-
     def bic(self, code: str) -> Bic:
         return Bic(code)
+
+    # ---- state, read from the store (H4) ------------------------------------------------------
+    def _messages(self, kind: str) -> list[Message]:
+        return [m.parse(e.payload["xml"]) for e in self.store.events(kind)]
+
+    def instructions(self) -> dict[str, Pain001]:
+        return {
+            msg.end_to_end_id: msg
+            for msg in self._messages("MESSAGE_IN")
+            if isinstance(msg, Pain001)
+        }
+
+    def payments(self) -> dict[str, Payment]:
+        found = self.instructions()
+        out: dict[str, Payment] = {}
+        for event in self.store.events("ACTION"):
+            p = event.payload
+            if p["type"] != "reserved":
+                continue
+            msg = found[p["e2e"]]
+            key = msg.end_to_end_id
+            out[p["uetr"]] = Payment(
+                key, f"PAY-{key}", f"RSV-{key}", p["uetr"], key, p["client"],
+                msg.debtor.account, msg.amount, msg.currency, p["outcome"],
+                msg.creditor, msg.remittance,
+            )  # fmt: skip
+        return out
+
+    def payment(self, uetr: str) -> Payment:
+        return self.payments()[uetr]
+
+    def sent(self) -> dict[str, Pacs008]:
+        return {msg.uetr: msg for msg in self._messages("MESSAGE_OUT") if isinstance(msg, Pacs008)}
+
+    def held(self) -> dict[str, Pacs002]:
+        applied = {e.payload["msg_id"] for e in self.store.events("ORPHAN_APPLIED")}
+        out: dict[str, Pacs002] = {}
+        for event in self.store.events("ORPHAN_HELD"):
+            msg = m.parse(event.payload["xml"])
+            assert isinstance(msg, Pacs002)
+            if msg.msg_id not in applied:
+                out[msg.uetr] = msg
+        return out
+
+    def cases(self) -> dict[str, dict[str, Any]]:
+        out: dict[str, dict[str, Any]] = {}
+        for event in self.store.events("CASE"):
+            out.setdefault(event.payload["uetr"], {}).update(event.payload)
+        return out
+
+    def evidence(self, uetr: str) -> str | None:
+        found = [
+            str(e.payload["evidence"])
+            for e in self.store.events("EVIDENCE")
+            if e.payload["uetr"] == uetr
+        ]
+        return found[-1] if found else None
+
+    def returned(self, uetr: str) -> Decimal:
+        return sum(
+            (
+                Decimal(e.payload["amount"])
+                for e in self.store.events("RETURN_APPLIED")
+                if e.payload["uetr"] == uetr
+            ),
+            Decimal(0),
+        )
+
+    def exceptions(self) -> list[ExceptionItem]:
+        return [
+            ExceptionItem(
+                e.payload["kind"], e.payload["detail"], e.payload["owner"], e.payload.get("uetr")
+            )
+            for e in self.store.events("EXCEPTION")
+        ]
+
+    def orphans(self) -> list[str]:
+        return [msg.msg_id for msg in self.held().values()]
+
+    def _case(self, uetr: str, key: str, **values: Any) -> None:
+        self.store.append(f"case:{uetr}:{key}", "CASE", {"uetr": uetr, **values})
+
+    def _evidence(self, uetr: str, evidence: str) -> None:
+        self.store.append(
+            f"evidence:{uetr}:{evidence}", "EVIDENCE", {"uetr": uetr, "evidence": evidence}
+        )
+
+    def _exception(self, key: str, kind: str, detail: str, uetr: str | None) -> None:
+        self.store.append(
+            f"exc:{key}",
+            "EXCEPTION",
+            {"kind": kind, "detail": detail, "owner": OPERATIONS, "uetr": uetr},
+        )
 
     # ---- client side --------------------------------------------------------------------------
     def pain001(
@@ -298,30 +411,26 @@ class MessageLab:
             )
         name, account, _ = CLIENTS[client]
         return Pain001(
-            self._next("PAIN"),
-            self.clock.now,
-            Bic(BANK_BIC),
-            Bic(BANK_BIC),
-            self._next("E2E"),
-            Decimal(amount),
-            Currency(currency),
-            self.clock.today,
-            Party(name, BANK_ADDRESS, account),
-            creditor,
-            Bic(STREET_BIC),
-            remittance,
-        )
+            self._next("PAIN"), self.clock.now, Bic(BANK_BIC), Bic(BANK_BIC), self._next("E2E"),
+            Decimal(amount), Currency(currency), self.clock.today,
+            Party(name, BANK_ADDRESS, account), creditor, Bic(STREET_BIC), remittance,
+        )  # fmt: skip
 
     def instruct_and_reserve(
-        self, client: str, amount: str, currency: str, replaces: Payment | None = None
+        self,
+        client: str,
+        amount: str,
+        currency: str,
+        replaces: Payment | None = None,
+        creditor: Party = STREET_PARTY,
+        remittance: str = "Invoice settlement",
     ) -> Payment:
-        msg = self.pain001(client, amount, currency)
+        msg = self.pain001(client, amount, currency, creditor=creditor, remittance=remittance)
         self.receive(msg)
         return self._reserve(msg, client, replaces)
 
     def _reserve(self, msg: Pain001, client: str, replaces: Payment | None) -> Payment:
         key = msg.end_to_end_id
-        uetr = self._uetr()
         request = ReservationRequest(
             request_key=key,
             payment_id=f"PAY-{key}",
@@ -340,19 +449,7 @@ class MessageLab:
             RateQuote(msg.currency, Decimal("1"), self.clock.now, "SYNTHETIC-REF"),
             self.clock.now,
         )
-        pay = Payment(
-            key,
-            request.payment_id,
-            f"RSV-{key}",
-            uetr,
-            key,
-            client,
-            msg.debtor.account,
-            msg.amount,
-            msg.currency,
-            decision.outcome.value,
-        )
-        self._payments[uetr] = pay
+        uetr = uetr_for(self.seed, key)
         self._action(
             {
                 "type": "reserved",
@@ -360,34 +457,26 @@ class MessageLab:
                 "client": client,
                 "uetr": uetr,
                 "replaces": replaces.uetr if replaces else None,
-                "outcome": pay.outcome,
+                "outcome": decision.outcome.value,
             },
             apply=False,
         )
-        return pay
+        return self.payment(uetr)
 
     # ---- outbound -----------------------------------------------------------------------------
     def send(self, pay: Payment) -> Pacs008:
-        if pay.uetr in self._sent:
+        if pay.uetr in self.sent():
             raise DuplicateUetr(f"UETR {pay.uetr} was already sent; nothing is sent twice")
         name, _, _ = CLIENTS[pay.client]
         msg = Pacs008(
-            self._next("PACS"),
-            self.clock.now,
-            Bic(BANK_BIC),
-            Bic(STREET_BIC),
-            pay.uetr,
-            pay.end_to_end_id,
-            self._next("INSTR"),
-            pay.amount,
-            pay.currency,
-            self.clock.today,
-            Party(name, BANK_ADDRESS, pay.account),
-            STREET_PARTY,
-            Bic(BANK_BIC),
-            Bic(STREET_BIC),
-            "Invoice settlement",
-        )
+            self._next("PACS"), self.clock.now, Bic(BANK_BIC), Bic(STREET_BIC), pay.uetr,
+            pay.end_to_end_id, self._next("INSTR"), pay.amount, pay.currency, self.clock.today,
+            Party(name, BANK_ADDRESS, pay.account), pay.creditor, Bic(BANK_BIC), Bic(STREET_BIC),
+            pay.remittance,
+        )  # fmt: skip
+        instructed = self.instructions()[pay.end_to_end_id]
+        if msg.creditor != instructed.creditor or msg.amount != instructed.amount:
+            raise m.MessageError("outbound payment diverges from the client's instruction (H1)")
         from permutatio.messages.schema import schema_errors
 
         problems = schema_errors(msg.render())
@@ -397,36 +486,30 @@ class MessageLab:
         return msg
 
     def _apply_send(self, msg: Pacs008) -> None:
-        pay = self._payments[msg.uetr]
+        pay = self.payment(msg.uetr)
         with self.store.transaction():
             self.store.append(f"out:{msg.msg_id}", "MESSAGE_OUT", {"xml": msg.render()})
             self.engine.transition(
                 pay.reservation_id, ReservationStatus.IN_FLIGHT, f"sent:{pay.uetr}"
             )
-        self._sent[msg.uetr] = msg
-        held = self._orphans.pop(msg.uetr, None)
-        if held is not None:
+        early = self.held().get(msg.uetr)
+        if early is not None:
             self.store.append(
-                f"orphan-applied:{held.msg_id}", "ORPHAN_APPLIED", {"msg_id": held.msg_id}
+                f"orphan-applied:{early.msg_id}", "ORPHAN_APPLIED", {"msg_id": early.msg_id}
             )
-            self._apply_status(held)
+            self._apply_status(early)
 
     def request_cancellation(self, pay: Payment, reason: str = "DUPL") -> Camt056:
         msg = Camt056(
-            self._next("CXL"),
-            self.clock.now,
-            Bic(BANK_BIC),
-            Bic(STREET_BIC),
-            self._next("CASE"),
-            pay.uetr,
-            reason,
-        )
+            self._next("CXL"), self.clock.now, Bic(BANK_BIC), Bic(STREET_BIC),
+            self._next("CASE"), pay.uetr, reason,
+        )  # fmt: skip
         self._apply_cancel_request(msg)
         return msg
 
     def _apply_cancel_request(self, msg: Camt056) -> None:
         self.store.append(f"out:{msg.msg_id}", "MESSAGE_OUT", {"xml": msg.render()})
-        self._cancellations[msg.original_uetr] = {"case_id": msg.case_id, "status": "REQUESTED"}
+        self._case(msg.original_uetr, msg.msg_id, case_id=msg.case_id, status="REQUESTED")
 
     # ---- inbound ------------------------------------------------------------------------------
     def receive(self, msg: Message) -> Receipt:
@@ -446,21 +529,30 @@ class MessageLab:
                 f"instr:{msg.end_to_end_id}", "INSTRUCTION", {"e2e": msg.end_to_end_id}
             )
         elif isinstance(msg, Pacs002):
-            if msg.uetr not in self._sent:
-                self._orphans[msg.uetr] = msg
-                self.store.append(f"orphan:{msg.msg_id}", "ORPHAN_HELD", {"msg_id": msg.msg_id})
+            if msg.uetr not in self.sent():
+                self.store.append(
+                    f"orphan:{msg.msg_id}",
+                    "ORPHAN_HELD",
+                    {"xml": msg.render(), "msg_id": msg.msg_id},
+                )
                 return
             self._apply_status(msg)
         elif isinstance(msg, Camt029):
-            case = self._cancellations.get(msg.original_uetr)
+            case = self.cases().get(msg.original_uetr)
             if case is not None and case["status"] == "REQUESTED":
-                case["status"] = "CONFIRMED_NOT_EXECUTED" if msg.status == "CNCL" else "REFUSED"
-                case["evidence"] = msg.msg_id
+                confirmed = msg.status == "CNCL"
+                self._case(
+                    msg.original_uetr,
+                    msg.msg_id,
+                    status="CONFIRMED_NOT_EXECUTED" if confirmed else "REFUSED",
+                )
+                if confirmed:
+                    self._evidence(msg.original_uetr, f"camt.029 CNCL {msg.msg_id}")
         elif isinstance(msg, Pacs004):
             self._apply_return(msg)
 
     def _apply_status(self, msg: Pacs002) -> None:
-        pay = self._payments[msg.uetr]
+        pay = self.payment(msg.uetr)
         current = ReservationStatus(self.status(pay))
         if msg.status == "ACSC" and current in (
             ReservationStatus.IN_FLIGHT,
@@ -473,38 +565,63 @@ class MessageLab:
                 settlement_account=CB_ACCOUNT,
                 value_date=msg.settlement_date or self.clock.today,
             )
-            case = self._cancellations.get(pay.uetr)
-            if case is not None:
-                case["status"] = "FAILED_ALREADY_SETTLED"
+            if pay.uetr in self.cases():
+                self._case(pay.uetr, msg.msg_id, status="FAILED_ALREADY_SETTLED")
         elif msg.status == "RJCT" and current is ReservationStatus.IN_FLIGHT:
             self.engine.transition(
                 pay.reservation_id, ReservationStatus.RELEASED, f"rjct:{msg.msg_id}"
             )
+        elif msg.status == "RJCT" and current is ReservationStatus.UNRESOLVED:
+            # H3: definitive evidence after the timeout opens a named investigation. The
+            # money stays held until two different people resolve on that evidence.
+            self._evidence(pay.uetr, f"pacs.002 RJCT {msg.reason} {msg.msg_id}")
+            self._exception(
+                msg.msg_id,
+                "REJECTED_AFTER_TIMEOUT",
+                f"{pay.payment_id}: rejected ({msg.reason}) after it went UNRESOLVED; "
+                "two approvers resolve to release the client's cash",
+                pay.uetr,
+            )
 
     def _apply_return(self, msg: Pacs004) -> None:
-        pay = self._payments.get(msg.original_uetr)
+        pay = self.payments().get(msg.original_uetr)
         settled = pay is not None and self.status(pay) == ReservationStatus.SETTLED.value
-        target = pay.account if (pay is not None and settled) else SUSPENSE
-        self.ledger.post(
-            [
-                Posting(CB_ACCOUNT, PositionState.SETTLED_CASH, msg.amount),
-                Posting(target, PositionState.SETTLED_CASH, -msg.amount),
-            ],
-            f"return-post:{msg.return_id}",
-            f"return {msg.return_id} for UETR {msg.original_uetr}",
-            value_date=msg.settlement_date,
-        )
-        if target == SUSPENSE:
-            self._exceptions.append(
-                ExceptionItem(
-                    "UNMATCHED_RETURN", f"{msg.return_id}: no settled payment {msg.original_uetr}"
+        remaining = Decimal(0)
+        if pay is not None and settled:
+            remaining = pay.amount - self.returned(pay.uetr)
+        fits = pay is not None and settled and msg.amount <= remaining
+        target = pay.account if (fits and pay is not None) else SUSPENSE
+        with self.store.transaction():
+            self.ledger.post(
+                [
+                    Posting(CB_ACCOUNT, PositionState.SETTLED_CASH, msg.amount),
+                    Posting(target, PositionState.SETTLED_CASH, -msg.amount),
+                ],
+                f"return-post:{msg.return_id}",
+                f"return {msg.return_id} for UETR {msg.original_uetr}",
+                value_date=msg.settlement_date,
+            )
+            if fits and pay is not None:
+                self.store.append(
+                    f"return:{msg.return_id}",
+                    "RETURN_APPLIED",
+                    {"uetr": pay.uetr, "amount": str(msg.amount), "return_id": msg.return_id},
                 )
-            )
-            self.store.append(
-                f"exc:{msg.return_id}",
-                "EXCEPTION",
-                {"kind": "UNMATCHED_RETURN", "return_id": msg.return_id},
-            )
+            elif pay is not None and settled:
+                self._exception(
+                    msg.return_id,
+                    "EXCESS_RETURN",
+                    f"{msg.return_id}: {msg.amount} exceeds the {remaining} still returnable on "
+                    f"{pay.payment_id}; held in suspense for investigation",
+                    pay.uetr,
+                )
+            else:
+                self._exception(
+                    msg.return_id,
+                    "UNMATCHED_RETURN",
+                    f"{msg.return_id}: no settled payment {msg.original_uetr}",
+                    msg.original_uetr,
+                )
 
     # ---- actions (clock and people) -----------------------------------------------------------
     def _action(self, payload: dict[str, Any], apply: bool = True) -> None:
@@ -516,17 +633,18 @@ class MessageLab:
     def _apply_action(self, payload: dict[str, Any]) -> None:
         if payload["type"] == "advance":
             if payload["to"] == "past_deadline":
-                pay = self._payments[payload["uetr"]]
+                sent = self.sent()[payload["uetr"]]
                 leg = self.rail_clock.leg_status(
-                    Leg(RAIL_WINDOW, self._sent[pay.uetr].settlement_date), self.clock.now
+                    Leg(RAIL_WINDOW, sent.settlement_date), self.clock.now
                 )
                 assert leg.deadline_utc is not None
-                self.clock.now = leg.deadline_utc + timedelta(minutes=1)
+                target = leg.deadline_utc + timedelta(minutes=1)
             else:
-                self.clock.now = datetime.fromisoformat(payload["to"])
+                target = datetime.fromisoformat(payload["to"])
+            self.store.append(f"clock:{self._counter}", "CLOCK", {"now": target.isoformat()})
             self._sweep_deadlines()
         elif payload["type"] == "resolve":
-            pay = self._payments[payload["uetr"]]
+            pay = self.payment(payload["uetr"])
             self.engine.transition(
                 pay.reservation_id,
                 ReservationStatus.RESOLVED_NOT_EXECUTED,
@@ -536,15 +654,16 @@ class MessageLab:
                 approved_by=payload["approved_by"],
             )
         elif payload["type"] == "release_resolved":
-            pay = self._payments[payload["uetr"]]
+            pay = self.payment(payload["uetr"])
             self.engine.transition(
                 pay.reservation_id, ReservationStatus.RELEASED, f"resolved-release:{pay.uetr}"
             )
 
     def _sweep_deadlines(self) -> None:
         """Every payment still in flight after its rail's deadline becomes UNRESOLVED."""
-        for uetr, msg in self._sent.items():
-            pay = self._payments[uetr]
+        payments = self.payments()
+        for uetr, msg in self.sent().items():
+            pay = payments[uetr]
             if self.status(pay) != ReservationStatus.IN_FLIGHT.value:
                 continue
             leg = self.rail_clock.leg_status(Leg(RAIL_WINDOW, msg.settlement_date), self.clock.now)
@@ -554,11 +673,11 @@ class MessageLab:
                 )
 
     def resolve_not_executed(self, pay: Payment, authorized_by: str, approved_by: str) -> None:
-        """Two different people resolve an UNRESOLVED payment, on confirmed evidence only."""
-        case = self._cancellations.get(pay.uetr)
-        if case is None or case["status"] != "CONFIRMED_NOT_EXECUTED":
+        """Two different people resolve an UNRESOLVED payment, on the street's evidence only."""
+        evidence = self.evidence(pay.uetr)
+        if evidence is None:
             raise TransitionRefused(
-                "no confirmed non-execution from the street; nothing to resolve"
+                "no evidence from the street that the payment did not execute; nothing to resolve"
             )
         if authorized_by == approved_by:
             raise TransitionRefused("resolution needs two different people (Annex G3)")
@@ -566,7 +685,7 @@ class MessageLab:
             {
                 "type": "resolve",
                 "uetr": pay.uetr,
-                "evidence": f"camt.029 {case['evidence']}",
+                "evidence": evidence,
                 "authorized_by": authorized_by,
                 "approved_by": approved_by,
             }
@@ -581,8 +700,51 @@ class MessageLab:
         return self.engine.status(pay.reservation_id).value
 
     def cancellation_status(self, pay: Payment) -> str | None:
-        case = self._cancellations.get(pay.uetr)
+        case = self.cases().get(pay.uetr)
         return None if case is None else str(case["status"])
+
+    def next_action(self, pay: Payment) -> tuple[str, str]:
+        """Who owns the next step, and what it is, in words a treasurer can use."""
+        status = self.status(pay)
+        if status == ReservationStatus.UNRESOLVED.value:
+            if self.evidence(pay.uetr):
+                return (OPERATIONS, "Two approvers resolve on the street's evidence; do not resend")
+            return (OPERATIONS, "Investigate with the receiving bank; do not resend")
+        if status == ReservationStatus.RESOLVED_NOT_EXECUTED.value:
+            return (OPERATIONS, "Release the held cash to the client")
+        if status in (ReservationStatus.RESERVED.value, ReservationStatus.IN_FLIGHT.value):
+            return ("Talvane Bank", "Awaiting the receiving bank")
+        return ("No one", "Complete")
+
+    def trace(self, pay: Payment) -> dict[str, dict[str, str]]:
+        """The creditor and amount at every stage of one payment (H1)."""
+        instruction = self.instructions()[pay.end_to_end_id]
+        reservation = next(
+            r for r in self.engine.reservations() if r["reservation_id"] == pay.reservation_id
+        )
+        stages: dict[str, dict[str, str]] = {
+            "instruction": {
+                "creditor": instruction.creditor.account,
+                "amount": str(instruction.amount),
+            },
+            "reservation": {
+                "creditor": str(reservation["beneficiary_id"]),
+                "amount": str(reservation["amount"]),
+            },
+        }
+        sent = self.sent().get(pay.uetr)
+        if sent is not None:
+            stages["outbound"] = {"creditor": sent.creditor.account, "amount": str(sent.amount)}
+            settle = [
+                e
+                for e in self.store.events("POSTING")
+                if e.payload["memo"] == f"settle {pay.reservation_id}"
+            ]
+            if settle:
+                line = next(x for x in settle[0].payload["lines"] if x["account_id"] == pay.account)
+                stages["settlement"] = {"creditor": sent.creditor.account, "amount": line["amount"]}
+        stages["returned"] = {"creditor": "", "amount": str(self.returned(pay.uetr))}
+        return stages
 
     def available(self, account: str) -> Decimal:
         return self.ledger.available(account, as_of=self.clock.today)
@@ -598,7 +760,7 @@ class MessageLab:
         return sum(1 for e in self.store.events("INSTRUCTION") if e.payload["e2e"] == end_to_end_id)
 
     def postings_for(self, uetr: str, distinct: bool = False) -> list[int]:
-        rid = self._payments[uetr].reservation_id
+        rid = self.payment(uetr).reservation_id
         seqs = [e.seq for e in self.store.events("POSTING") if rid in e.payload["memo"]]
         return sorted(set(seqs)) if distinct else seqs
 
@@ -614,12 +776,6 @@ class MessageLab:
             "SELECT DISTINCT entity, currency FROM posting_lines"
         ).fetchall()
         return all(self.ledger.entity_trial_balance(e, Currency(c)) == 0 for e, c in rows)
-
-    def exceptions(self) -> list[ExceptionItem]:
-        return list(self._exceptions)
-
-    def orphans(self) -> list[str]:
-        return [msg.msg_id for msg in self._orphans.values()]
 
     def reservations(self) -> list[dict[str, Any]]:
         return sorted(self.engine.reservations(), key=lambda r: str(r["reservation_id"]))
@@ -640,11 +796,12 @@ class MessageLab:
             (account,),
         ).fetchall()
         sign = Decimal(-1) if acct.type in (AccountType.CLIENT_DDA,) else Decimal(1)
+        start = self.day_start_seq
         opening = Decimal(0)
         per_event: dict[int, tuple[Decimal, str | None]] = {}
         for seq, amount, vdate in rows:
             value = sign * Decimal(amount)
-            if seq < self._day_start_seq:
+            if seq < start:
                 opening += value
             else:
                 prior = per_event.get(seq, (Decimal(0), vdate))
@@ -665,17 +822,9 @@ class MessageLab:
         opening, entries = self._account_entries(account)
         closing = opening + sum((e.signed_amount for e in entries), Decimal(0))
         return Camt053(
-            self._next("STMT"),
-            self.clock.now,
-            Bic(BANK_BIC),
-            Bic(BANK_BIC),
-            account,
-            Currency.USD,
-            self.clock.today,
-            opening,
-            closing,
-            tuple(entries),
-        )
+            self._next("STMT"), self.clock.now, Bic(BANK_BIC), Bic(BANK_BIC), account,
+            Currency.USD, self.clock.today, opening, closing, tuple(entries),
+        )  # fmt: skip
 
     def camt054s(self, account: str) -> list[Camt054]:
         _opening, entries = self._account_entries(account)
@@ -691,7 +840,7 @@ class MessageLab:
                 Currency.USD,
                 e.credit_debit,
                 e.value_date,
-            )
+            )  # fmt: skip
             for e in entries
         ]
 
@@ -743,7 +892,7 @@ class MessageLab:
                 "SIM-CASE-X",
                 pay.uetr,
                 "RJCR",
-            ),
+            ),  # fmt: skip
             *self.camt054s("SIM-DDA-BRIGHTWELL-USD")[:1],
             self.camt053("SIM-DDA-BRIGHTWELL-USD"),
         ]
@@ -752,7 +901,9 @@ class MessageLab:
         if name != "busy_day":
             raise ValueError(f"unknown scenario {name}")
         a = self.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "126400.00", "USD")
-        b = self.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "248900.00", "USD")
+        b = self.instruct_and_reserve(
+            "SIM-CLI-BRIGHTWELL", "248900.00", "USD", creditor=SECOND_SUPPLIER
+        )
         c = self.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "41250.75", "USD")
         d = self.instruct_and_reserve("SIM-CLI-ANA", "1850.00", "USD")
         for pay in (a, b, c, d):
@@ -767,19 +918,12 @@ class MessageLab:
     def replay_from_message_log(self) -> MessageLab:
         """Rebuild the day in a fresh lab from the recorded messages and actions only."""
         twin = MessageLab.fresh(self.seed)
-        twin._replaying = True
+        twin._counter = self._counter
         for event in self.store.events():
-            if event.seq < self._day_start_seq:
+            if event.seq <= self.day_start_seq:
                 continue
             if event.kind == "MESSAGE_IN":
-                msg = m.parse(event.payload["xml"])
-                if isinstance(msg, Pain001):
-                    twin.receive(msg)
-                    twin._counter = max(twin._counter, _serial(msg.end_to_end_id))
-                else:
-                    if isinstance(msg, (Pacs002, Camt029)):
-                        twin.street.counter = max(twin.street.counter, _serial(msg.msg_id))
-                    twin.receive(msg)
+                twin.receive(m.parse(event.payload["xml"]))
             elif event.kind == "MESSAGE_OUT":
                 msg = m.parse(event.payload["xml"])
                 if isinstance(msg, Pacs008):
@@ -789,27 +933,16 @@ class MessageLab:
             elif event.kind == "ACTION":
                 payload = event.payload
                 if payload["type"] == "reserved":
-                    instruction = next(
-                        mm
-                        for mm in (
-                            m.parse(e.payload["xml"]) for e in twin.store.events("MESSAGE_IN")
-                        )
-                        if isinstance(mm, Pain001) and mm.end_to_end_id == payload["e2e"]
-                    )
+                    instruction = twin.instructions()[payload["e2e"]]
                     replaces = (
-                        twin._payments.get(payload["replaces"]) if payload["replaces"] else None
+                        twin.payments().get(payload["replaces"]) if payload["replaces"] else None
                     )
-                    pay = twin._reserve(instruction, payload["client"], replaces)
-                    if pay.uetr != payload["uetr"]:
-                        twin._payments.pop(pay.uetr)
-                        twin._payments[payload["uetr"]] = Payment(
-                            **{**pay.__dict__, "uetr": payload["uetr"]}
-                        )
+                    twin._reserve(instruction, payload["client"], replaces)
                 else:
                     twin._action(payload)
         return twin
 
 
 def _serial(identifier: str) -> int:
-    tail = identifier.rsplit("-", 1)[-1]
+    tail = identifier.rsplit("-", 1)[-1].rsplit(":", 1)[-1]
     return int(tail) if tail.isdigit() else 0

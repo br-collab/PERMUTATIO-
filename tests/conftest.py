@@ -134,9 +134,10 @@ def make_request() -> RequestFactory:
         authority: Authority = Authority.STANDING,
         **extra: object,
     ) -> ReservationRequest:
+        payment_id = str(extra.pop("payment_id", f"PAY-{key}"))
         return ReservationRequest(
             request_key=key,
-            payment_id=f"PAY-{key}",
+            payment_id=payment_id,
             obligation_id=obligation or f"OBL-{key}",
             client_id=client,
             debit_account_id=account,
