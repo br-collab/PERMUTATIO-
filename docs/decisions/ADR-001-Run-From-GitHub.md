@@ -34,6 +34,7 @@
 | A failing command piped through `tee` can hide (Shortening of the Way lesson L16) | Workflows run with explicit `bash` so every step fails on error |
 | Silent failure is the worst failure | A daily reconciliation job proves trial balances per entity, replays every recorded decision, and turns the run red on any finding or anything unverified |
 | Runtime commits must not trigger build CI loops | The runtime commits as a bot with `[skip ci]`, only to data paths, never to code |
+| GitHub skips every workflow for a push whose head commit message contains the skip marker anywhere, even in prose. It happened on this ADR's own first commit (1 Dec 2026), so CI never ran | Build commit messages never contain the skip marker. Only the runtime bot uses it, and only on data commits |
 | Private repositories on the free plan have a monthly Actions minutes budget, and GitHub Pages for private repositories needs a paid plan | Jobs are time-boxed. Screens are published as private Claude artifacts and attached to each run as workflow artifacts, not on Pages, unless the plan changes |
 
 ## Decisions still open
