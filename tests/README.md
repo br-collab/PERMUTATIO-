@@ -6,7 +6,7 @@ One folder per build order, so every test traces back to the order that required
 |---|---|---|---|
 | `order_0/` | PERMUTATIO-0, the books, the accounts and the clock | The seventeen must-fail tests (`test_order_0.py`) and the reservation invariants over random sequences (`test_properties.py`, 1,000 examples) | Passing |
 | `ux_0/` | PERMUTATIO-UX-0, ATRIUM and PRAETORIUM | Simulator marker and non-affiliation on every page, no other bank's name, colours only from the Columbia tokens, WCAG 2.2 AA contrast in both themes, assistant without authority, snapshot equal to the engine | Passing |
-| `order_1/` | PERMUTATIO-1, the messages, and ADR-002 | The eighteen must-fail tests (written before the build), the settlement-cycle tests and the demo day | Passing, except the schema test (strict expected failure until the official schemas are added, decision M1) |
+| `order_1/` | PERMUTATIO-1, the messages, and ADR-002 | The eighteen must-fail tests (written before the build), the settlement-cycle tests and the demo day | Passing. Test 12 validates payments, status reports and headers against the official schemas; test 12b (every message type) is a strict expected failure until the remaining schema files are added (decision M1) |
 | `reference/` | Reference data | Every operating window traces to a sourced, policy or labelled row in RAIL-HOURS, with matching cut-offs | Passing |
 | `fixtures/messages/` | PERMUTATIO-1 | Synthetic ISO 20022 sample messages | Generated on demand by `uv run permutatio demo --out` |
 

@@ -388,6 +388,11 @@ class MessageLab:
             Bic(STREET_BIC),
             "Invoice settlement",
         )
+        from permutatio.messages.schema import schema_errors
+
+        problems = schema_errors(msg.render())
+        if problems:
+            raise m.MessageError(f"pacs.008 fails its official schema, not sent: {problems[0]}")
         self._apply_send(msg)
         return msg
 
@@ -703,9 +708,10 @@ class MessageLab:
         return Reconciliation(tuple(breaks))
 
     def schema_errors(self, xml: str) -> list[str]:
-        raise NotImplementedError(
-            "schema validation needs the official ISO 20022 schema files in schemas/ (decision M1)"
-        )
+        """Errors against the official ISO 20022 schemas held in schemas/iso20022 (M1)."""
+        from permutatio.messages.schema import schema_errors
+
+        return schema_errors(xml)
 
     # ---- helpers for scenarios ----------------------------------------------------------------
     def settled_payment(self, client: str, amount: str, currency: str) -> Payment:
