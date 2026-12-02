@@ -19,6 +19,7 @@ from permutatio.ledger import Account, AccountType, EventStore, Ledger, Position
 from permutatio.money import Currency
 from permutatio.rails import Disposition, Funding, funding
 from permutatio.refdata import load_reference_data
+from permutatio.release import Directory, ReleaseEngine
 from permutatio.sweeps import (
     Action,
     Forecast,
@@ -72,7 +73,10 @@ def books(cash: str = "5000000.00") -> tuple[Ledger, SweepBook]:
          Posting(DDA, PositionState.SETTLED_CASH, -D(cash))],
         "fund", "synthetic opening deposit",
     )  # fmt: skip
-    book = SweepBook(ledger, FUNDS, {"TB-NA": "SIM-CB-NA-USD"}, {"TB-NA": "SIM-SUS-NA-USD"})
+    release = ReleaseEngine(ledger.store, Directory.load())
+    book = SweepBook(ledger, FUNDS, {"TB-NA": "SIM-CB-NA-USD"}, {"TB-NA": "SIM-SUS-NA-USD"},
+                     release=release)  # fmt: skip
+    book.register(AGREEMENT, "head.c")  # a person sets the sweep mandate (ORDER 7)
     return ledger, book
 
 

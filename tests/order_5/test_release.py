@@ -25,15 +25,11 @@ from permutatio.release import (
     Order,
     Provenance,
     ReleaseEngine,
-    Tier,
 )
 
 NOW = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
 RICH = Position(D("100000000"))
-DIRECTORY = Directory(
-    people={"ops.a": "P-ALICE", "alice.mobile": "P-ALICE", "risk.b": "P-BOB", "head.c": "P-CARA"},
-    agents={"agent.intake": Tier.A2, "agent.service": Tier.A1, "agent.sweep": Tier.A2},
-)
+DIRECTORY = Directory.load()
 ORDER = Order(
     order_id="SIM-ORD-1",
     principal="SIM-CLI-BRIGHTWELL",

@@ -36,10 +36,17 @@ accepted, and Fedwire settlement is final. So:
   Resend and a not-executed resolution are refused; recovery is a return.
 * A Fed settlement arriving after the client's cash was released is never lost: it goes
   to suspense as a named investigation, and the books still balance.
+
+ORDER PERMUTATIO-7 (one release path). A reserved instruction is staged with the release
+engine by the intake agent, with provenance, and screened by the screening service. Only
+a person entitled for the client may authorize it, and ``send`` releases it at the
+engine's single commit point under the client's mandate. No pacs.008 leaves without a
+committed release intent for that exact order.
 """
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -67,7 +74,9 @@ from permutatio.messages.model import (
     StatementEntry,
 )
 from permutatio.money import Currency, Money
+from permutatio.rails import Disposition, Position
 from permutatio.refdata import ReferenceData, load_reference_data
+from permutatio.release import Directory, Mandate, Order, Provenance, ReleaseEngine, ReleaseResult
 from permutatio.reservations import (
     Authority,
     RateQuote,
@@ -76,19 +85,15 @@ from permutatio.reservations import (
     ReservationStatus,
     TransitionRefused,
 )
+from permutatio.screening import Watchlist, screen_order
 
 START = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
 """09:00 New York on Wednesday 3 March 2027, an open day on every calendar."""
 
 BANK_BIC = "TALVUS30"
 STREET_BIC = "STRTUS30"
-PEOPLE: dict[str, str] = {
-    "ops.a": "P-ALICE",
-    "alice.mobile": "P-ALICE",
-    "risk.b": "P-BOB",
-    "head.c": "P-CARA",
-}
-"""Logins resolve to people: two logins of one person are one person (B7; CTRL-1, F07)."""
+PEOPLE: dict[str, str] = Directory.load().people
+"""Logins resolve to people through the one register, data/people.json (B7; CTRL-1, F07)."""
 
 CLEARER_BIC = "ASHGUS30"
 CLEARER_NAME = "Ashgrove Clearing Bank"
@@ -105,6 +110,29 @@ CLIENTS: dict[str, tuple[str, str, Decimal]] = {
     "SIM-CLI-BRIGHTWELL": ("Brightwell Tools Inc", "SIM-DDA-BRIGHTWELL-USD", Decimal("5000000.00")),
     "SIM-CLI-ANA": ("Ana R", "SIM-DDA-ANA-USD", Decimal("200000.00")),
 }
+MANDATES: dict[str, Mandate] = {
+    "SIM-CLI-BRIGHTWELL": Mandate("SIM-MND-BRIGHTWELL", 1, "SIM-CLI-BRIGHTWELL",
+                                  Decimal("5000000.00"), Decimal("10000000.00"),
+                                  Decimal("250000.00")),
+    "SIM-CLI-ANA": Mandate("SIM-MND-ANA", 1, "SIM-CLI-ANA", Decimal("200000.00"),
+                           Decimal("200000.00"), Decimal("50000.00")),
+}  # fmt: skip
+"""Each client's payment mandate: per-payment and daily limits, and the amount above which
+an approval must be confirmed on a second channel (B5). SYNTHETIC."""
+AUTHORIZER: dict[str, str] = {"SIM-CLI-BRIGHTWELL": "brightwell.treasurer", "SIM-CLI-ANA": "ana.r"}
+"""Who authorizes each client's payments in the scenario helpers. Tests choose their own."""
+INTAKE = Provenance("agent.intake", "intake-1.0", "", "POL-8.2-INTAKE")
+
+
+class NotReleased(PermutatioError):
+    """The release engine did not release the payment; nothing was sent."""
+
+    def __init__(self, result: ReleaseResult) -> None:
+        self.result = result
+        view = result.view("person")
+        super().__init__(f"{result.disposition.value} ({view['code']}): {view['reason']}")
+
+
 BANK_ADDRESS = PostalAddress("Exchange Place", "1", "07302", "Jersey City", "US")
 STREET_PARTY = Party(
     "Hartley Steel Supply",
@@ -131,6 +159,7 @@ class Errors:
     NotATestBic = m.NotATestBic
     TransitionRefused = TransitionRefused
     DuplicateUetr = DuplicateUetr
+    NotReleased = NotReleased
 
 
 @dataclass(frozen=True)
@@ -329,6 +358,8 @@ class MessageLab:
     clock: SimClock = field(init=False)
     street: Street = field(init=False)
     clearer: UsdClearer = field(init=False)
+    release: ReleaseEngine = field(init=False)
+    watchlist: Watchlist = field(init=False)
     errors: type[Errors] = Errors
     _counter: int = 0
 
@@ -336,6 +367,8 @@ class MessageLab:
         self.clock = SimClock(self)
         self.street = Street(self)
         self.clearer = UsdClearer(self)
+        self.release = ReleaseEngine(self.store, Directory.load(), clock=self.rail_clock)
+        self.watchlist = Watchlist.load()
 
     # ---- construction -------------------------------------------------------------------------
     @classmethod
@@ -368,6 +401,8 @@ class MessageLab:
                 f"fund:{dda}",
                 "synthetic opening deposit",
             )
+        for mandate in MANDATES.values():
+            lab.release.set_mandate("head.c", mandate)
         lab.store.append("day-start", "DAY_START", {"seed": seed, "at": START.isoformat()})
         return lab
 
@@ -590,6 +625,8 @@ class MessageLab:
             self.clock.now,
         )
         uetr = uetr_for(self.seed, key)
+        if decision.outcome.value == "RESERVED":
+            self._stage(msg, client)
         self._action(
             {
                 "type": "reserved",
@@ -603,6 +640,42 @@ class MessageLab:
         )
         return self.payment(uetr)
 
+    # ---- release (ORDER PERMUTATIO-7) ----------------------------------------------------------
+    def _stage(self, msg: Pain001, client: str) -> None:
+        """The intake agent stages the reserved instruction; the screening service screens it."""
+        order = Order(
+            order_id=f"PAY-{msg.end_to_end_id}", principal=client, debit_account=msg.debtor.account,
+            account_owner=client, beneficiary_name=msg.creditor.name,
+            beneficiary_account=msg.creditor.account, beneficiary_bank_rails=(RAIL_WINDOW,),
+            amount=msg.amount, currency=msg.currency.value, value_date=msg.requested_date,
+            named_rail=RAIL_WINDOW, parties=(msg.debtor.account,),
+        )  # fmt: skip
+        inputs = hashlib.sha256(msg.render().encode("utf-8")).hexdigest()
+        prov = Provenance(INTAKE.agent, INTAKE.version, f"sha256:{inputs}", INTAKE.policy_row)
+        digest = self.release.stage(INTAKE.agent, order, prov)
+        screen_order(self.release, order, digest, self.watchlist)
+
+    def order_of(self, pay: Payment) -> Order:
+        """The order staged for this payment, as the release engine holds it."""
+        return self.release.order(pay.payment_id)
+
+    def digest_of(self, pay: Payment) -> str:
+        return self.order_of(pay).digest()
+
+    def authorize(self, pay: Payment, by: str, second_channel: bool = False) -> None:
+        """A person signs the exact staged order. The engine decides whether it counts."""
+        self.release.approve(by, pay.payment_id, self.digest_of(pay), second_channel)
+
+    def halt(self, by: str, on: bool = True) -> None:
+        """A person freezes (or resumes) every release from the lab (8.3 rule 7)."""
+        self.release.halt(by, on)
+
+    def release_decisions(self, pay: Payment) -> list[dict[str, Any]]:
+        return [
+            e.payload for e in self.store.events("RELEASE_DECISION")
+            if e.payload["order_id"] == pay.payment_id
+        ]  # fmt: skip
+
     # ---- outbound -----------------------------------------------------------------------------
     def send(self, pay: Payment) -> Pacs008:
         if pay.uetr in self.sent():
@@ -613,6 +686,22 @@ class MessageLab:
                 f"{pay.payment_id} replaces a payment the Fed has since settled; sending it "
                 "would pay twice (CTRL-1, F01)"
             )
+        if pay.outcome != "RESERVED":
+            raise TransitionRefused(f"{pay.payment_id} was {pay.outcome}; only RESERVED sends")
+        if self.status(pay) != ReservationStatus.RESERVED.value:
+            raise TransitionRefused(f"{pay.payment_id} is {self.status(pay)}; only RESERVED sends")
+        if self.release.halted():
+            # Even a payment already committed is not sent while the halt is on (8.3 rule 7).
+            raise TransitionRefused("the emergency halt is on; nothing is sent")
+        # Funded by its own reservation: the cash is already held for this payment.
+        result = self.release.release(
+            "release-engine", pay.payment_id, MANDATES[pay.client].mandate_id,
+            Position(pay.amount), self.clock.now,
+        )  # fmt: skip
+        if result.disposition is not Disposition.PASS:
+            raise NotReleased(result)
+        if result.rail != RAIL_WINDOW:
+            raise NotReleased(result)
         name, _, _ = CLIENTS[pay.client]
         msg = Pacs008(
             self._next("PACS"), self.clock.now, Bic(BANK_BIC), Bic(STREET_BIC), pay.uetr,
@@ -637,6 +726,10 @@ class MessageLab:
             # Rechecked under the write lock: a second writer cannot send the same UETR (F09).
             if msg.uetr in self.sent():
                 raise DuplicateUetr(f"UETR {msg.uetr} was already sent; nothing is sent twice")
+            if self.store.find(f"intent:{pay.payment_id}") is None:
+                raise TransitionRefused(
+                    f"{pay.payment_id} has no committed release intent; nothing is sent (B22)"
+                )
             self.store.append(f"out:{msg.msg_id}", "MESSAGE_OUT", {"xml": msg.render()})
             self.engine.transition(
                 pay.reservation_id, ReservationStatus.IN_FLIGHT, f"sent:{pay.uetr}"
@@ -1206,22 +1299,32 @@ class MessageLab:
         return schema_errors(xml)
 
     # ---- helpers for scenarios ----------------------------------------------------------------
+    def approve_as_client(self, pay: Payment) -> None:
+        """The scenario helpers' authorization: the client's own authorizer, with a second
+        channel confirmation only where the mandate requires one."""
+        needs_second = pay.amount > MANDATES[pay.client].checker_above
+        self.authorize(pay, AUTHORIZER[pay.client], second_channel=needs_second)
+
+    def authorized_send(self, pay: Payment) -> Pacs008:
+        self.approve_as_client(pay)
+        return self.send(pay)
+
     def settled_payment(self, client: str, amount: str, currency: str) -> Payment:
         pay = self.instruct_and_reserve(client, amount, currency)
-        self.send(pay)
+        self.authorized_send(pay)
         self.street.reply(pay, "ACSC")
         return pay
 
     def unresolved_payment(self) -> Payment:
         pay = self.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD")
-        self.send(pay)
+        self.authorized_send(pay)
         self.clock.advance_past_deadline(pay)
         return pay
 
     def sample_of_every_message_type(self) -> list[Message]:
         self.settled_payment("SIM-CLI-BRIGHTWELL", "100.00", "USD")  # so a camt.054 exists
         pay = self.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "250.00", "USD")
-        pacs008 = self.send(pay)
+        pacs008 = self.authorized_send(pay)
         return [
             self.pain001("SIM-CLI-ANA", "10.00", "USD"),
             pacs008,
@@ -1251,7 +1354,7 @@ class MessageLab:
         c = self.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "41250.75", "USD")
         d = self.instruct_and_reserve("SIM-CLI-ANA", "1850.00", "USD")
         for pay in (a, b, c, d):
-            self.send(pay)
+            self.authorized_send(pay)
         self.street.reply(a, "ACSC")
         self.street.reply(b, "RJCT", "AC04")
         self.street.reply(d, "ACSC")
@@ -1274,6 +1377,12 @@ class MessageLab:
                     twin._apply_send(msg)
                 elif isinstance(msg, Camt056):
                     twin._apply_cancel_request(msg)
+            elif event.kind in ("APPROVAL", "RELEASE_INTENT", "HALT", "RELEASE_DECISION"):
+                # People's approvals and the engine's commits are recorded facts, copied as is.
+                row = self.store.conn.execute(
+                    "SELECT idempotency_key FROM events WHERE seq = ?", (event.seq,)
+                ).fetchone()
+                twin.store.append(str(row[0]), event.kind, event.payload)
             elif event.kind == "ACTION":
                 payload = event.payload
                 if payload["type"] == "reserved":

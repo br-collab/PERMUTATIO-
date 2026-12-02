@@ -38,7 +38,6 @@ from permutatio.release import (
     Order,
     Provenance,
     ReleaseEngine,
-    Tier,
 )
 from permutatio.reservations import Outcome, ReservationEngine
 from permutatio.sweeps import Forecast, FundListChange, FundRegister, SweepAgreement, plan
@@ -89,10 +88,7 @@ def test_f05_ledger_idempotency_key_reused_with_different_lines(ledger: Ledger) 
 
 
 # ---- F02, F04, F08, F12 the release engine -------------------------------------------------------
-DIRECTORY = Directory(
-    people={"ops.a": "P-ALICE", "alice.mobile": "P-ALICE", "risk.b": "P-BOB", "head.c": "P-CARA"},
-    agents={"agent.intake": Tier.A2},
-)
+DIRECTORY = Directory.load()
 ORDER = Order(
     order_id="SIM-ORD-F",
     principal="SIM-CLI-BRIGHTWELL",
@@ -260,7 +256,7 @@ def _lab() -> Any:
 
 def _sent(lab: Any, amount: str = "1000.00") -> Any:
     pay = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", amount, "USD")
-    lab.send(pay)
+    lab.authorized_send(pay)
     return pay
 
 
@@ -273,7 +269,7 @@ def test_f01_late_fed_settlement_after_release_flags_the_replacement() -> None:
     lab.release_resolved(pay)
     retry = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD", replaces=pay)
     assert retry.outcome == "RESERVED"
-    lab.send(retry)
+    lab.authorized_send(retry)
     lab.clearer.settle_at_fed(pay)  # the original went after all
     kinds = {x.kind for x in lab.exceptions()}
     assert "POSSIBLE_DUPLICATE_PAYOUT" in kinds
@@ -292,7 +288,7 @@ def test_f01_a_replacement_is_not_sent_once_the_original_settles() -> None:
     retry = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD", replaces=pay)
     lab.clearer.settle_at_fed(pay)
     with pytest.raises(DuplicateUetr):
-        lab.send(retry)
+        lab.authorized_send(retry)
 
 
 def test_f07_resolution_needs_two_registered_people_not_two_logins() -> None:

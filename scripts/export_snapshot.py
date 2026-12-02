@@ -232,7 +232,7 @@ def where_did_it_stop() -> dict[str, Any]:
         "SIM-CLI-BRIGHTWELL", "126400.00", "USD", creditor=STREET_PARTY
     )
     for pay in (before, after):
-        lab.send(pay)
+        lab.authorized_send(pay)
     lab.clock.advance_to(lab.clock.now + timedelta(minutes=20))
     lab.clearer.accept(before)
     lab.clearer.settle_at_fed(after)

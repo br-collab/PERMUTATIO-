@@ -1,0 +1,11 @@
+{
+  "version": "WATCH-2026-12-02",
+  "effective_from": "2026-12-02",
+  "source_type": "synthetic",
+  "note": "A fictional screening list for the simulator. It is not, and is not derived from, any real sanctions or watch list. Matching is exact on party identifier, or on the name after removing case, punctuation and common legal suffixes. A real screening engine needs fuzzy matching, aliases and a human disposition of every hit; that is charter work still to come.",
+  "entries": [
+    {"party": "SIM-EXT-VOSKAR", "name": "Voskar Trading FZE", "list": "SIM-LIST-A", "reason": "Synthetic listed entity"},
+    {"party": "SIM-EXT-MERIDIAN-SHELL", "name": "Meridian Holdings Ltd", "list": "SIM-LIST-A", "reason": "Synthetic shell company"},
+    {"party": null, "name": "Kaspar Ulric Dorn", "list": "SIM-LIST-B", "reason": "Synthetic listed individual"}
+  ]
+}

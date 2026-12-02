@@ -37,7 +37,14 @@ from permutatio import SIMULATOR_MARKER, __version__
 from permutatio.clock import Clock as Clock_
 from permutatio.ledger import PositionState
 from permutatio.messages import Party, PostalAddress, parse
-from permutatio.messages.lab import CB_ACCOUNT, CLEARER_NAME, MessageLab, Payment
+from permutatio.messages.lab import (
+    CB_ACCOUNT,
+    CLEARER_NAME,
+    MANDATES,
+    MessageLab,
+    NotReleased,
+    Payment,
+)
 from permutatio.messages.model import MessageError
 
 ACCOUNT = "SIM-DDA-BRIGHTWELL-USD"
@@ -70,12 +77,12 @@ def run_demo(out: Path | None = None) -> dict[str, object]:
     say("       It is above the commercial ceiling, so a checker and a second channel decide.")
 
     for pay in (a, b, c):
-        lab.send(pay)
+        lab.authorized_send(pay)
     say("09:15  Payments sent to the street (pacs.008), each with its own UETR:")
     for pay in (a, b, c):
         step(pay, "in flight")
     try:
-        lab.send(a)
+        lab.authorized_send(a)
     except lab.errors.DuplicateUetr:
         say("       A second send of the first payment is refused: same UETR, never paid twice.")
 
@@ -190,8 +197,19 @@ def run_live(
     say(f"       Reserved. Available now {_usd(lab.available(ACCOUNT))}.")
     day = lab.clock.now
     lab.clock.advance_to(day + timedelta(minutes=15))
-    lab.send(pay)
-    say(f"09:15  Sent (pacs.008) to our US dollar clearing bank, {CLEARER_NAME}.")
+    lab.approve_as_client(pay)
+    second = " with a call-back on a second channel" if pay.amount > MANDATES[
+        "SIM-CLI-BRIGHTWELL"].checker_above else ""  # fmt: skip
+    say(f"       Brightwell's treasurer approves the exact payment{second}.")
+    try:
+        lab.send(pay)
+    except NotReleased as held:
+        view = held.result.view("person")
+        say(f"09:15  The release engine did not release it: {view['status']} ({view['code']}).")
+        say(f"       {view['reason']}.")
+        say("       Nothing was sent. The cash stays reserved until a person decides.")
+        return {"outcome": view["status"], "code": view["code"], "healthy": True}
+    say(f"09:15  Released at the single commit point and sent (pacs.008) to {CLEARER_NAME}.")
     lab.clock.advance_to(day + timedelta(minutes=20))
     if break_at == "beneficiary-bank":
         fed = lab.clearer.settle_at_fed(pay)
@@ -237,7 +255,7 @@ def run_live(
             remittance="Live demo invoice",
         )  # fmt: skip
         say(f"Next morning  Now, and only now, a resend is safe: {final.outcome}.")
-        lab.send(final)
+        lab.authorized_send(final)
         fed = lab.clearer.settle_at_fed(final)
         lab.street.reply(final, "ACSC")
         say(f"       Fedwire settles it (IMAD {fed.imad}) and the receiving bank confirms.\n")
@@ -332,6 +350,7 @@ def run_sweep() -> dict[str, object]:
     from permutatio.money import Currency
     from permutatio.rails import funding
     from permutatio.refdata import load_reference_data
+    from permutatio.release import Directory, ReleaseEngine
     from permutatio.sweeps import Forecast, FundRegister, SweepAgreement, SweepBook, plan, position
 
     say = print
@@ -349,12 +368,14 @@ def run_sweep() -> dict[str, object]:
         [Posting(cb, PositionState.SETTLED_CASH, five),
          Posting(dda, PositionState.SETTLED_CASH, -five)], "fund", "synthetic opening deposit",
     )  # fmt: skip
-    book = SweepBook(ledger, funds, {"TB-NA": cb}, {"TB-NA": sus})
+    book = SweepBook(ledger, funds, {"TB-NA": cb}, {"TB-NA": sus},
+                     release=ReleaseEngine(ledger.store, Directory.load()))  # fmt: skip
     a = SweepAgreement(
         "SIM-SWP-BRIGHTWELL-USD", "v1", "SIM-CLI-BRIGHTWELL", "COMMERCIAL", dda, "TB-NA", "USD",
         Decimal("1000000.00"), ("SIM-FUND-TGMF",), Decimal("10000000.00"),
         "client.treasurer", "bank.coverage",
     )  # fmt: skip
+    book.register(a, "head.c")
     f = Forecast(now - timedelta(minutes=5), Decimal("300000"), Decimal("200000"),
                  Decimal("500000"), Decimal("0.90"))  # fmt: skip
     say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: a day of sweeps\n")
@@ -403,16 +424,11 @@ def run_release() -> dict[str, object]:
         Order,
         Provenance,
         ReleaseEngine,
-        Tier,
     )  # fmt: skip
 
     say = print
     now = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
-    directory = Directory(
-        people={"ops.a": "P-ALICE", "alice.mobile": "P-ALICE", "risk.b": "P-BOB",
-                "head.c": "P-CARA"},
-        agents={"agent.intake": Tier.A2},
-    )  # fmt: skip
+    directory = Directory.load()
     e = ReleaseEngine(EventStore(), directory)
     e.set_mandate("head.c", Mandate("SIM-MND-BW", 1, "SIM-CLI-BRIGHTWELL", Decimal("1000000"),
                                     Decimal("600000"), Decimal("500000")))  # fmt: skip

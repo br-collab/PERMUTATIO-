@@ -42,7 +42,7 @@ def test_h1_each_payment_goes_to_the_beneficiary_its_client_instructed() -> None
     second = lab.instruct_and_reserve(
         "SIM-CLI-BRIGHTWELL", "5000.00", "USD", creditor=SECOND_SUPPLIER
     )
-    out_first, out_second = lab.send(first), lab.send(second)
+    out_first, out_second = lab.authorized_send(first), lab.authorized_send(second)
     for pay, out, party in (
         (first, out_first, STREET_PARTY),
         (second, out_second, SECOND_SUPPLIER),
@@ -109,7 +109,7 @@ def test_h4_lost_acknowledgement_restart_late_settlement(tmp_path: Path) -> None
     lab = MessageLab.fresh(path=db)
     client_before, cb_before = lab.ledger_balance(DDA), lab.ledger.balance(CB_ACCOUNT, _settled())
     pay = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "41250.75", "USD")
-    lab.send(pay)
+    lab.authorized_send(pay)
     lab.clock.advance_past_deadline(pay)
     assert lab.status(pay) == "UNRESOLVED"
     del lab  # the process stops

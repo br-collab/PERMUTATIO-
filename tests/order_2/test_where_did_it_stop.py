@@ -27,7 +27,7 @@ AMOUNT = D("1000.00")
 
 def _sent(lab: MessageLab) -> Payment:
     pay = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", str(AMOUNT), "USD")
-    lab.send(pay)
+    lab.authorized_send(pay)
     return pay
 
 

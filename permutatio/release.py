@@ -22,6 +22,10 @@ releases, people authorize.
 * **Reasons go to people, never to agents** (section 2 principle 4, B9, B25).
 * **Emergency halt** (8.3 rule 7): a person freezes every release at once; no agent
   can trigger, delay or undo it.
+* **One release path** (ORDER PERMUTATIO-7). Message-lab payments and sweeps release
+  through this engine too. A checker must be entitled for the order's principal. A
+  standing instruction signed by two people (a sweep agreement) authorizes repeated
+  orders within its bounds; anything outside them needs a per-order approval.
 
 SIMULATOR, NO REAL MONEY, NOT A BANK.
 """
@@ -30,10 +34,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
+from pathlib import Path
 from typing import Any
 
 from permutatio.clock import Clock
@@ -48,6 +54,7 @@ from permutatio.rails import (
     decide,
     position_to_dict,
 )
+from permutatio.refdata import DEFAULT_DATA_DIR
 
 
 class Tier(StrEnum):
@@ -105,9 +112,36 @@ class Directory:
     """agent id -> maximum tier (section 8.2)."""
     screeners: frozenset[str] = frozenset({"screening-service"})
     """System identities whose results may clear a party (B3; review CTRL-1, F02)."""
+    approve_for: dict[str, frozenset[str]] = field(default_factory=dict)
+    """person id -> principals they may authorize for; "*" is any principal. A person
+    with no entry may authorize for nobody (fail closed)."""
+    names: dict[str, dict[str, str]] = field(default_factory=dict)
+    """person id -> name, organisation and role, for screens and records."""
+    version: str = "inline"
+
+    @classmethod
+    def load(cls, data_dir: Path = DEFAULT_DATA_DIR) -> Directory:
+        """The one register of people, agents and screeners (data/people.json)."""
+        doc: dict[str, Any] = json.loads((data_dir / "people.json").read_text(encoding="utf-8"))
+        people = {login: p["id"] for p in doc["people"] for login in p["logins"]}
+        if len(people) != sum(len(p["logins"]) for p in doc["people"]):
+            raise PermutatioError("a login is listed for two people in people.json")
+        return cls(
+            people=people,
+            agents={a["id"]: Tier(a["max_tier"]) for a in doc["agents"]},
+            screeners=frozenset(doc["screeners"]),
+            approve_for={p["id"]: frozenset(p["approve_for"]) for p in doc["people"]},
+            names={p["id"]: {"name": p["name"], "org": p["org"], "role": p["role"]}
+                   for p in doc["people"]},
+            version=doc["version"],
+        )  # fmt: skip
 
     def person(self, login: str) -> str | None:
         return self.people.get(login)
+
+    def entitled(self, person: str, principal: str) -> bool:
+        allowed = self.approve_for.get(person, frozenset())
+        return "*" in allowed or principal in allowed
 
     def is_agent(self, actor: str) -> bool:
         return actor in self.agents
@@ -146,6 +180,8 @@ class Order:
     beneficiary_on_us: bool = False
     parties: tuple[str, ...] = ()
     """Every party screening must cover (debtor, creditor, agents in the chain)."""
+    standing_id: str | None = None
+    """The standing instruction this order executes under, if any (ORDER PERMUTATIO-7)."""
 
     def required_parties(self) -> tuple[str, ...]:
         """Every party screening must cover: derived from the order itself, never only from
@@ -184,6 +220,7 @@ class Order:
             d["beneficiary_name"], d["beneficiary_account"], tuple(d["beneficiary_bank_rails"]),
             Decimal(d["amount"]), d["currency"], date.fromisoformat(d["value_date"]),
             d["finality"], d["named_rail"], bool(d["beneficiary_on_us"]), tuple(d["parties"]),
+            d.get("standing_id"),
         )  # fmt: skip
 
 
@@ -209,6 +246,40 @@ class Mandate:
     status: str = "ACTIVE"
     currency: str = "USD"
     """Limits are in this currency; orders in another currency are refused (F08)."""
+
+
+@dataclass(frozen=True)
+class StandingInstruction:
+    """Repeated orders two people authorized once, within fixed bounds (a sweep agreement).
+
+    It authorizes only orders from this principal and debit account, in this currency, to
+    one of the listed beneficiary accounts, each no larger than ``max_amount``.
+    """
+
+    standing_id: str
+    version: int
+    principal: str
+    debit_accounts: tuple[str, ...]
+    currency: str
+    beneficiaries: tuple[str, ...]
+    max_amount: Decimal
+    status: str = "ACTIVE"
+
+    def covers(self, order: Order) -> str | None:
+        """Why this instruction does not cover the order, or None if it does."""
+        if self.status != "ACTIVE":
+            return f"standing instruction {self.standing_id} is {self.status}"
+        if order.principal != self.principal:
+            return "the standing instruction does not cover this principal"
+        if order.debit_account not in self.debit_accounts:
+            return "the standing instruction does not cover this debit account"
+        if order.currency != self.currency:
+            return f"the standing instruction is in {self.currency}, not {order.currency}"
+        if order.beneficiary_account not in self.beneficiaries:
+            return "the destination is not one the standing instruction lists (B1)"
+        if order.amount > self.max_amount:
+            return f"amount above the standing instruction's maximum {self.max_amount}"
+        return None
 
 
 # ---- results ------------------------------------------------------------------------------------
@@ -314,7 +385,7 @@ class ReleaseEngine:
         """A person signs the digest they saw. It binds only that exact order (B1)."""
         who = self.directory.require(actor, "approve")
         self.store.append(
-            f"approve:{order_id}:{digest}:{who}", "APPROVAL",
+            f"approve:{order_id}:{digest}:{who}:{int(second_channel)}", "APPROVAL",
             {"order_id": order_id, "digest": digest, "checker": who,
              "second_channel": second_channel},
         )  # fmt: skip
@@ -334,6 +405,26 @@ class ReleaseEngine:
             {"order_id": order_id, "digest": digest, "party": party, "result": result,
              "source": source, "issuer": actor, "note": note},
         )  # fmt: skip
+
+    def authorize_standing(self, first: str, second: str, si: StandingInstruction) -> None:
+        """Two different people, each entitled for the principal, sign a standing instruction."""
+        a, b = self.directory.require(first, "approve"), self.directory.require(second, "approve")
+        if a == b:
+            raise AuthorityError("a standing instruction needs two different people (B7)")
+        payload = {**asdict(si), "max_amount": str(si.max_amount),
+                   "debit_accounts": list(si.debit_accounts),
+                   "beneficiaries": list(si.beneficiaries), "signers": [a, b]}  # fmt: skip
+        self.store.append(f"standing:{si.standing_id}:{si.version}", "STANDING", payload)
+
+    def standing(self, standing_id: str) -> tuple[StandingInstruction, list[str]] | None:
+        s = self._latest("STANDING", "standing_id", standing_id)
+        if s is None:
+            return None
+        si = StandingInstruction(
+            s["standing_id"], int(s["version"]), s["principal"], tuple(s["debit_accounts"]),
+            s["currency"], tuple(s["beneficiaries"]), Decimal(s["max_amount"]), s["status"],
+        )  # fmt: skip
+        return si, list(s["signers"])
 
     def halt(self, actor: str, on: bool) -> None:
         who = self.directory.require(actor, "halt" if on else "resume")
@@ -414,6 +505,18 @@ class ReleaseEngine:
             return done(Disposition.BLOCK, "AUTH", "an agent cannot release a payment (8.1)")
         if actor != "release-engine" and self.directory.person(actor) is None:
             return done(Disposition.BLOCK, "AUTH", f"{actor} is not a registered person")
+        # A committed release is a fact: a retry of the same order returns it and never re-runs
+        # gates whose inputs the release itself changed (cash moved, daily total used; F05).
+        committed = self.store.find(f"intent:{order_id}")
+        current_stage = self._latest("ORDER_STAGED", "order_id", order_id)
+        if (
+            committed is not None
+            and current_stage is not None
+            and committed.payload["digest"] == current_stage["digest"]
+        ):
+            checks.append(("commit", f"already committed as intent {committed.seq}"))
+            return done(Disposition.PASS, "ACCP", "already released", committed.payload["rail"],
+                        committed.seq)  # fmt: skip
         if self.halted():
             return done(Disposition.HOLD, "HALT", "the emergency halt is on (8.3 rule 7)")
 
@@ -427,7 +530,10 @@ class ReleaseEngine:
         )
         checks.append(("digest", digest))
 
-        mandate = self.mandate(mandate_id)
+        try:
+            mandate = self.mandate(mandate_id)
+        except PermutatioError:
+            return done(Disposition.BLOCK, "MAND", f"no mandate {mandate_id}; nothing releases")
         if mandate.status != "ACTIVE":
             return done(Disposition.BLOCK, "MAND", f"mandate {mandate_id} is {mandate.status}")
         if mandate.principal != order.principal:
@@ -443,6 +549,34 @@ class ReleaseEngine:
             return done(Disposition.BLOCK, "SHAPE", "; ".join(problems))
         if order.amount > mandate.per_payment_limit:
             return done(Disposition.BLOCK, "MAND", "amount above the mandate's per-payment limit")
+
+        standing_version: int | None = None
+        if order.standing_id is not None:
+            found = self.standing(order.standing_id)
+            if found is None:
+                return done(
+                    Disposition.BLOCK, "AUTH", f"no standing instruction {order.standing_id}"
+                )
+            si, signers = found
+            gap = si.covers(order)
+            if gap:
+                return done(Disposition.BLOCK, "AUTH", gap)
+            checkers = set(signers) - {maker}
+            if len(checkers) < 2:
+                return done(Disposition.BLOCK, "AUTH", "the standing instruction lacks two people")
+            if not any(self.directory.entitled(c, order.principal) for c in checkers):
+                # The bank's signer agrees the service; the principal's own signer authorizes
+                # the money. At least one signer must be entitled for the principal.
+                return done(
+                    Disposition.BLOCK, "AUTH",
+                    "no signer of the standing instruction is entitled for this principal",
+                )  # fmt: skip
+            standing_version = si.version
+            checks.append(("approval", f"standing {si.standing_id} v{si.version} signed by "
+                                       f"{sorted(checkers)}"))  # fmt: skip
+            return self._after_approval(
+                order, digest, mandate, checkers, standing_version, position, now, checks, done
+            )
 
         approvals = [
             e.payload for e in self.store.events("APPROVAL") if e.payload["order_id"] == order_id
@@ -461,6 +595,12 @@ class ReleaseEngine:
             return done(
                 Disposition.HOLD, "AUTH", "awaiting approval by a person other than the maker"
             )
+        checkers = {c for c in checkers if self.directory.entitled(c, order.principal)}
+        if not checkers:
+            return done(
+                Disposition.HOLD, "AUTH",
+                f"no approver is entitled to authorize for {order.principal}; awaiting one who is",
+            )  # fmt: skip
         if order.amount > mandate.checker_above and not any(
             a["second_channel"] and a["checker"] in checkers for a in bound
         ):
@@ -469,7 +609,24 @@ class ReleaseEngine:
                 "above the checker threshold: a confirmation on a second channel is required (B5)",
             )  # fmt: skip
         checks.append(("approval", f"checker {sorted(checkers)} bound to the digest"))
+        return self._after_approval(
+            order, digest, mandate, checkers, None, position, now, checks, done
+        )
 
+    def _after_approval(
+        self,
+        order: Order,
+        digest: str,
+        mandate: Mandate,
+        checkers: set[str],
+        standing_version: int | None,
+        position: Position,
+        now: datetime,
+        checks: list[tuple[str, str]],
+        done: Callable[..., ReleaseResult],
+    ) -> ReleaseResult:
+        """Screening, route and the single commit point, shared by both authority paths."""
+        order_id, mandate_id = order.order_id, mandate.mandate_id
         sdisp, sreason = self._screening(order, digest)
         checks.append(("screening", sreason))
         if sdisp is not Disposition.PASS:
@@ -516,6 +673,13 @@ class ReleaseEngine:
                 return done(
                     Disposition.BLOCK, "MAND", "the mandate changed before the commit point"
                 )
+            if order.standing_id is not None:
+                again = self.standing(order.standing_id)
+                if again is None or again[0].version != standing_version or again[0].covers(order):
+                    return done(
+                        Disposition.BLOCK, "AUTH",
+                        "the standing instruction changed before the commit point",
+                    )  # fmt: skip
             used = self._released_today(order.principal, order.value_date, order.currency)
             if used + order.amount > current.daily_limit:
                 return done(
@@ -530,7 +694,8 @@ class ReleaseEngine:
                  "amount": str(order.amount), "currency": order.currency,
                  "value_date": order.value_date.isoformat(),
                  "rail": route.rail, "mandate_version": current.version,
-                 "checkers": sorted(checkers), "at": now.isoformat()},
+                 "checkers": sorted(checkers), "at": now.isoformat(),
+                 "standing_id": order.standing_id, "standing_version": standing_version},
             )  # fmt: skip
             self.store.fault("release.after_intent")
             checks.append(("commit", f"intent {intent.seq}"))

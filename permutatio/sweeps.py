@@ -24,11 +24,18 @@ Bank books and the share register are separate legal entities (the bank and the
 fund's transfer agent), so each posts its own balanced lines inside one atomic
 transaction.
 
+**One release path** (ORDER PERMUTATIO-7). The signed agreement is registered with the
+release engine as a standing instruction (its two signers) under a sweep mandate a
+person sets. Each execution is staged by the sweep agent, screened, and released leg by
+leg at the engine's commit point inside the same transaction as the postings: every leg
+is released and posted, or nothing is. A book with no release engine executes nothing.
+
 SIMULATOR, NO REAL MONEY, NOT A BANK.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
@@ -43,6 +50,16 @@ from permutatio.ledger import Account, AccountType, Ledger, PositionState, Posti
 from permutatio.money import Currency
 from permutatio.rails import Disposition, Position
 from permutatio.refdata import DEFAULT_DATA_DIR
+from permutatio.release import (
+    Directory,
+    Mandate,
+    Order,
+    Provenance,
+    ReleaseEngine,
+    ReleaseResult,
+    StandingInstruction,
+)
+from permutatio.screening import Watchlist, screen_order
 
 REGISTER_ENTITY = "TFS"
 """Talvane Fund Services LLC, the share register operator (role matrix)."""
@@ -206,15 +223,7 @@ class SweepDecision:
         return sum((leg.amount for leg in self.legs), Decimal(0))
 
 
-SWEEP_PEOPLE: dict[str, str] = {
-    "client.treasurer": "P-CLIENT-TREASURER",
-    "client.treasurer.mobile": "P-CLIENT-TREASURER",
-    "bank.coverage": "P-BANK-COVERAGE",
-    "ops.a": "P-ALICE",
-    "alice.mobile": "P-ALICE",
-    "risk.b": "P-BOB",
-    "head.c": "P-CARA",
-}
+SWEEP_PEOPLE: dict[str, str] = Directory.load().people
 """Login to registered person. Two logins of one person are one person, so a signer cannot
 be their own second approver by using another login (rule B7; review CTRL-1, F07). SYNTHETIC."""
 
@@ -444,6 +453,23 @@ def plan(
 # ---- execution on the books ---------------------------------------------------------------------
 
 
+class _NotReleased(Exception):
+    """Internal: a leg was not released; the transaction rolls back."""
+
+    def __init__(self, result: ReleaseResult) -> None:
+        super().__init__(result.reason)
+        self.result = result
+
+
+def _version_number(version: str) -> int:
+    digits = "".join(ch for ch in version if ch.isdigit())
+    return int(digits) if digits else 1
+
+
+def _mandate_id(a: SweepAgreement) -> str:
+    return f"SIM-MND-SWEEP-{a.id.removeprefix('SIM-')}"
+
+
 def shares_account(client_id: str, fund_id: str) -> str:
     return f"SIM-SHR-{client_id.removeprefix('SIM-')}-{fund_id.removeprefix('SIM-FUND-')}"
 
@@ -462,6 +488,71 @@ class SweepBook:
     """Settlement account of each bank entity, for example {"TB-NA": "SIM-CB-NA-USD"}."""
     suspense_account: dict[str, str]
     clock: Clock = field(default_factory=Clock)
+    release: ReleaseEngine | None = None
+    """The one release path. Without it nothing executes (fail closed, ORDER PERMUTATIO-7)."""
+    watchlist: Watchlist = field(default_factory=Watchlist.load)
+
+    def register(self, a: SweepAgreement, mandate_by: str) -> None:
+        """Onboard an agreement: a person sets its sweep mandate, and its two signers'
+        signatures become a standing instruction. Idempotent per agreement version."""
+        if self.release is None:
+            raise SweepError("no release engine: a sweep cannot be registered outside it")
+        problem = _authority_problem(a)
+        if problem:
+            raise SweepError(problem)
+        version = _version_number(a.version)
+        limit = a.max_per_fund
+        self.release.set_mandate(mandate_by, Mandate(
+            _mandate_id(a), version, a.client_id, limit,
+            limit * 2 * max(len(a.eligible_funds), 1), limit, "ACTIVE", a.currency,
+        ))  # fmt: skip
+        funds = sorted(a.eligible_funds)
+        self.release.authorize_standing(a.approved_by_client, a.approved_by_bank,
+            StandingInstruction(
+                a.id, version, a.client_id,
+                (a.account_id, *(shares_account(a.client_id, f) for f in funds)), a.currency,
+                (a.account_id, *(issued_account(f) for f in funds)), limit,
+            ),
+        )  # fmt: skip
+
+    def _order(self, d: SweepDecision, a: SweepAgreement, leg: Leg_, i: int, key: str,
+               now: datetime) -> Order:  # fmt: skip
+        invest = d.action is Action.INVEST
+        fund = self.funds.funds.get(leg.fund)
+        return Order(
+            order_id=f"SWP-{a.id}-{key}-{i}", principal=a.client_id,
+            debit_account=a.account_id if invest else shares_account(a.client_id, leg.fund),
+            account_owner=a.client_id,
+            beneficiary_name=(fund.name if fund else leg.fund) if invest else a.client_id,
+            beneficiary_account=issued_account(leg.fund) if invest else a.account_id,
+            beneficiary_bank_rails=("ON_US_BOOK",), amount=leg.amount, currency=a.currency,
+            value_date=leg.settles_on or now.date(), finality="ANY", named_rail="ON_US_BOOK",
+            beneficiary_on_us=True, standing_id=a.id,
+        )  # fmt: skip
+
+    def _release_legs(self, d: SweepDecision, a: SweepAgreement, now: datetime,
+                      key: str) -> ReleaseResult | None:  # fmt: skip
+        """Stage, screen and release every leg. The first non-PASS result, or None."""
+        assert self.release is not None
+        inputs = hashlib.sha256(json.dumps(
+            {"agreement": a.id, "version": a.version, "action": d.action.value,
+             "legs": [[leg.fund, str(leg.amount)] for leg in d.legs]}, sort_keys=True,
+        ).encode("utf-8")).hexdigest()  # fmt: skip
+        for i, leg in enumerate(d.legs):
+            order = self._order(d, a, leg, i, key, now)
+            prov = Provenance("agent.sweep", "sweep-1.0", f"sha256:{inputs}", "POL-5-SWEEP")
+            digest = self.release.stage("agent.sweep", order, prov)
+            screen_order(self.release, order, digest, self.watchlist)
+            if d.action is Action.INVEST:
+                funded = Position(self.ledger.balance(a.account_id, PositionState.SETTLED_CASH))
+            else:
+                funded = Position(self.ledger.balance(shares_account(a.client_id, leg.fund),
+                                                      PositionState.SETTLED_CASH))  # fmt: skip
+            result = self.release.release("release-engine", order.order_id, _mandate_id(a),
+                                          funded, now)  # fmt: skip
+            if result.disposition is not Disposition.PASS:
+                return result
+        return None
 
     def _open(self, account: Account) -> None:
         try:
@@ -499,8 +590,33 @@ class SweepBook:
         """Post an INVEST, or place a REDEEM request. Nothing else is executable."""
         if d.disposition is not Disposition.PASS or d.action is Action.NONE:
             raise SweepError(f"only a PASS decision with an action executes ({d.disposition})")
+        if self.release is None:
+            raise SweepError("no release engine: nothing executes outside the one release path")
+        refused: ReleaseResult | None = None
+        try:
+            self._execute(d, a, now, key)
+        except _NotReleased as stop:
+            refused = stop.result
+        if refused is not None:
+            view = refused.view("person")
+            self.ledger.store.append(
+                f"sweep-refused:{key}:{len(self.ledger.store.events('SWEEP_REFUSED'))}",
+                "SWEEP_REFUSED",
+                {"agreement": a.id, "key": key, "order_id": refused.order_id,
+                 "disposition": view["status"], "code": view["code"], "reason": view["reason"],
+                 "at": now.isoformat()},
+            )  # fmt: skip
+            raise SweepError(
+                f"sweep {key} not released ({view['status']}): {view['reason']}; nothing posted"
+            )
+
+    def _execute(self, d: SweepDecision, a: SweepAgreement, now: datetime, key: str) -> None:
         cash, sus = self.cash_account[a.entity], self.suspense_account[a.entity]
         with self.ledger.store.transaction():
+            # Every leg released at the commit point, in the same transaction as the postings.
+            stop = self._release_legs(d, a, now, key)
+            if stop is not None:
+                raise _NotReleased(stop)
             before = self.ledger.balance(a.account_id, PositionState.SETTLED_CASH)
             for i, leg in enumerate(d.legs):
                 self._ensure(a, leg.fund)

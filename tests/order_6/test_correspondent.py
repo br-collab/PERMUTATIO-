@@ -24,13 +24,11 @@ from permutatio.correspondent import (
     reconcile_nostro,
 )
 from permutatio.rails import Disposition
-from permutatio.release import AuthorityError, Directory, Tier
+from permutatio.release import AuthorityError, Directory
 
 REG = RespondentRegister.load()
 TODAY = date(2027, 3, 3)
-DIRECTORY = Directory(
-    people={"head.c": "P-CARA", "risk.b": "P-BOB"}, agents={"agent.correspondent": Tier.A2}
-)
+DIRECTORY = Directory.load()
 ORIG = Party("Pesquera del Norte SRL", "SIM-DO-ACC-7781", "Calle Duarte 12, Santiago, DO")
 BEN = Party("Hartley Steel Supply", "SIM-EXT-HARTLEY", "Furnace Road 40, Pittsburgh, US")
 PAY = InboundPayment(
