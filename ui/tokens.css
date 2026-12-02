@@ -1,0 +1,42 @@
+/* PERMUTATIO design tokens. The only file in ui/ allowed to write a colour value.
+   Source: Columbia University visual identity guide, colour page, read 1 Dec 2026.
+   Rules carried into tests/test_ui.py:
+   1. Text is always --ink, --ink-2, --on-brand or --select-ink. Status colours never colour text.
+   2. Never white on Columbia Blue (1.48:1). Columbia Blue takes --on-light (#222222, 10.75:1).
+   3. Status is never colour alone: every chip carries its word. */
+:root {
+  color-scheme: light dark;
+  --columbia-blue: #B9D9EB;     /* Columbia Blue, Pantone 290C */
+  --primary-blue: #1D4F91;      /* Primary Blue, Pantone 7686C */
+  --secondary-blue-1: #003087;  /* Pantone 287C */
+  --secondary-blue-2: #0077C8;  /* Pantone 3005C */
+  --secondary-blue-3: #6CACE4;  /* Pantone 284C */
+  --accent-1: #C75000;          /* Pantone 718C */
+  --neutral-1: #222222;
+  --neutral-2: #53565A;         /* Cool Gray 11C */
+  --neutral-3: #D0D0CE;         /* Cool Gray 2C */
+  --neutral-4: #F0F0F0;
+  --transactional-1: #228848;   /* status only; guide RGB disagrees with HEX, HEX used */
+  --transactional-2: #DC2A2A;   /* status only */
+  --white: #FFFFFF;
+
+  --bg: light-dark(var(--white), var(--neutral-1));
+  --surface: light-dark(var(--neutral-4), color-mix(in srgb, var(--neutral-1) 90%, var(--neutral-4)));
+  --ink: light-dark(var(--neutral-1), var(--neutral-4));
+  --ink-2: light-dark(var(--neutral-2), var(--neutral-3));
+  --line: light-dark(var(--neutral-3), var(--neutral-2));
+  --brand: var(--primary-blue);
+  --brand-deep: var(--secondary-blue-1);
+  --on-brand: var(--white);
+  --link: light-dark(var(--secondary-blue-2), var(--secondary-blue-3));
+  --select-bg: light-dark(var(--columbia-blue), var(--primary-blue));
+  --select-ink: light-dark(var(--neutral-1), var(--white));
+  --chart-1: light-dark(var(--primary-blue), var(--secondary-blue-3));
+  --chart-2: light-dark(var(--columbia-blue), color-mix(in srgb, var(--primary-blue) 70%, var(--neutral-1)));
+  --pass: var(--transactional-1);
+  --hold: var(--accent-1);
+  --block: var(--transactional-2);
+  --unknown: light-dark(var(--neutral-2), var(--neutral-3));
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }

@@ -332,6 +332,10 @@ class ReservationEngine:
                 out[event.payload["reservation_id"]]["status"] = event.payload["status"]
         return out
 
+    def reservations(self) -> list[dict[str, Any]]:
+        """Every reservation with its current status (a read model; it changes nothing)."""
+        return list(self._reservations().values())
+
     def status(self, reservation_id: str) -> ReservationStatus:
         return ReservationStatus(self._reservations()[reservation_id]["status"])
 

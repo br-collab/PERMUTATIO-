@@ -1,0 +1,195 @@
+<title>PRAETORIUM Decisions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="common.css">
+<style>
+/* VOICE work: the bank's weekly and intraday command view, dense and ordered
+   IDEA the commander's table: the agenda of decisions first, then the ground they rest on
+   PICTURE liquidity headroom per currency against the platform cap, with client group limits beside it
+   COLOUR white ground, Secondary Blue 1 header, Primary Blue marks, Columbia Blue selection, status dots only
+   TYPE Inter Tight 700 for titles and figures, Inter for text
+   LAYOUT laptop: title and figures row, decision queue full width, escalated decision in full, then liquidity and limits side by side, exceptions, gaps; phone: the same order stacked */
+.bar { background: var(--brand-deep); }
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 32px; align-items: end; padding-block: 24px 16px; }
+.head h1 { font-size: clamp(26px, 3.4vw, 38px); line-height: 1.1; max-width: 24ch; }
+.figs { display: grid; grid-template-columns: repeat(4, minmax(7em, auto)); gap: 8px 24px; }
+.figs div b { display: block; font: 700 28px/1.1 "Inter Tight", sans-serif; }
+.figs div span { font-size: 12px; color: var(--ink-2); }
+.queue td:first-child { font-weight: 700; white-space: nowrap; }
+.src { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--ink-2); border: 1px dashed var(--line); border-radius: 4px; padding: 1px 6px; }
+.esc { border: 1px solid var(--block); border-left: 6px solid var(--block); border-radius: 10px; padding: 16px 18px; margin-top: 16px; }
+.esc h2 { font-size: 18px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.esc h3 { font-size: 12px; color: var(--ink-2); font-family: Inter, sans-serif; letter-spacing: 0; margin: 12px 0 4px; font-weight: 700; }
+.esc ul { margin: 0; padding-left: 20px; }
+.esc .rec { border-left: 3px solid var(--brand); padding-left: 10px; }
+.esc .meta { font-size: 13px; color: var(--ink-2); }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; }
+.liq .row { display: grid; grid-template-columns: 3.2em minmax(0, 1fr) 9.5em; gap: 10px; align-items: center; margin: 14px 0; }
+.liq .ccy { font: 700 18px "Inter Tight", sans-serif; }
+.liq .track { position: relative; height: 26px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+.liq .fill { position: absolute; inset: 0 auto 0 0; background: var(--chart-1); border-radius: 3px 0 0 3px; min-width: 2px; }
+.liq .capline { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--ink); }
+.liq .v { font-size: 13px; text-align: right; }
+.lim td .track { position: relative; height: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; min-width: 6em; }
+.lim td .fill { position: absolute; inset: 0 auto 0 0; background: var(--chart-1); border-radius: 5px 0 0 5px; }
+.exc { display: grid; grid-template-columns: repeat(auto-fit, minmax(10em, 1fr)); gap: 10px; }
+.exc div { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.exc b { display: block; font: 700 28px/1.1 "Inter Tight", sans-serif; margin-top: 6px; }
+.exc span { font-size: 13px; color: var(--ink-2); }
+.gaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap: 10px; }
+.gaps div { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+.gaps div b { display: block; margin-bottom: 4px; }
+.rhythm { background: var(--brand-deep); color: var(--on-brand); font-size: 13px; padding-block: 10px; margin-top: 24px; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: minmax(0, 1fr); } .head { grid-template-columns: minmax(0, 1fr); } .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .liq .row { grid-template-columns: 3em minmax(0, 1fr); } .liq .v { grid-column: 2; text-align: left; } }
+</style>
+
+<div class="marker"><div class="wrap"><b>SIMULATOR, NO REAL MONEY, NOT A BANK.</b> Fictional group, fictional clients, synthetic data.</div></div>
+<header class="bar"><div class="wrap">
+  <div class="mark">PRAETORIUM<small>Talvane Financial Group operating picture</small></div>
+  <nav class="nav" aria-label="Main">
+    <a href="#" aria-current="page">Decisions</a><a href="#">Liquidity</a><a href="#">Exceptions</a><a href="#">Clock</a><a href="#">Clients</a><a href="#">Readiness</a><a href="#">Sources and controls</a><a href="#">Dictionary</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <div class="head">
+    <h1 id="headline">Decisions</h1>
+    <div class="figs" id="figs"></div>
+  </div>
+
+  <section class="panel" aria-labelledby="q-h">
+    <h2 id="q-h">Decision queue, the agenda</h2>
+    <div class="scroll"><table class="stack queue">
+      <thead><tr><th>ID</th><th>Decision</th><th>Brought by</th><th>Evidence</th><th>Due</th><th>Status</th></tr></thead>
+      <tbody id="queue"></tbody>
+    </table></div>
+  </section>
+
+  <section class="esc" id="escalated" aria-live="polite"></section>
+
+  <div class="grid2">
+    <section class="panel liq" aria-labelledby="l-h">
+      <h2 id="l-h">Intraday liquidity committed against the platform cap</h2>
+      <p class="sub">Cap per currency is the lower of USD 1bn and 25% of modelled intraday liquidity. The black line is the cap.</p>
+      <div id="liq"></div>
+      <h2 style="margin-top:18px">Routes on the clock today</h2>
+      <div class="scroll"><table class="stack"><thead><tr><th>Route</th><th>Status</th><th>First leg to close</th></tr></thead><tbody id="clock"></tbody></table></div>
+    </section>
+    <section class="panel lim" aria-labelledby="g-h">
+      <h2 id="g-h">Client group limits in use</h2>
+      <div class="scroll"><table class="stack"><thead><tr><th>Group</th><th>Segment</th><th>Used</th><th>Limit</th><th style="width:30%">Share</th></tr></thead><tbody id="groups"></tbody></table></div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:18px" aria-labelledby="x-h">
+    <h2 id="x-h">Exceptions by disposition</h2>
+    <div class="exc" id="exc"></div>
+  </section>
+
+  <section class="panel" style="margin-top:18px" aria-labelledby="c-h">
+    <h2 id="c-h">What this picture cannot see</h2>
+    <p class="sub">The gaps are reported, sized and owned, not hidden.</p>
+    <div class="gaps" id="gaps"></div>
+  </section>
+
+  <footer class="foot" id="foot"></footer>
+</main>
+<div class="rhythm"><div class="wrap">Open decisions escalate after 48 hours. Payment decisions escalate when half the time to their cut-off has gone. Decisions are kept as controlled decision records and replay from recorded inputs.</div></div>
+
+<script src="data/snapshot.js"></script>
+<script src="common.js"></script>
+<script>
+{
+  const { S, esc, chip, disposition, money, short, time, until, stamp } = PX;
+  const routes = Object.fromEntries(S.routes.map(r => [r.name, r]));
+  const by = Object.fromEntries(S.decisions.map(d => [d.key, d]));
+  const legOf = (name, w) => routes[name].legs.find(l => l.window === w);
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const fmt = (s) => cap(s).replace(/\b\d{5,}\.\d{2}\b/g, (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 }));
+
+  // Decisions the engine handed to humans, plus one policy decision and one frozen by an unverified source.
+  const q = [
+    { id: "D1", title: `Raise the Brightwell Tools group limit to USD 1.5m, or hold ${by["BW-005"].beneficiary}`, who: "Commercial coverage head (sample)", d: by["BW-005"], age: 52, due: "Today", policy: true },
+    { id: "D2", title: `Release Orvane EUR ${short(by["OR-002"].amount)} to ${by["OR-002"].beneficiary}`, who: "Client checker plus second channel", d: by["OR-002"], age: 0.8, dueLeg: legOf("Orvane, EUR leg via CLS", "CLIENT_CUTOFF_EUR") },
+    { id: "D3", title: `Approve Quillfern USD ${short(by["QF-001"].amount)} fund subscription`, who: "Institutional desk, two officers", d: by["QF-001"], age: 0.5, dueLeg: legOf("Orvane, USD wire via Fedwire", "CLIENT_CUTOFF_USD") },
+    { id: "D4", title: `Approve Brightwell USD ${short(by["BW-004"].amount)} to ${by["BW-004"].beneficiary}`, who: "Client checker plus second channel", d: by["BW-004"], age: 1.2, dueLeg: legOf("Orvane, USD wire via Fedwire", "CLIENT_CUTOFF_USD") },
+    { id: "D5", title: "Route Orvane EUR high-value payments through EURO1", who: "Head of payments (sample)", frozen: legOf("Orvane, EUR high-value via EURO1", "EURO1"), age: 3, due: "Thu" },
+  ];
+  const status = (x) => x.frozen ? chip("FIGURES FROZEN, DO NOT DECIDE", "unknown")
+    : x.age > 48 ? chip("ESCALATED", "block") : chip("OPEN", "hold");
+  document.getElementById("queue").innerHTML = q.map(x => {
+    const ev = x.frozen ? `<span class="src">Source unverified: ${esc(x.frozen.window)} window, ${esc(x.frozen.reason)}</span>`
+      : `${chip(disposition(x.d.outcome)[0], disposition(x.d.outcome)[1])} <span class="sub">${esc(fmt(x.d.reasons[0]))}</span>`;
+    const due = x.dueLeg ? `${time(x.dueLeg.deadline_utc)} NY<div class="sub">${esc(until(x.dueLeg.deadline_utc))}</div>` : esc(x.due);
+    return `<tr><td data-l="ID">${esc(x.id)}</td><td data-l="Decision">${esc(x.title)}<div class="sub">Open ${x.age >= 1 ? Math.round(x.age) + "h" : Math.round(x.age * 60) + " min"} (sample)</div></td>
+      <td data-l="Brought by">${esc(x.who)}</td><td data-l="Evidence">${ev}</td><td data-l="Due" class="num">${due}</td><td data-l="Status">${status(x)}</td></tr>`;
+  }).join("");
+
+  const e = q[0], g = S.groups["SIM-GRP-BRIGHTWELL"];
+  document.getElementById("escalated").innerHTML = `
+    <h2>${esc(e.id)}: Brightwell Tools group limit ${chip("ESCALATED", "block")}</h2>
+    <p class="meta">Brought by ${esc(e.who)}. Authority: credit committee delegate. Open ${e.age}h, past the 48-hour rule, escalated to the head of transaction banking.</p>
+    <h3>What the engine did</h3>
+    <p>${esc(fmt(e.d.reasons[0]))}. The ${esc(money(e.d.amount, e.d.currency))} payment to ${esc(e.d.beneficiary)} was not reserved and nothing was posted. Brightwell has USD ${esc(short(g.used_usd))} in use of a USD ${esc(short(g.limit_usd))} limit.</p>
+    <h3>Options</h3>
+    <ul><li>A. Raise the commercial group limit to USD 1.5m for 30 days, with the per-payment ceiling unchanged at USD ${esc(short(g.ceiling_usd))}.</li>
+    <li>B. Keep the limit. The client pays Northfield Electric tomorrow after today's payments settle.</li></ul>
+    <h3>Recommendation</h3>
+    <p class="rec">B. The client's settled cash covers the payment, but the limit exists to cap unattended exposure. Tomorrow costs the client one day; raising a limit on demand teaches the opposite.</p>
+    <h3>Cost of waiting</h3>
+    <p>The retrofit deposit misses today. Every further day the client routes around the limit by phone, which is the behaviour the limit is meant to stop.</p>
+    <p><button type="button">Record this decision</button> <span class="sub">Recorded with its inputs, approver and evidence; replays from the record.</span></p>`;
+
+  const R = PX.ROUTE;
+  document.getElementById("clock").innerHTML = S.routes.map(r => {
+    const open = r.legs.filter(l => l.deadline_utc && new Date(l.deadline_utc) > PX.now).sort((a, b) => a.deadline_utc.localeCompare(b.deadline_utc))[0];
+    const bad = r.legs.find(l => l.status !== "REACHABLE");
+    const k = R[r.status] || [r.status, "unknown"];
+    const note = bad ? `${bad.window}: ${bad.reason}` : open ? `${open.window} ${time(open.deadline_utc)} NY, ${until(open.deadline_utc)}` : "Always open";
+    return `<tr><td data-l="Route">${esc(r.name)}</td><td data-l="Status">${chip(k[0], k[1])}</td><td data-l="First leg" class="sub">${esc(note)}</td></tr>`;
+  }).join("");
+
+  // Liquidity against the cap, per currency.
+  document.getElementById("liq").innerHTML = S.liquidity.map(l => {
+    const cap = Number(l.cap), used = Number(l.used), scale = cap * 1.15;
+    return `<div class="row"><div class="ccy">${esc(l.currency)}</div>
+      <div class="track" role="img" aria-label="${esc(l.currency)} ${esc(short(used))} of ${esc(short(cap))}"><div class="fill" style="width:${(used / scale * 100).toFixed(2)}%"></div><div class="capline" style="left:${(cap / scale * 100).toFixed(2)}%"></div></div>
+      <div class="v num">${esc(short(used))} of ${esc(short(cap))}<div class="sub">${(used / cap * 100).toFixed(1)}% used</div></div></div>`;
+  }).join("");
+
+  document.getElementById("groups").innerHTML = Object.values(S.groups).map(gr => {
+    const u = Number(gr.used_usd), l = Number(gr.limit_usd);
+    return `<tr><td data-l="Group">${esc(gr.name)}</td><td data-l="Segment">${esc(gr.segment)}${gr.unattended ? "" : `<div class="sub">unattended off</div>`}</td>
+      <td data-l="Used" class="num">${esc(short(u))}</td><td data-l="Limit" class="num">${esc(short(l))}</td>
+      <td data-l="Share"><div class="track"><div class="fill" style="width:${Math.min(100, u / l * 100).toFixed(1)}%"></div></div><div class="sub num">${(u / l * 100).toFixed(0)}%</div></td></tr>`;
+  }).join("");
+
+  // Exceptions counted from engine outcomes and reservation states.
+  const count = (f) => S.decisions.filter(f).length;
+  const holds = count(d => disposition(d.outcome)[0] === "HOLD");
+  const blocks = count(d => disposition(d.outcome)[0] === "BLOCK");
+  const indet = S.reservations.filter(r => r.status === "UNRESOLVED").length;
+  const closed = S.routes.filter(r => r.status !== "REACHABLE").length;
+  document.getElementById("exc").innerHTML = [
+    ["HOLD", "hold", holds, "awaiting a person"], ["BLOCK", "block", blocks, "refused, nothing posted"],
+    ["INDETERMINATE", "unknown", indet, "sent, outcome unknown, funds kept reserved"], ["ROUTES CLOSED", "block", closed, "not reachable, unresolved or disabled today"],
+  ].map(([w, k, n, t]) => `<div>${chip(w, k)}<b class="num">${n}</b><span>${esc(t)}</span></div>`).join("");
+
+  const passed = S.decisions.filter(d => d.outcome === "RESERVED").length;
+  document.getElementById("headline").textContent = `${q.length} decisions open. One escalated, one frozen on an unverified source.`;
+  document.getElementById("figs").innerHTML = [
+    [S.decisions.length, "instructions today"], [passed, "reserved within authority"], [holds + blocks, "held or refused"], [indet, "outcome unknown"],
+  ].map(([n, t]) => `<div><b class="num">${n}</b><span>${esc(t)}</span></div>`).join("");
+
+  document.getElementById("gaps").innerHTML = [
+    ["EURO1 window unverified", "Routes through it resolve to UNRESOLVED and Decision D5 is frozen. Owner: head of payments (sample). Size: all EUR high-value flow."],
+    ["Most cut-off times are synthetic", "Labelled simulator assumptions. Owner: reference data (sample). Size: every route except the sourced holiday calendars."],
+    ["Settlement postings not built", "Reservations move to in flight without moving ledger state. Arrives with the rails order. Owner: build (PERMUTATIO-1 and later)."],
+    ["Intraday credit facility not counted", "The account type exists; no facility is counted as available. No owner assigned yet. Size not yet estimated."],
+  ].map(([t, d]) => `<div><b>${esc(t)}</b>${esc(d)}</div>`).join("");
+
+  document.getElementById("foot").innerHTML = `${esc(stamp())} Sample items: owners, decision ages, options and recommendation text. Mock-up: buttons record nothing. Not affiliated with or endorsed by Columbia University.`;
+}
+</script>

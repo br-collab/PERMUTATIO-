@@ -11,7 +11,21 @@ import sys
 from pathlib import Path
 
 FORBIDDEN = {chr(0x2013): "en dash", chr(0x2014): "em dash"}
-TEXT_SUFFIXES = {".py", ".md", ".json", ".toml", ".yml", ".yaml", ".txt", ".cfg", ".ini", ""}
+TEXT_SUFFIXES = {
+    ".py",
+    ".md",
+    ".json",
+    ".toml",
+    ".yml",
+    ".yaml",
+    ".txt",
+    ".cfg",
+    ".ini",
+    ".html",
+    ".css",
+    ".js",
+    "",
+}
 
 
 def tracked_files(root: Path) -> list[Path]:

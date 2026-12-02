@@ -25,7 +25,7 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 |---|---|---|
 | **PERMUTATIO-0** | The books, the accounts and the clock | **Built** (this branch) |
 | PERMUTATIO-1 | Messages (`pain`, `pacs`, `camt`) | Not built |
-| PERMUTATIO-UX-0 | ATRIUM (client portal) and PRAETORIUM (bank operating picture) | Order drafted, awaiting approval |
+| PERMUTATIO-UX-0 | ATRIUM (client portal) and PRAETORIUM (bank operating picture) | Phase A mock-ups built (`ui/`); Phase B not built |
 | Later | Rails and the rail gate, screening, FX execution, sweeps and the forecasting model, agents and the release engine, the client portal, the correspondent platform | Not built |
 
 ### Built in PERMUTATIO-0
@@ -110,7 +110,8 @@ permutatio/          domain code
   record.py          replay of recorded decisions
 data/                versioned reference data (fictional, sourced or labelled)
 tests/               must-fail tests and property tests
-docs/governance/     charter and build order
+ui/                  ATRIUM and PRAETORIUM mock-ups, Columbia palette tokens
+docs/governance/     charter and build orders
 scripts/             house-rule checks
 ```
 
@@ -157,9 +158,9 @@ Continuous integration runs all of the above on every pull request.
 |---|---|
 | [PERMUTATIO-POL-001 v0.12](docs/governance/PERMUTATIO-POL-001-v0_12.md) | The charter: rules B1 to B33, must-fail tests C1 to C61, Annexes A to G |
 | [ORDER PERMUTATIO-0 v0.1](docs/governance/ORDER-PERMUTATIO-0-v0_1.md) | The build order for this release |
-| [ORDER PERMUTATIO-UX-0 v0.1 (draft)](docs/governance/ORDER-PERMUTATIO-UX-0-v0_1-DRAFT.md) | ATRIUM and PRAETORIUM: names, Columbia palette, guardrails, must-fail tests |
+| [ORDER PERMUTATIO-UX-0 v0.2](docs/governance/ORDER-PERMUTATIO-UX-0-v0_2.md) | ATRIUM and PRAETORIUM: names, Columbia palette, guardrails, must-fail tests |
 
-Changes go through a branch and a pull request. The project owner merges. Nothing is pushed to `main` directly.
+Changes go through a branch and a pull request, and merge automatically once CI is green (standing instruction from the project owner). Nothing is pushed to `main` directly.
 
 ## Academic context
 

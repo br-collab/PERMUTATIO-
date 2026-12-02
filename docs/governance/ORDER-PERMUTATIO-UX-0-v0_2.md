@@ -1,8 +1,9 @@
-# ORDER PERMUTATIO-UX-0: ATRIUM and PRAETORIUM, the two faces of the platform, v0.1
+# ORDER PERMUTATIO-UX-0: ATRIUM and PRAETORIUM, the two faces of the platform, v0.2
 
-**Status:** DRAFT. Not issued for build until Bill approves the names (Section 2), the palette (Section 4) and the guardrails (Section 6).
+**Status:** ISSUED. Bill approved decisions UX1 to UX4 as recommended on 1 Dec 2026, 23:05 US Eastern.
+**Version history:** v0.1 draft 1 Dec 2026, 23:00. v0.2 issued 1 Dec 2026, 23:05, with Phase A mock-ups built.
 **Drafted:** 012300R DEC 26 (Tue 1 Dec 2026, 23:00 US Eastern).
-**Author:** Claude. **Builder:** Bill assigns. **Merges:** Bill. **Verifies:** Claude.
+**Author:** Claude. **Builder:** Claude. **Merges:** automated once CI is green (standing instruction from Bill, 1 Dec 2026, 23:05). **Verifies:** Claude.
 **Governing document:** PERMUTATIO-POL-001 v0.12, especially rules B14 (simulator marker), B18 (decision record), B21 (institutional unattended release disabled), B26 (FX transparency) and the maker-checker and XAI disposition rules.
 **Depends on:** PERMUTATIO-0 (books, accounts, clock). Screens that show messages, rails, sweeps or release decisions show labelled synthetic fixtures until PERMUTATIO-1 and later orders supply live simulator data.
 
@@ -117,3 +118,15 @@ Dark mode uses the same tokens with Neutral 1 as the page and Columbia Blue as t
 | UX2 | Columbia palette as tokens above, with the non-affiliation footer | Approve |
 | UX3 | Build Phase A now on synthetic fixtures, before PERMUTATIO-1 | Approve: it gives the demo a face early and exposes UI requirements the message layer must meet |
 | UX4 | First screen to build | ATRIUM **Today** plus PRAETORIUM **Decisions** |
+
+## 9. Phase A as built (v0.2)
+
+| Item | Where |
+|---|---|
+| Design tokens, Columbia palette | `ui/tokens.css` |
+| ATRIUM Today, signed in as Orvane Industries Group (LMNC) | `ui/atrium.html` |
+| PRAETORIUM Decisions | `ui/praetorium.html` |
+| Engine snapshot driving both screens | `scripts/export_snapshot.py` writes `ui/data/snapshot.js` |
+| Tests 1, 7, 8, 9 and 10 of Section 7, plus snapshot drift | `tests/test_ui.py` |
+
+Tests 2 to 6, 11 and 12 need a browser and live actions; they arrive with Phase B. Every balance, disposition, reason and cut-off on screen comes from the PERMUTATIO-0 engine; user names, decision ages, owners, options and case notes are sample data and are labelled so on screen.
