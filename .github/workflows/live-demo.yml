@@ -1,0 +1,53 @@
+# Live demo (ADR-001: GitHub is the runtime). The audience picks the supplier and the
+# amount in the Run workflow form; the run proves that supplier, and only that supplier,
+# was paid once, after a silence and a late settlement. Inputs reach the program as
+# environment variables, never pasted into the shell command.
+name: live-demo
+on:
+  workflow_dispatch:
+    inputs:
+      beneficiary:
+        description: "Supplier name (letters, digits and spaces)"
+        required: true
+        default: "Corbel Packaging"
+      amount:
+        description: "Amount in USD, for example 75000 or 1250.50"
+        required: true
+        default: "75000"
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: uv sync --locked
+      - name: Run the audience's payment
+        env:
+          BENEFICIARY: ${{ inputs.beneficiary }}
+          AMOUNT: ${{ inputs.amount }}
+        run: |
+          set -o pipefail
+          uv run permutatio live --beneficiary "$BENEFICIARY" --amount "$AMOUNT" --out live-out | tee live.txt
+          {
+            echo '## PERMUTATIO live demo'
+            echo
+            echo '```'
+            cat live.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Attach the outbound message
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-demo
+          path: live-out/
+          if-no-files-found: ignore
