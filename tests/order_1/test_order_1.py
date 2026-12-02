@@ -1,8 +1,9 @@
 """ORDER PERMUTATIO-1, Section 6: the eighteen must-fail tests.
 
-Written before the build, now passing, except test 12 (schema validation), which is
-a strict expected failure until the official ISO 20022 schema files are added
-(decision M1). When it starts passing, CI fails until its marker is removed.
+Written before the build, now passing. Test 12 validates pacs.008, pacs.002 and the
+business header against the official ISO 20022 schemas; test 12b, every message type,
+stays a strict expected failure until the remaining schema files are added (decision
+M1). When it starts passing, CI fails until its marker is removed.
 """
 
 from __future__ import annotations
@@ -121,12 +122,25 @@ def test_11_truncation_is_refused(lab) -> None:  # type: ignore[no-untyped-def]
         )
 
 
+def test_12_payment_status_and_header_validate_against_the_official_schemas(lab) -> None:  # type: ignore[no-untyped-def]
+    from permutatio.messages import Pacs002, Pacs008
+
+    held = [m for m in lab.sample_of_every_message_type() if isinstance(m, (Pacs008, Pacs002))]
+    assert {type(m) for m in held} == {Pacs008, Pacs002}
+    for message in held:
+        assert lab.schema_errors(message.render()) == []
+    # The validator is not a rubber stamp: a payment missing its charge bearer fails.
+    broken = held[0].render().replace("<ChrgBr>SHAR</ChrgBr>", "")
+    assert broken != held[0].render()
+    assert lab.schema_errors(broken) != []
+
+
 @pytest.mark.xfail(
     strict=True,
-    reason="Decision M1: the official ISO 20022 schema files must be added to schemas/; "
-    "the build environment cannot download them",
+    reason="Decision M1: schema files for pain.001, pacs.004, camt.056, camt.029, camt.054 "
+    "and camt.053 are not yet in schemas/iso20022",
 )
-def test_12_every_rendered_message_validates_against_its_schema(lab) -> None:  # type: ignore[no-untyped-def]
+def test_12b_every_message_type_validates_against_its_schema(lab) -> None:  # type: ignore[no-untyped-def]
     for message in lab.sample_of_every_message_type():
         assert lab.schema_errors(message.render()) == []
 

@@ -28,15 +28,19 @@ from permutatio.money import MINOR_UNITS, Currency
 VERSIONS: dict[str, str] = {
     "pain.001": "pain.001.001.09",
     "pain.002": "pain.002.001.10",
-    "pacs.008": "pacs.008.001.08",
-    "pacs.002": "pacs.002.001.10",
+    "pacs.008": "pacs.008.001.14",
+    "pacs.002": "pacs.002.001.16",
     "pacs.004": "pacs.004.001.09",
     "camt.056": "camt.056.001.08",
     "camt.029": "camt.029.001.09",
     "camt.054": "camt.054.001.08",
     "camt.053": "camt.053.001.08",
 }
-"""Pinned message versions (to be confirmed against CBPR+ and Fedwire guidelines, M2)."""
+"""Pinned message versions. pacs.008, pacs.002 and the header follow the official
+schema files held in ``schemas/iso20022`` (decision A of 2 Dec 2026); the rest wait
+for their schema files and confirmation against CBPR+ and Fedwire guidelines (M2)."""
+
+HEAD_NS = "urn:iso:std:iso:20022:tech:xsd:head.001.001.04"
 
 MAX_NAME = 140
 MAX_REMITTANCE = 140
@@ -207,6 +211,8 @@ class Message:
     KIND: ClassVar[str] = ""
     ROOT: ClassVar[str] = ""
     BODY: ClassVar[tuple[Field, ...]] = ()
+    GROUP_HEADER: ClassVar[str | None] = None
+    """Settlement method for a group header (pacs messages), or None for no header."""
 
     def __post_init__(self) -> None:
         _check_sim_id(self.msg_id, "message identifier")
@@ -221,7 +227,7 @@ class Message:
         """The message as XML, with header, simulator marker and body."""
         root = ET.Element("Envelope")
         root.append(ET.Comment(f" {SIMULATOR_MARKER} "))
-        hdr = ET.SubElement(root, "AppHdr", xmlns="urn:iso:std:iso:20022:tech:xsd:head.001.001.02")
+        hdr = ET.SubElement(root, "AppHdr", xmlns=HEAD_NS)
         _child(hdr, "Fr/FIId/FinInstnId/BICFI").text = self.sender.code
         _child(hdr, "To/FIId/FinInstnId/BICFI").text = self.receiver.code
         _child(hdr, "BizMsgIdr").text = self.msg_id
@@ -229,6 +235,12 @@ class Message:
         _child(hdr, "CreDt").text = self.created.isoformat()
         doc = ET.SubElement(root, "Document", xmlns=self.namespace)
         body = ET.SubElement(doc, self.ROOT)
+        if self.GROUP_HEADER is not None:
+            _child(body, "GrpHdr/MsgId").text = self.msg_id
+            _child(body, "GrpHdr/CreDtTm").text = self.created.isoformat()
+            if self.GROUP_HEADER:
+                _child(body, "GrpHdr/NbOfTxs").text = "1"
+                _child(body, "GrpHdr/SttlmInf/SttlmMtd").text = self.GROUP_HEADER
         for f in self.BODY:
             self._render_field(body, f)
         supl = _child(body, "SplmtryData/Envlp")
@@ -237,10 +249,13 @@ class Message:
         return ET.tostring(root, encoding="unicode")
 
     def _render_field(self, body: ET.Element, f: Field) -> None:
-        value = getattr(self, f.attr)
+        kind, _, arg = f.codec.partition(":")
+        if kind == "const":
+            _child(body, f.path).text = arg
+            return
+        value: Any = getattr(self, f.attr)
         if value is None:
             return
-        kind, _, arg = f.codec.partition(":")
         if kind == "party":
             assert isinstance(value, Party)
             node = _child(body, f.path)
@@ -276,7 +291,7 @@ class Message:
 
     @classmethod
     def from_element(cls, root: ET.Element) -> Message:
-        ns_hdr = "{urn:iso:std:iso:20022:tech:xsd:head.001.001.02}"
+        ns_hdr = "{" + HEAD_NS + "}"
         hdr = root.find(f"{ns_hdr}AppHdr")
         if hdr is None:
             raise MessageError("missing business application header")
@@ -302,6 +317,8 @@ class Message:
 
         for f in cls.BODY:
             kind, _, arg = f.codec.partition(":")
+            if kind == "const":
+                continue
             if kind == "party":
                 node = body.find(q(f.path))
                 if node is None:
@@ -404,12 +421,14 @@ class Pacs008(Message):
 
     KIND: ClassVar[str] = "pacs.008"
     ROOT: ClassVar[str] = "FIToFICstmrCdtTrf"
+    GROUP_HEADER: ClassVar[str | None] = "CLRG"
     BODY: ClassVar[tuple[Field, ...]] = (
         Field("instruction_id", "CdtTrfTxInf/PmtId/InstrId"),
         Field("end_to_end_id", "CdtTrfTxInf/PmtId/EndToEndId"),
         Field("uetr", "CdtTrfTxInf/PmtId/UETR"),
         Field("amount", "CdtTrfTxInf/IntrBkSttlmAmt", "amount:currency"),
         Field("settlement_date", "CdtTrfTxInf/IntrBkSttlmDt", "date"),
+        Field("", "CdtTrfTxInf/ChrgBr", "const:SHAR"),
         Field("debtor", "CdtTrfTxInf/Dbtr", "party:CdtTrfTxInf/DbtrAcct"),
         Field("debtor_agent", "CdtTrfTxInf/DbtrAgt/FinInstnId/BICFI", "bic"),
         Field("creditor_agent", "CdtTrfTxInf/CdtrAgt/FinInstnId/BICFI", "bic"),
@@ -442,8 +461,10 @@ class Pacs002(Message):
 
     KIND: ClassVar[str] = "pacs.002"
     ROOT: ClassVar[str] = "FIToFIPmtStsRpt"
+    GROUP_HEADER: ClassVar[str | None] = ""
     BODY: ClassVar[tuple[Field, ...]] = (
         Field("original_msg_id", "TxInfAndSts/OrgnlGrpInf/OrgnlMsgId"),
+        Field("", "TxInfAndSts/OrgnlGrpInf/OrgnlMsgNmId", "const:pacs.008.001.14"),
         Field("uetr", "TxInfAndSts/OrgnlUETR"),
         Field("status", "TxInfAndSts/TxSts"),
         Field("reason", "TxInfAndSts/StsRsnInf/Rsn/Cd"),
@@ -610,7 +631,7 @@ MESSAGE_TYPES: tuple[type[Message], ...] = (
 def parse(xml: str) -> Message:
     """Parse any supported message back into its typed object."""
     root = ET.fromstring(xml)
-    ns_hdr = "{urn:iso:std:iso:20022:tech:xsd:head.001.001.02}"
+    ns_hdr = "{" + HEAD_NS + "}"
     kind = _required(root, f"{ns_hdr}AppHdr/{ns_hdr}MsgDefIdr")
     for cls in MESSAGE_TYPES:
         if VERSIONS[cls.KIND] == kind:

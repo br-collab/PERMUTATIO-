@@ -189,7 +189,8 @@ Each test asserts the outcome and its side effects: postings balanced per entity
 | Feed the screens (WP8) | | Not yet: the screens still read the PERMUTATIO-0 snapshot. Next, with UX-0 Phase B |
 | Value dates and cycles (WP9) | `permutatio/settlement.py`, `data/settlement_cycles.json`, `permutatio/ledger.py` | Built |
 | Demo day | `permutatio/cli.py`, `.github/workflows/demo-day.yml` | Built |
-| Tests | `tests/order_1/` | 17 of 18 order tests pass; test 12 is a strict expected failure until M1 is met. WP9 tests 19 to 24 and the demo test pass |
+| Tests | `tests/order_1/` | All 18 order tests pass. Test 12 now validates `pacs.008`, `pacs.002` and the header against the official schemas; test 12b (every message type) is a strict expected failure until the remaining schema files arrive. WP9 tests 19 to 24 and the demo test pass |
+| Schema validation (M1, partial; decision A of 2 Dec 2026, 07:47) | `permutatio/messages/schema.py`, `schemas/iso20022/` | Built for `pacs.008.001.14`, `pacs.002.001.16`, `head.001.001.04`, using the files held in Project Atreides. Versions moved from `.08`, `.10` and `.02` to match those files; confirming them against CBPR+ and Fedwire guidelines remains open (M2) |
 
 **Limits of this build, stated plainly:**
 - The lab runs one entity and currency (Talvane Bank, N.A., USD) against a scripted street. Cross-currency and multi-entity message flows come with the rails and FX orders.

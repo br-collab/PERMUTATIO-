@@ -39,7 +39,7 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 |---|---|---|
 | **PERMUTATIO-0** | The books, the accounts and the clock | **Built** |
 | **PERMUTATIO-UX-0** | ATRIUM (client portal) and PRAETORIUM (bank operating picture) | **Phase A built**: screens on engine data, no live actions. Phase B not built |
-| **PERMUTATIO-1** | The messages: ISO 20022 `pain`, `pacs`, `camt`, the payment lifecycle, settlement postings, statements; plus value dates and settlement cycles (ADR-002) | **Built**, except schema validation, which waits for the official schema files (decision M1) |
+| **PERMUTATIO-1** | The messages: ISO 20022 `pain`, `pacs`, `camt`, the payment lifecycle, settlement postings, statements; plus value dates and settlement cycles (ADR-002) | **Built**. Payments, status reports and headers validate against the official ISO 20022 schemas; six other message types wait for their schema files (decision M1) |
 | Later | Rails and the rail gate, sanctions and fraud screening, FX execution, sweeps and the forecasting model, agents and the release engine, the correspondent platform | Not built |
 
 ### Built in PERMUTATIO-0
@@ -64,6 +64,7 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 | Capability | Where |
 |---|---|
 | Typed ISO 20022 messages (`pain.001`, `pacs.008`, `pacs.002`, `pacs.004`, `camt.056`, `camt.029`, `camt.054`, `camt.053`) with a business header, rendered to XML and parsed back from one field list | `permutatio/messages/model.py` |
+| Validation against the official ISO 20022 schemas for `pacs.008`, `pacs.002` and the business header; a payment that fails its schema is never sent | `permutatio/messages/schema.py`, `schemas/iso20022/` |
 | Fail-closed data rules: structured addresses only, no rounding of excess decimals, no truncation, a conservative character set, test BICs and `SIM-` accounts only | `permutatio/messages/model.py` |
 | One UETR per payment; duplicate messages recorded once; a second send of the same UETR refused; a status that arrives early held, then applied once | `permutatio/messages/lab.py` |
 | The ledger moves with the street's answers, in one transaction: sent, settled, rejected, silent past the rail's deadline (UNRESOLVED), returned; unmatched returns go to suspense as exceptions | `permutatio/messages/lab.py`, `permutatio/reservations.py` |
@@ -75,7 +76,7 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 
 ### Not built yet (and therefore not claimed)
 
-- Messages are not yet validated against the official ISO 20022 schemas. The schema files must be added to the repository (decision M1); the build environment cannot download them. Message versions are pinned but still to be confirmed against current usage guidelines (decision M2).
+- Schema validation covers `pacs.008`, `pacs.002` and the business header, using the official ISO 20022 schema files in `schemas/iso20022/` (taken from Project Atreides, provenance and hashes in `SOURCE.md`). The other six message types wait for their schema files, which the build environment cannot download (decision M1). PERMUTATIO now uses the versions those files define (`pacs.008.001.14`, `pacs.002.001.16`, `head.001.001.04`); whether they match what Swift's cross-border guidelines and Fedwire currently run is still to be confirmed (decision M2).
 - The message lab runs one entity and currency (Talvane Bank, N.A., USD) against a scripted street. Multi-entity and cross-currency message flows arrive with the rails and FX orders.
 - No rails, no screening, no FX execution, no sweeps, no forecasting model.
 - No agents and no language model. Everything built so far is rules code.

@@ -186,7 +186,7 @@
   document.getElementById("gaps").innerHTML = [
     ["EURO1 window unverified", "Routes through it resolve to UNRESOLVED and Decision D5 is frozen. Owner: head of payments (sample). Size: all EUR high-value flow."],
     ["Some cut-off times are not yet sourced", "Fedwire, FedNow, RTP, TIPS and CHAPS are sourced in RAIL-HOURS. T2, CHIPS, ACH, SEPA credit transfer, Bacs and CLS are labelled assumptions. Owner: reference data (sample)."],
-    ["Messages not schema-validated yet", "ISO 20022 messages render and parse, but validation against the official schemas waits for the schema files (decision M1). Owner: build."],
+    ["Six message types not schema-validated yet", "Payments, status reports and headers pass the official ISO 20022 schemas. Initiation, returns, cancellations and statements wait for their schema files (decision M1). Owner: build."],
     ["Intraday credit facility not counted", "The account type exists; no facility is counted as available. No owner assigned yet. Size not yet estimated."],
   ].map(([t, d]) => `<div><b>${esc(t)}</b>${esc(d)}</div>`).join("");
 
