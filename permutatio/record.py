@@ -30,6 +30,7 @@ def replay_decisions(store: EventStore) -> int:
             or list(again.reasons) != recorded["reasons"]
             or again.usd_equivalent != recorded["usd_equivalent"]
             or list(again.matched_reservations) != recorded["matched_reservations"]
+            or ("measures" in recorded and dict(again.measures) != recorded["measures"])
         ):
             raise ReplayMismatch(
                 f"event {event.seq}: recorded {recorded['outcome']}, replay {again.outcome.value}"

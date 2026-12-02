@@ -115,7 +115,7 @@
   <footer class="foot" id="foot"></footer>
 </main>
 
-<script src="data/snapshot.js"></script>
+<script src="data/client-orvane.js"></script>
 <script src="common.js"></script>
 <script>
 {
@@ -189,9 +189,9 @@
   const unk = indeterminate[0];
   const chat = [
     ["me", "Why is the EUR payment to Kestrel Marine on hold?"],
-    ["bot", `It is linked to the USD payment to the same supplier (${hold.matched.join(", ")}). Together they total USD ${short(30120000)} in 24 hours, above your USD 20m per-payment ceiling (rule B23). A checker and a confirmation on a second channel are needed before it can be reserved. Records: ${hold.payment_id}, decision ${hold.key}.`],
+    ["bot", `It is linked to ${Number(hold.measures.linked_count) === 2 ? "an earlier payment" : `${Number(hold.measures.linked_count) - 1} earlier payments`} to the same supplier (${hold.matched.join(", ")}). Together they total USD ${short(hold.measures.linked_total_usd)} in ${hold.measures.window_hours} hours, above your USD ${short(hold.measures.ceiling_usd)} per-payment ceiling (rule B23). A checker and a confirmation on a second channel are needed before it can be reserved. Records: ${hold.payment_id}, decision ${hold.key}.`],
     ["me", "Can I just resend the USD one?"],
-    ["bot", `No. ${unk.payment_id} was sent and has no confirmation, so its outcome is unknown. Resending could pay twice. Its funds stay reserved until the case proves it did not execute. I can draft the case note for you.`],
+    ["bot", `No. ${unk.payment_id} was sent and has no confirmation, so its outcome is unknown. Resending could pay twice. Its funds stay held, not spendable, until the case proves it did not execute. I can draft the case note for you.`],
   ];
   document.getElementById("chat").innerHTML = chat.map(([w, t]) => `<div class="bubble ${w === "me" ? "me" : ""}">${esc(t)}</div>`).join("");
 
