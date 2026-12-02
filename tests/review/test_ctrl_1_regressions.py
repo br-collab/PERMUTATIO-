@@ -1,7 +1,8 @@
 """Review CTRL-1 (Daybreak controls review, 2026-12-02): one regression check per fixed finding.
 
-Each test names the finding it closes. The three acceptance tests the reviewer supplied
-are in ``test_review_ctrl_1.py``; these cover the source findings that had no test.
+Each test names the finding it closes. The three acceptance tests the reviewer supplied are
+in ``test_f01_late_settlement.py`` and ``test_f03_spendable_cash.py``. These cover the source
+findings that had no test.
 SIMULATOR, NO REAL MONEY, NOT A BANK.
 """
 

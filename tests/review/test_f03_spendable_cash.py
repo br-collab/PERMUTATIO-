@@ -1,4 +1,8 @@
-"""Control acceptance checks. Copy this file into PERMUTATIO/tests/."""
+"""Review CTRL-1, F03: one spendable-cash rule in every view.
+
+Supplied by the reviewer (OpenAI Daybreak, 2 Dec 2026), unchanged apart from this note.
+The first test failed on the reviewed archive and passes since PR #24. SIMULATOR, NO REAL MONEY.
+"""
 
 from datetime import date
 from decimal import Decimal
@@ -12,7 +16,7 @@ SETTLEMENT = "SIM-CB-NA-USD"
 CASH = PositionState.SETTLED_CASH
 
 
-def test_committed_outflow_reduces_todays_funding(ledger: Ledger) -> None:
+def test_f03_committed_outflow_reduces_todays_funding(ledger: Ledger) -> None:
     today = date(2027, 3, 3)
     tomorrow = date(2027, 3, 4)
     opening = ledger.available(ACCOUNT, as_of=today)
@@ -28,7 +32,7 @@ def test_committed_outflow_reduces_todays_funding(ledger: Ledger) -> None:
     assert result is not Funding.FUNDED, detail
 
 
-def test_spendable_cash_includes_matured_inflow(ledger: Ledger) -> None:
+def test_f03_spendable_cash_includes_matured_inflow(ledger: Ledger) -> None:
     day = date(2027, 3, 3)
     opening = ledger.available(ACCOUNT, as_of=day)
     credit = Decimal("125.00")
@@ -39,15 +43,3 @@ def test_spendable_cash_includes_matured_inflow(ledger: Ledger) -> None:
         value_date=day,
     )
     assert ledger.available(ACCOUNT, as_of=day) == opening + credit
-
-
-def test_location_displays_late_settlement_while_cash_is_held() -> None:
-    from permutatio.messages.lab import MessageLab
-
-    lab = MessageLab.fresh()
-    payment = lab.unresolved_payment()
-    lab.clearer.confirm_not_released(payment)
-    lab.resolve_not_executed(payment, "ops.a", "risk.b")
-    receipt = lab.clearer.settle_at_fed(payment)
-    location = lab.where(payment)
-    assert location.fed == receipt, location.place

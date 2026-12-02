@@ -2,7 +2,7 @@
 # Review CTRL-1: findings as received
 
 **Reviewer:** OpenAI Daybreak (external AI reviewer), 2 Dec 2026, working offline from the source archive and `BRIEF-CONTROLS-REVIEW-v0_2.md` plus `BRIEF-SECURE-CODE-REVIEW-v0_1.md`.
-**Disposition:** `REVIEW-CTRL-1-disposition.md`. **Reviewer's tests:** `tests/review/test_review_ctrl_1.py`.
+**Disposition:** `REVIEW-CTRL-1-disposition.md`. **Reviewer's tests:** `tests/review/test_f01_late_settlement.py` and `test_f03_spendable_cash.py`.
 
 The text below is the reviewer's report unchanged except for one mechanical edit: its 85 range dashes are written as "to", under the repository's no-dash rule. Line numbers refer to the archive the reviewer received, not to the current tree.
 
