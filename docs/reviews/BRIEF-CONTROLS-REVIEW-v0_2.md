@@ -3,7 +3,7 @@
 **SIMULATOR, NO REAL MONEY, NOT A BANK.** Every bank, client, account and identifier is fictional. Nothing connects to a payment system.
 
 **Prepared:** 2 Dec 2026, for an independent reviewer (another AI model or a person) who has not seen the project.
-**What you receive:** the source code (a zip of the repository at commit `45460bd`) and this brief.
+**What you receive:** the source code (a zip of the repository at commit `af08f70`) and this brief.
 
 ---
 
