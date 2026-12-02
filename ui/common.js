@@ -50,3 +50,30 @@ window.PX = (function () {
 
   return { S, esc, chip, disposition, STATUS, ROUTE, money, short, time, until, now, stamp };
 })();
+
+// Main navigation: each tab scrolls to its section on this page and is marked current.
+// Tabs for pages the simulator has not built are shown dimmed and do nothing.
+(function () {
+  const links = Array.from(document.querySelectorAll(".nav a[href^='#']"));
+  const bar = document.querySelector(".bar");
+  const setOffset = () => {
+    const sticky = bar && getComputedStyle(bar).position === "sticky";
+    document.documentElement.style.setProperty("--nav-h", sticky ? `${bar.offsetHeight}px` : "0px");
+  };
+  setOffset();
+  window.addEventListener("resize", setOffset);
+  const mark = (a) => {
+    links.forEach((l) => l.removeAttribute("aria-current"));
+    a.setAttribute("aria-current", "page");
+  };
+  links.forEach((a) => a.addEventListener("click", (e) => {
+    const target = document.getElementById(a.getAttribute("href").slice(1));
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    mark(a);
+    try { history.replaceState(null, "", a.getAttribute("href")); } catch (_) { /* preview frames */ }
+  }));
+  document.querySelectorAll(".nav a[aria-disabled]").forEach((a) =>
+    a.addEventListener("click", (e) => e.preventDefault()));
+})();

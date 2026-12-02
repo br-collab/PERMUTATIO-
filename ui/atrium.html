@@ -67,7 +67,7 @@
 <header class="bar"><div class="wrap">
   <div class="mark">ATRIUM<small>Talvane Bank client portal</small></div>
   <nav class="nav" aria-label="Main">
-    <a href="#" aria-current="page">Today</a><a href="#">Accounts</a><a href="#">Pay</a><a href="#">Approve</a><a href="#">Search</a><a href="#">Cases</a><a href="#">Admin</a><a href="#ask">Ask</a>
+    <a href="#clock-sec" aria-current="page">Today</a><a href="#acct-sec">Accounts</a><a href="#pay">Pay</a><a href="#tasks-sec">Approve</a><a aria-disabled="true" title="Not built in the simulator yet">Search</a><a aria-disabled="true" title="Not built in the simulator yet">Cases</a><a aria-disabled="true" title="Not built in the simulator yet">Admin</a><a href="#ask">Ask</a>
   </nav>
 </div></header>
 
@@ -84,12 +84,12 @@
   </section>
 
   <div class="grid2">
-    <section class="panel" aria-labelledby="tasks-h">
+    <section class="panel" id="tasks-sec" aria-labelledby="tasks-h">
       <h2 id="tasks-h">Needs you</h2>
       <div class="tiles" id="tiles"></div>
       <div class="meter" id="meter"></div>
     </section>
-    <section class="panel" aria-labelledby="acct-h">
+    <section class="panel" id="acct-sec" aria-labelledby="acct-h">
       <h2 id="acct-h">Accounts</h2>
       <div class="acct" id="accounts"></div>
       <p class="note">Available means settled cash only. Reserved, tokenized and fund redemption amounts are shown, never spent.</p>

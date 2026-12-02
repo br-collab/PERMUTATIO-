@@ -64,7 +64,7 @@
 <header class="bar"><div class="wrap">
   <div class="mark">PRAETORIUM<small>Talvane Financial Group operating picture</small></div>
   <nav class="nav" aria-label="Main">
-    <a href="#" aria-current="page">Decisions</a><a href="#">Liquidity</a><a href="#">Exceptions</a><a href="#">Clock</a><a href="#">Clients</a><a href="#">Readiness</a><a href="#">Sources and controls</a><a href="#">Dictionary</a>
+    <a href="#q-sec" aria-current="page">Decisions</a><a href="#liq-sec">Liquidity</a><a href="#x-sec">Exceptions</a><a href="#clock-h">Clock</a><a href="#lim-sec">Clients</a><a href="#gaps-sec">Readiness</a><a href="#foot">Sources and controls</a><a aria-disabled="true" title="Not built in the simulator yet">Dictionary</a>
   </nav>
 </div></header>
 
@@ -74,7 +74,7 @@
     <div class="figs" id="figs"></div>
   </div>
 
-  <section class="panel" aria-labelledby="q-h">
+  <section class="panel" id="q-sec" aria-labelledby="q-h">
     <h2 id="q-h">Decision queue, the agenda</h2>
     <div class="scroll"><table class="stack queue">
       <thead><tr><th>ID</th><th>Decision</th><th>Brought by</th><th>Evidence</th><th>Due</th><th>Status</th></tr></thead>
@@ -85,14 +85,14 @@
   <section class="esc" id="escalated" aria-live="polite"></section>
 
   <div class="grid2">
-    <section class="panel liq" aria-labelledby="l-h">
+    <section class="panel liq" id="liq-sec" aria-labelledby="l-h">
       <h2 id="l-h">Intraday liquidity committed against the platform cap</h2>
       <p class="sub">Cap per currency is the lower of USD 1bn and 25% of modelled intraday liquidity. The black line is the cap.</p>
       <div id="liq"></div>
-      <h2 style="margin-top:18px">Routes on the clock today</h2>
+      <h2 id="clock-h" style="margin-top:18px">Routes on the clock today</h2>
       <div class="scroll"><table class="stack"><thead><tr><th>Route</th><th>Status</th><th>First leg to close</th></tr></thead><tbody id="clock"></tbody></table></div>
     </section>
-    <section class="panel lim" aria-labelledby="g-h">
+    <section class="panel lim" id="lim-sec" aria-labelledby="g-h">
       <h2 id="g-h">Client group limits in use</h2>
       <div class="scroll"><table class="stack"><thead><tr><th>Group</th><th>Segment</th><th>Used</th><th>Limit</th><th style="width:30%">Share</th></tr></thead><tbody id="groups"></tbody></table></div>
     </section>
@@ -107,12 +107,12 @@
     </table></div>
   </section>
 
-  <section class="panel" style="margin-top:18px" aria-labelledby="x-h">
+  <section class="panel" id="x-sec" style="margin-top:18px" aria-labelledby="x-h">
     <h2 id="x-h">Exceptions by disposition</h2>
     <div class="exc" id="exc"></div>
   </section>
 
-  <section class="panel" style="margin-top:18px" aria-labelledby="c-h">
+  <section class="panel" id="gaps-sec" style="margin-top:18px" aria-labelledby="c-h">
     <h2 id="c-h">What this picture cannot see</h2>
     <p class="sub">The gaps are reported, sized and owned, not hidden.</p>
     <div class="gaps" id="gaps"></div>
