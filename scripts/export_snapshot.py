@@ -2,15 +2,19 @@
 
 The ATRIUM and PRAETORIUM mock-ups read ``ui/data/snapshot.js``. Every balance,
 disposition, reason and cut-off status in it is produced by the real ledger,
-reservation engine and clock, not typed by hand. Items the engine cannot yet
-produce (case histories, decision ages, owners) are listed under ``sample``
-and labelled as sample data on screen.
+reservation engine and clock, not typed by hand. Since ORDER PERMUTATIO-7 the decision
+queue comes from the decision register (owners, ages and escalation computed), the
+release panel from the release engine running the message lab, and people, cases, the
+dictionary and readiness gaps from their registers. Scenario inputs (who entered an
+instruction and when, the options a person wrote) are inputs, recorded with their
+author; everything derived from them is computed.
 
 Usage: uv run python scripts/export_snapshot.py
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -19,10 +23,21 @@ from typing import Any
 
 from permutatio import SIMULATOR_MARKER, __version__
 from permutatio.clock import Clock, Leg
+from permutatio.decisions import DecisionRecord, DecisionRegister, Kind
 from permutatio.ledger import Account, AccountType, EventStore, Ledger, PositionState, Posting
-from permutatio.messages.lab import HOPS, SECOND_SUPPLIER, STREET_PARTY, MessageLab
+from permutatio.messages.lab import (
+    CLIENTS,
+    HOPS,
+    SECOND_SUPPLIER,
+    STREET_PARTY,
+    MessageLab,
+    NotReleased,
+)
+from permutatio.messages.model import Party, PostalAddress
 from permutatio.money import Currency, Money
-from permutatio.refdata import load_reference_data
+from permutatio.rails import Position
+from permutatio.refdata import DEFAULT_DATA_DIR, load_reference_data
+from permutatio.release import Directory
 from permutatio.reservations import (
     Authority,
     RateQuote,
@@ -55,6 +70,14 @@ FUNDING = {
     "SIM-DDA-ORVANE-UK-GBP": ("SIM-CB-UK-GBP", D("12750000.00")),
     "SIM-DDA-QUILLFERN-USD": ("SIM-CB-NA-USD", D("910000000.00")),
 }
+ENTERED: dict[str, tuple[str, int]] = {
+    # key: (login of the person who entered it, minutes before 09:00 New York). Inputs.
+    "BW-001": ("brightwell.ap", 95), "BW-002": ("brightwell.ap", 80),
+    "BW-003": ("brightwell.ap", 62), "BW-004": ("brightwell.ap", 70),
+    "BW-005": ("brightwell.ap", 40), "AN-001": ("ana.r", 25),
+    "OR-001": ("orvane.ap", 120), "OR-002": ("orvane.ap", 47), "OR-003": ("orvane.ap", 30),
+    "QF-001": ("quillfern.officer", 30), "QF-002": ("quillfern.officer", 45),
+}  # fmt: skip
 RATES = {
     Currency.USD: D("1"),
     Currency.EUR: D("1.0800"),
@@ -232,7 +255,7 @@ def where_did_it_stop() -> dict[str, Any]:
         "SIM-CLI-BRIGHTWELL", "126400.00", "USD", creditor=STREET_PARTY
     )
     for pay in (before, after):
-        lab.send(pay)
+        lab.authorized_send(pay)
     lab.clock.advance_to(lab.clock.now + timedelta(minutes=20))
     lab.clearer.accept(before)
     lab.clearer.settle_at_fed(after)
@@ -258,6 +281,199 @@ def where_did_it_stop() -> dict[str, Any]:
             }
         )
     return {"as_of_utc": lab.clock.now.isoformat(), "hops_in_order": list(HOPS), "payments": rows}
+
+
+DIRECTORY = Directory.load()
+
+
+def _person(pid: str | None) -> dict[str, str] | None:
+    if pid is None:
+        return None
+    return {"id": pid, **DIRECTORY.names[pid]}
+
+
+def _deadline(routes: list[dict[str, Any]], name: str, window: str) -> datetime:
+    leg = next(x for r in routes if r["name"] == name for x in r["legs"] if x["window"] == window)
+    return datetime.fromisoformat(leg["deadline_utc"])
+
+
+def decision_queue(
+    store: EventStore, decisions: list[dict[str, Any]], routes: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Decisions handed to people, raised in the register. Status, age and escalation are
+    computed by the register; titles, options and recommendations are what their authors
+    recorded, shown with the author."""
+    reg = DecisionRegister(store, DIRECTORY)
+    by = {d["key"]: d for d in decisions}
+    usd_cut = _deadline(routes, "Orvane, USD wire via Fedwire", "CLIENT_CUTOFF_USD")
+    eur_cut = _deadline(routes, "Orvane, EUR leg via CLS", "CLIENT_CUTOFF_EUR")
+    bw5 = by["BW-005"]
+    raised = [
+        ("bank.coverage", DecisionRecord(
+            "D1", "Raise the Brightwell Tools group limit to USD 1.5m for 30 days", Kind.POLICY,
+            NOW - timedelta(hours=52), "bank.coverage", "P-CREDIT",
+            ("decision:BW-005", "group:SIM-GRP-BRIGHTWELL"),
+            (("A", "Raise the commercial group limit to USD 1.5m for 30 days, per-payment "
+                   "ceiling unchanged"),
+             ("B", "Keep the limit and reassess when outstanding payments settle")),
+            "B", "agent.liquidity",
+            "The client's settled cash covers the payment, but the limit exists to cap "
+            "unattended exposure. Waiting for settlement likely costs the client a day; raising "
+            "a limit on demand teaches the opposite.",
+            f"{bw5['beneficiary']} ({bw5['memo'].lower()}) misses today. Every further day the "
+            "client routes around the limit by phone, which is the behaviour the limit is meant "
+            "to stop.",
+        )),
+        ("agent.intake", DecisionRecord(
+            "D2", f"Release Orvane EUR {by['OR-002']['amount']} to {by['OR-002']['beneficiary']}",
+            Kind.PAYMENT, datetime.fromisoformat(by["OR-002"]["entered_at"]), "agent.intake",
+            "P-ORV-TREAS", ("decision:OR-002",), (("A", "Approve with a second-channel call"),
+                                                  ("B", "Decline")),
+            due_utc=eur_cut,
+        )),
+        ("agent.intake", DecisionRecord(
+            "D3", f"Approve Quillfern USD {by['QF-001']['amount']} fund subscription",
+            Kind.PAYMENT, datetime.fromisoformat(by["QF-001"]["entered_at"]), "agent.intake",
+            "P-QF-OFFICER", ("decision:QF-001",), (("A", "Approve"), ("B", "Decline")),
+            due_utc=usd_cut,
+        )),
+        ("agent.intake", DecisionRecord(
+            "D4",
+            f"Approve Brightwell USD {by['BW-004']['amount']} to {by['BW-004']['beneficiary']}",
+            Kind.PAYMENT, datetime.fromisoformat(by["BW-004"]["entered_at"]), "agent.intake",
+            "P-CLIENT-TREASURER", ("decision:BW-004",),
+            (("A", "Approve with a second-channel call"), ("B", "Decline")), due_utc=usd_cut,
+        )),
+        ("ops.a", DecisionRecord(
+            "D5", "Route Orvane EUR high-value payments through EURO1", Kind.ROUTING,
+            NOW - timedelta(hours=3), "ops.a", "P-CARA",
+            ("route:Orvane, EUR high-value via EURO1",),
+            (("A", "Route through EURO1"), ("B", "Keep T2")),
+            due_utc=datetime(2027, 3, 4, 21, 0, tzinfo=UTC), rests_on_window="EURO1",
+        )),
+    ]  # fmt: skip
+    out = []
+    for actor, rec in raised:
+        reg.raise_decision(actor, rec)
+        a = reg.assess(rec, NOW)
+        raiser = DIRECTORY.person(actor)
+        out.append({
+            "id": rec.decision_id, "title": rec.title, "kind": rec.kind.value,
+            "raised_at": rec.raised_at.isoformat(),
+            "raised_by": _person(raiser) if raiser else {"id": actor, "name": actor,
+                                                          "org": "Talvane Bank", "role": "agent"},
+            "owner": _person(rec.owner), "evidence": list(rec.evidence),
+            "options": [list(o) for o in rec.options], "recommendation": rec.recommendation,
+            "recommended_by": rec.recommended_by, "rationale": rec.rationale,
+            "cost_of_waiting": rec.cost_of_waiting,
+            "due_utc": rec.due_utc.isoformat() if rec.due_utc else None,
+            "rests_on_window": rec.rests_on_window, "status": a.status.value,
+            "age_minutes": int(a.age.total_seconds() // 60), "reason": a.reason,
+            "escalated_to": _person(a.escalated_to),
+        })  # fmt: skip
+    return out
+
+
+VOSKAR = Party("Voskar Trading FZE", PostalAddress("Free Zone Road", "9", "00000", "Jebel", "AE"),
+               "SIM-EXT-VOSKAR")  # fmt: skip
+
+
+def release_morning() -> dict[str, Any]:
+    """The message lab's morning through the release engine (ORDER PERMUTATIO-7).
+
+    Every row is a release decision the engine recorded: what was released, what is held
+    for a person and why, and what was refused. Reasons are the person view.
+    """
+    lab = MessageLab.fresh(seed=13)
+    sent = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "126400.00", "USD", creditor=STREET_PARTY)
+    lab.authorize(sent, "brightwell.treasurer")
+    lab.send(sent)
+    waiting = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "248900.00", "USD",
+                                       creditor=SECOND_SUPPLIER)  # fmt: skip
+    big = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "300000.00", "USD", creditor=STREET_PARTY)
+    lab.authorize(big, "brightwell.treasurer")
+    listed = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD", creditor=VOSKAR)
+    lab.authorize(listed, "brightwell.treasurer")
+    ana = lab.instruct_and_reserve("SIM-CLI-ANA", "1850.00", "USD")
+    lab.authorize(ana, "ana.r")
+    lab.send(ana)
+    for pay in (waiting, big, listed):
+        with contextlib.suppress(NotReleased):  # each refusal is a recorded release decision
+            lab.send(pay)
+    lab.release.release(
+        "agent.intake", sent.payment_id, "SIM-MND-BRIGHTWELL", Position(sent.amount), lab.clock.now
+    )  # an agent tries; refused
+    pays = {p.payment_id: p for p in (sent, waiting, big, listed, ana)}
+    rows = []
+    for e in lab.store.events("RELEASE_DECISION"):
+        p = e.payload
+        pay = pays[p["order_id"]]
+        rows.append({
+            "order_id": p["order_id"], "client": pay.client, "client_name": CLIENTS[pay.client][0],
+            "beneficiary": pay.creditor.name,
+            "amount": str(pay.amount), "currency": pay.currency.value,
+            "disposition": p["disposition"], "code": p["code"], "reason": p["reason"],
+            "actor": p["actor"], "rail": p["rail"],
+        })  # fmt: skip
+    return {
+        "as_of_utc": lab.clock.now.isoformat(),
+        "decisions": rows,
+        "intents": len(lab.release.intents()),
+        "sent": len(lab.sent()),
+        "halted": lab.release.halted(),
+        "screening_list": lab.watchlist.version,
+    }
+
+
+def cases(engine: ReservationEngine, labels: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
+    """Open cases: payments sent whose outcome is unknown. From the reservation records."""
+    out = []
+    for r in engine.reservations():
+        if r["status"] != ReservationStatus.UNRESOLVED.value:
+            continue
+        key = r["reservation_id"].removeprefix("RSV-")
+        out.append({
+            "case_id": f"CASE-{key}", "payment_id": r["payment_id"], "group_id": r["group_id"],
+            "amount": r["amount"], "currency": r["currency"],
+            "beneficiary": labels.get(key, {}).get("beneficiary", r["beneficiary_id"]),
+            "instructed_at": r["created_at"], "status": r["status"],
+            "owner": _person("P-ALICE"),
+            "known": "Sent; no confirmation of settlement yet. The funds stay reserved.",
+            "next": "Payments operations is tracing it with the clearing bank. It will not be "
+                    "resent while the outcome is unknown.",
+        })  # fmt: skip
+    return out
+
+
+def people() -> list[dict[str, Any]]:
+    return [
+        {"id": pid, **info, "approve_for": sorted(DIRECTORY.approve_for.get(pid, frozenset()))}
+        for pid, info in DIRECTORY.names.items()
+    ]
+
+
+def dictionary() -> list[dict[str, str]]:
+    doc = json.loads((DEFAULT_DATA_DIR / "dictionary.json").read_text(encoding="utf-8"))
+    return list(doc["terms"])
+
+
+def readiness(clock: Clock) -> list[dict[str, Any]]:
+    doc = json.loads((DEFAULT_DATA_DIR / "readiness.json").read_text(encoding="utf-8"))
+    unsourced = sorted(
+        w.id for w in clock.windows.values() if w.status in ("SYNTHETIC", "UNVERIFIED")
+    )
+    out = []
+    for g in doc["gaps"]:
+        detail = g["detail"]
+        if g["windows_from_clock"]:
+            detail += f" Not yet sourced: {', '.join(unsourced)}."
+        out.append({"title": g["title"], "detail": detail, "owner": _person(g["owner"])})
+    unverified = sorted(w.id for w in clock.windows.values() if w.status == "UNVERIFIED")
+    for w in unverified:
+        out.insert(0, {"title": f"{w} window unverified",
+                       "detail": f"Routes through {w} resolve to UNRESOLVED, and decisions resting "
+                                 "on it are frozen.", "owner": _person("P-CARA")})  # fmt: skip
+    return out
 
 
 def build() -> dict[str, Any]:
@@ -332,9 +548,12 @@ def build() -> dict[str, Any]:
             authority=authority,
             approval_ref=approval,
         )
-        rate_time = NOW - timedelta(minutes=22) if key == "AN-001" else NOW - timedelta(minutes=2)
+        who, minutes = ENTERED[key]
+        entered_at = NOW - timedelta(minutes=minutes)
+        # AN-001's rate is 22 minutes old when it is decided: the stale-rate refusal.
+        rate_time = entered_at - timedelta(minutes=22 if key == "AN-001" else 2)
         decision = engine.reserve(
-            request, RateQuote(ccy, RATES[ccy], rate_time, "SYNTHETIC-REF"), NOW
+            request, RateQuote(ccy, RATES[ccy], rate_time, "SYNTHETIC-REF"), entered_at
         )
         labels[key] = {"beneficiary": creditor, "memo": label}
         decisions.append(
@@ -354,6 +573,8 @@ def build() -> dict[str, Any]:
                 "usd_equivalent": decision.usd_equivalent,
                 "matched": list(decision.matched_reservations),
                 "measures": dict(decision.measures),
+                "entered_at": entered_at.isoformat(),
+                "entered_by": DIRECTORY.person(who),
             }
         )
 
@@ -436,6 +657,7 @@ def build() -> dict[str, Any]:
             }
         )
 
+    queue = decision_queue(store, decisions, routes)
     return {
         "marker": SIMULATOR_MARKER,
         "engine_version": __version__,
@@ -449,14 +671,18 @@ def build() -> dict[str, Any]:
         "groups": groups,
         "liquidity": liquidity,
         "where": where_did_it_stop(),
-        "sample": {
-            "note": "Sample data for screens the engine does not drive yet: "
-            "cases, decision ages, owners.",
-        },
+        "queue": queue,
+        "release": release_morning(),
+        "cases": cases(engine, labels),
+        "people": people(),
+        "dictionary": dictionary(),
+        "readiness": readiness(clock),
     }
 
 
 CLIENT_GROUP = "SIM-GRP-ORVANE"
+CLIENT_VIEWER = "P-ORV-TREAS"
+"""The person ATRIUM is drawn for: Orvane's group treasury approver."""
 CLIENT_OUT = OUT.parent / "client-orvane.js"
 
 
@@ -477,7 +703,10 @@ def client_view(snapshot: dict[str, Any], group: str = CLIENT_GROUP) -> dict[str
         "reservations": [r for r in snapshot["reservations"] if r["group_id"] == group],
         "routes": [r for r in snapshot["routes"] if r["group_id"] == group],
         "groups": {group: snapshot["groups"][group]},
-        "sample": snapshot["sample"],
+        "cases": [c for c in snapshot["cases"] if c["group_id"] == group],
+        "people": [p for p in snapshot["people"] if p["org"] == snapshot["groups"][group]["name"]],
+        "viewer": CLIENT_VIEWER,
+        "dictionary": [d for d in snapshot["dictionary"] if not d.get("operator_only")],
     }
 
 

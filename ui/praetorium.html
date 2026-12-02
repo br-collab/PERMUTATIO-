@@ -51,6 +51,17 @@
 .proj div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .proj b { display: block; font: 700 20px/1.1 "Inter Tight", sans-serif; }
 .proj span { font-size: 12px; color: var(--ink-2); }
+.rel-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: 10px; margin-bottom: 12px; }
+.rel-figs div { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.rel-figs b { display: block; font: 700 26px/1.1 "Inter Tight", sans-serif; margin-top: 6px; }
+.rel-figs span { font-size: 13px; color: var(--ink-2); }
+.finder { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.finder input { font: 15px Inter, sans-serif; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; flex: 1 1 16em; min-width: 0; background: var(--bg); color: var(--ink); }
+.terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(18em, 1fr)); gap: 4px 24px; margin: 0; }
+.terms div { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.terms dt { font-weight: 700; }
+.terms dt small { font-weight: 500; color: var(--ink-2); margin-left: 6px; }
+.terms dd { margin: 2px 0 0; font-size: 14px; color: var(--ink-2); }
 @media (max-width: 860px) {
   /* Review UX-1, phone: the escalated decision before the rest of the agenda. */
   main.wrap { display: flex; flex-direction: column; }
@@ -64,7 +75,7 @@
 <header class="bar"><div class="wrap">
   <div class="mark">PRAETORIUM<small>Talvane Financial Group operating picture</small></div>
   <nav class="nav" aria-label="Main">
-    <a href="#q-sec" aria-current="page">Decisions</a><a href="#liq-sec">Liquidity</a><a href="#x-sec">Exceptions</a><a href="#clock-h">Clock</a><a href="#lim-sec">Clients</a><a href="#gaps-sec">Readiness</a><a href="#foot">Sources and controls</a><a aria-disabled="true" title="Not built in the simulator yet">Dictionary</a>
+    <a href="#q-sec" aria-current="page">Decisions</a><a href="#liq-sec">Liquidity</a><a href="#x-sec">Exceptions</a><a href="#clock-h">Clock</a><a href="#lim-sec">Clients</a><a href="#gaps-sec">Readiness</a><a href="#foot">Sources and controls</a><a href="#dict-sec">Dictionary</a>
   </nav>
 </div></header>
 
@@ -83,6 +94,16 @@
   </section>
 
   <section class="esc" id="escalated" aria-live="polite"></section>
+
+  <section class="panel" id="rel-sec" style="margin-top:18px" aria-labelledby="rel-h">
+    <h2 id="rel-h">Release engine: the one commit point <span class="scen" id="rel-when"></span></h2>
+    <p class="sub">Every payment the message lab tried to send this morning, as the release engine recorded it. No payment leaves without a release intent; a hold waits for a person.</p>
+    <div class="rel-figs" id="rel-figs"></div>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Order</th><th>Payment</th><th>Disposition</th><th>Why</th><th>Asked by</th></tr></thead>
+      <tbody id="rel"></tbody>
+    </table></div>
+  </section>
 
   <div class="grid2">
     <section class="panel liq" id="liq-sec" aria-labelledby="l-h">
@@ -118,6 +139,12 @@
     <div class="gaps" id="gaps"></div>
   </section>
 
+  <section class="panel" id="dict-sec" style="margin-top:18px" aria-labelledby="d-h">
+    <h2 id="d-h">Dictionary</h2>
+    <div class="finder"><label for="dq" class="sub">Find a term</label><input id="dq" type="search" placeholder="For example IMAD, HOLD, mandate" autocomplete="off"></div>
+    <dl class="terms" id="terms"></dl>
+  </section>
+
   <footer class="foot" id="foot"></footer>
 </main>
 <div class="rhythm"><div class="wrap">Open decisions escalate after 48 hours. Payment decisions escalate when half the time to their cut-off has gone. Decisions are kept as controlled decision records and replay from recorded inputs.</div></div>
@@ -133,47 +160,65 @@
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const fmt = (s) => cap(s).replace(/\b\d{5,}\.\d{2}\b/g, (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 }));
 
-  // Decisions the engine handed to humans, plus one policy decision and one frozen by an unverified source.
-  const q = [
-    { id: "D1", title: `Raise the Brightwell Tools group limit to USD 1.5m, or hold ${by["BW-005"].beneficiary}`, who: "Commercial coverage head (sample)", d: by["BW-005"], age: 52, due: "Overdue", policy: true },
-    { id: "D2", title: `Release Orvane EUR ${short(by["OR-002"].amount)} to ${by["OR-002"].beneficiary}`, who: "Client checker plus second channel", d: by["OR-002"], age: 0.8, dueLeg: legOf("Orvane, EUR leg via CLS", "CLIENT_CUTOFF_EUR") },
-    { id: "D3", title: `Approve Quillfern USD ${short(by["QF-001"].amount)} fund subscription`, who: "Institutional desk, two officers", d: by["QF-001"], age: 0.5, dueLeg: legOf("Orvane, USD wire via Fedwire", "CLIENT_CUTOFF_USD") },
-    { id: "D4", title: `Approve Brightwell USD ${short(by["BW-004"].amount)} to ${by["BW-004"].beneficiary}`, who: "Client checker plus second channel", d: by["BW-004"], age: 1.2, dueLeg: legOf("Orvane, USD wire via Fedwire", "CLIENT_CUTOFF_USD") },
-    { id: "D5", title: "Route Orvane EUR high-value payments through EURO1", who: "Head of payments (sample)", frozen: legOf("Orvane, EUR high-value via EURO1", "EURO1"), age: 3, due: "Thu" },
-  ];
-  const status = (x) => x.frozen ? chip("FIGURES FROZEN, DO NOT DECIDE", "unknown")
-    : x.age > 48 ? chip("ESCALATED", "block") : chip("OPEN", "hold");
+  // The decision register: owners, ages and escalation are computed by the register.
+  const q = S.queue;
+  const hrs = (m) => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m} min`;
+  const STAT = { OPEN: ["OPEN", "hold"], ESCALATED: ["ESCALATED", "block"], FROZEN: ["FIGURES FROZEN, DO NOT DECIDE", "unknown"], DECIDED: ["DECIDED", "pass"] };
+  const evidenceOf = (x) => x.evidence.map(ref => ref.startsWith("decision:") ? by[ref.slice(9)] : null).find(Boolean);
+  const person = (p) => p ? `${p.name}, ${p.role.toLowerCase()}` : "";
   document.getElementById("queue").innerHTML = q.map(x => {
-    const ev = x.frozen ? `<span class="src">Source unverified: ${esc(x.frozen.window)} window, ${esc(x.frozen.reason)}</span>`
-      : `${chip(disposition(x.d.outcome)[0], disposition(x.d.outcome)[1])} <span class="sub">${esc(fmt(x.d.reasons[0]))}</span>`;
-    const due = x.dueLeg ? `${time(x.dueLeg.deadline_utc)} NY<div class="sub">${esc(until(x.dueLeg.deadline_utc))}</div>`
-      : x.due === "Overdue" ? `Overdue<div class="sub">${esc(Math.round(x.age - 48))}h past the 48-hour rule</div>` : esc(x.due);
-    return `<tr><td data-l="ID">${esc(x.id)}</td><td data-l="Decision">${esc(x.title)}<div class="sub">Open ${x.age >= 1 ? Math.round(x.age) + "h" : Math.round(x.age * 60) + " min"} (sample)</div></td>
-      <td data-l="Brought by">${esc(x.who)}</td><td data-l="Evidence">${ev}</td><td data-l="Due" class="num">${due}</td><td data-l="Status">${status(x)}</td></tr>`;
+    const d = evidenceOf(x);
+    const ev = x.status === "FROZEN" ? `<span class="src">Source unverified: ${esc(x.reason)}</span>`
+      : d ? `${chip(disposition(d.outcome)[0], disposition(d.outcome)[1])} <span class="sub">${esc(fmt(d.reasons[0]))}</span>`
+      : `<span class="sub">${esc(x.evidence.join(", "))}</span>`;
+    const due = x.due_utc && x.kind !== "POLICY" ? `${time(x.due_utc)} NY<div class="sub">${esc(until(x.due_utc))}</div>`
+      : x.kind === "POLICY" && x.status === "ESCALATED" ? `Overdue<div class="sub">${esc(hrs(x.age_minutes - 48 * 60))} past the 48-hour rule</div>`
+      : x.due_utc ? `${esc(new Date(x.due_utc).toLocaleDateString("en-US", { weekday: "short", timeZone: "America/New_York" }))}` : "";
+    const st = STAT[x.status] || [x.status, "unknown"];
+    return `<tr><td data-l="ID">${esc(x.id)}</td><td data-l="Decision">${esc(fmt(x.title))}<div class="sub">Open ${esc(hrs(x.age_minutes))}. Owner: ${esc(person(x.owner))}</div></td>
+      <td data-l="Brought by">${esc(x.raised_by.name)}<div class="sub">${esc(x.raised_by.role === "agent" ? "agent, may recommend, never decides" : x.raised_by.role.toLowerCase())}</div></td><td data-l="Evidence">${ev}</td><td data-l="Due" class="num">${due}</td><td data-l="Status">${chip(st[0], st[1])}</td></tr>`;
   }).join("");
 
-  // Review UX-1, UX-04: current, requested and projected side by side; the breach is prospective.
-  const e = q[0], g = S.groups["SIM-GRP-BRIGHTWELL"], em = e.d.measures;
-  const over = Number(em.group_outstanding_usd) - Number(em.group_limit_usd);
-  document.getElementById("escalated").innerHTML = `
-    <h2>${esc(e.id)}: Brightwell Tools group limit ${chip("ESCALATED", "block")}</h2>
-    <p class="meta">Brought by ${esc(e.who)}. Decision owner: credit committee delegate (sample). Decide by: now; open ${e.age}h, past the 48-hour rule, escalated to the head of transaction banking.</p>
-    <h3>What the engine did</h3>
-    <div class="proj">
-      <div><span>In use now</span><b class="num">USD ${esc(short(g.used_usd))}</b></div>
-      <div><span>This payment</span><b class="num">USD ${esc(short(e.d.amount))}</b></div>
-      <div><span>Projected if approved</span><b class="num">USD ${esc(short(em.group_outstanding_usd))}</b></div>
-      <div><span>Group limit</span><b class="num">USD ${esc(short(em.group_limit_usd))}</b></div>
-    </div>
-    <p>No limit has been breached. Approving the ${esc(money(e.d.amount, e.d.currency))} payment to ${esc(e.d.beneficiary)} would take Brightwell USD ${esc(short(over))} over its limit, so the engine did not reserve it and nothing was posted.</p>
-    <h3>Options</h3>
-    <ul><li>A. Raise the commercial group limit to USD 1.5m for 30 days, with the per-payment ceiling unchanged at USD ${esc(short(g.ceiling_usd))}.</li>
-    <li>B. Keep the limit and reassess when outstanding payments settle. At least USD ${esc(short(over))} of today's outstanding payments must settle before this payment fits.</li></ul>
-    <h3>Recommendation</h3>
-    <p class="rec">B. The client's settled cash covers the payment, but the limit exists to cap unattended exposure. Waiting for settlement likely costs the client a day; raising a limit on demand teaches the opposite.</p>
-    <h3>Cost of waiting</h3>
-    <p>The retrofit deposit misses today. Every further day the client routes around the limit by phone, which is the behaviour the limit is meant to stop.</p>
-    <p><button type="button">Record this decision</button> <span class="sub">Recorded with its inputs, approver and evidence; replays from the record.</span></p>`;
+  // The first escalated record, in full. Its options and recommendation are what their authors
+  // recorded; what the engine did is read from the decision it rests on.
+  const e = q.find(x => x.status === "ESCALATED");
+  if (e) {
+    const d = evidenceOf(e), gid = (e.evidence.find(r => r.startsWith("group:")) || "").slice(6), g = S.groups[gid];
+    const em = d ? d.measures : {};
+    const over = Number(em.group_outstanding_usd) - Number(em.group_limit_usd);
+    const engineDid = d && g && em.group_limit_usd ? `<h3>What the engine did</h3>
+      <div class="proj">
+        <div><span>In use now</span><b class="num">USD ${esc(short(g.used_usd))}</b></div>
+        <div><span>This payment</span><b class="num">USD ${esc(short(d.amount))}</b></div>
+        <div><span>Projected if approved</span><b class="num">USD ${esc(short(em.group_outstanding_usd))}</b></div>
+        <div><span>Group limit</span><b class="num">USD ${esc(short(em.group_limit_usd))}</b></div>
+      </div>
+      <p>No limit has been breached. Approving the ${esc(money(d.amount, d.currency))} payment to ${esc(d.beneficiary)} would take the group USD ${esc(short(over))} over its limit, so the engine did not reserve it and nothing was posted. At least USD ${esc(short(over))} of outstanding payments must settle before it fits.</p>` : "";
+    const rec = e.recommendation ? `<h3>Recommendation, drafted by ${esc(e.recommended_by)} (recommends only; a person decides)</h3><p class="rec">${esc(e.recommendation)}. ${esc(e.rationale)}</p>` : "";
+    document.getElementById("escalated").innerHTML = `
+      <h2>${esc(e.id)}: ${esc(e.title)} ${chip("ESCALATED", "block")}</h2>
+      <p class="meta">Brought by ${esc(person(e.raised_by))} ${esc(hrs(e.age_minutes))} ago. Decision owner: ${esc(person(e.owner))}. ${esc(cap(e.reason))}; escalated to ${esc(person(e.escalated_to))}.</p>
+      ${engineDid}
+      <h3>Options</h3>
+      <ul>${e.options.map(([k, txt]) => `<li>${esc(k)}. ${esc(txt)}.</li>`).join("")}</ul>
+      ${rec}
+      ${e.cost_of_waiting ? `<h3>Cost of waiting</h3><p>${esc(e.cost_of_waiting)}</p>` : ""}
+      <p><button type="button">Record this decision</button> <span class="sub">Only the owner or senior management can record it; an agent cannot. Recorded with its inputs and replayable.</span></p>`;
+  }
+
+  // The release engine's recorded decisions for the message lab's morning.
+  const RL = S.release, rc = (w) => RL.decisions.filter(r => r.disposition === w).length;
+  document.getElementById("rel-when").textContent = `Message lab at ${time(RL.as_of_utc)} New York`;
+  document.getElementById("rel-figs").innerHTML = [
+    [chip("PASS", "pass"), RL.intents, `released, each with one intent; ${RL.sent} sent`], [chip("HOLD", "hold"), rc("HOLD"), "waiting for a person"],
+    [chip("BLOCK", "block"), rc("BLOCK"), "refused, nothing sent"], [chip(RL.halted ? "HALTED" : "RUNNING", RL.halted ? "block" : "pass"), "", `emergency halt ${RL.halted ? "on" : "off"}; screening list ${RL.screening_list}`],
+  ].map(([c, n, t]) => `<div>${c}<b class="num">${esc(n)}</b><span>${esc(t)}</span></div>`).join("");
+  document.getElementById("rel").innerHTML = RL.decisions.map(r => `<tr>
+      <td data-l="Order"><b>${esc(r.order_id)}</b>${r.rail ? `<div class="sub">${esc(r.rail)}</div>` : ""}</td>
+      <td data-l="Payment">${esc(money(r.amount, r.currency, 2))}<div class="sub">${esc(r.client_name)} to ${esc(r.beneficiary)}</div></td>
+      <td data-l="Disposition">${chip(r.disposition, r.disposition.toLowerCase())}<div class="sub">${esc(r.code)}</div></td>
+      <td data-l="Why">${esc(cap(r.reason))}</td>
+      <td data-l="Asked by" class="sub">${esc(r.actor === "release-engine" ? "release engine, executing a person's approval" : `${r.actor} (an agent)`)}</td></tr>`).join("");
 
   const R = PX.ROUTE;
   document.getElementById("clock").innerHTML = S.routes.map(r => {
@@ -228,18 +273,25 @@
   }).join("");
 
   const passed = S.decisions.filter(d => d.outcome === "RESERVED").length;
-  document.getElementById("headline").textContent = `${q.length} decisions open. One escalated, one frozen on an unverified source.`;
+  const nq = (s) => q.filter(x => x.status === s).length, open = q.length - nq("DECIDED");
+  const words = ["None", "One", "Two", "Three", "Four", "Five"], w = (n) => words[n] || String(n);
+  document.getElementById("headline").textContent = `${w(open)} decision${open === 1 ? "" : "s"} open. ${w(nq("ESCALATED"))} escalated, ${w(nq("FROZEN")).toLowerCase()} frozen on an unverified source.`;
   document.getElementById("figs").innerHTML = [
     [S.decisions.length, "instructions today"], [passed, "reserved within authority"], [holds + blocks, "held or refused"], [indet, "outcome unknown"],
   ].map(([n, t]) => `<div><b class="num">${n}</b><span>${esc(t)}</span></div>`).join("");
 
-  document.getElementById("gaps").innerHTML = [
-    ["EURO1 window unverified", "Routes through it resolve to UNRESOLVED and Decision D5 is frozen. Owner: head of payments (sample). Size: all EUR high-value flow."],
-    ["Some cut-off times are not yet sourced", "Fedwire, FedNow, RTP, TIPS and CHAPS are sourced in RAIL-HOURS. T2, CHIPS, ACH, SEPA credit transfer, Bacs and CLS are labelled assumptions. Owner: reference data (sample)."],
-    ["Message versions not yet confirmed against CBPR+ and Fedwire", "Every message validates against its official ISO 20022 schema. Whether these versions are the ones CBPR+ and Fedwire run today is open (decision M2), and Fed references are synthetic until the Fedwire guide is pinned. Owner: build."],
-    ["Intraday credit facility not counted", "The account type exists; no facility is counted as available. No owner assigned yet. Size not yet estimated."],
-  ].map(([t, d]) => `<div><b>${esc(t)}</b>${esc(d)}</div>`).join("");
+  document.getElementById("gaps").innerHTML = S.readiness.map(gp => `<div><b>${esc(gp.title)}</b>${esc(gp.detail)} ${gp.owner ? `Owner: ${esc(person(gp.owner))}.` : "No owner assigned yet."}</div>`).join("");
 
-  document.getElementById("foot").innerHTML = `${esc(stamp())} Sample items: owners, decision ages, options and recommendation text. Mock-up: buttons record nothing. Not affiliated with or endorsed by Columbia University.`;
+  // The dictionary: every status word, message type and acronym, spelled out.
+  const terms = S.dictionary;
+  const drawTerms = () => {
+    const f = document.getElementById("dq").value.trim().toLowerCase();
+    const shown = terms.filter(x => !f || `${x.term} ${x.meaning} ${x.group}`.toLowerCase().includes(f));
+    document.getElementById("terms").innerHTML = shown.length ? shown.map(x => `<div><dt>${esc(x.term)}<small>${esc(x.group)}</small></dt><dd>${esc(x.meaning)}</dd></div>`).join("") : `<div><dd>No term matches.</dd></div>`;
+  };
+  document.getElementById("dq").addEventListener("input", drawTerms);
+  drawTerms();
+
+  document.getElementById("foot").innerHTML = `${esc(stamp())} Decision titles, options and recommendations are what their authors recorded; owners, ages, escalation, release decisions and readiness owners are computed from the registers. People and organisations are fictional. Mock-up: buttons record nothing. Not affiliated with or endorsed by Columbia University.`;
 }
 </script>

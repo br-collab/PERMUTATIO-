@@ -113,6 +113,26 @@ window.SNAPSHOT = {
    }
   }
  ],
+ "cases": [
+  {
+   "amount": "15000000.00",
+   "beneficiary": "Kestrel Marine Components",
+   "case_id": "CASE-OR-001",
+   "currency": "USD",
+   "group_id": "SIM-GRP-ORVANE",
+   "instructed_at": "2027-03-03T12:00:00+00:00",
+   "known": "Sent; no confirmation of settlement yet. The funds stay reserved.",
+   "next": "Payments operations is tracing it with the clearing bank. It will not be resent while the outcome is unknown.",
+   "owner": {
+    "id": "P-ALICE",
+    "name": "Alice Ashby",
+    "org": "Talvane Bank",
+    "role": "Payments operations"
+   },
+   "payment_id": "PAY-OR-001",
+   "status": "UNRESOLVED"
+  }
+ ],
  "decisions": [
   {
    "account": "SIM-DDA-BRIGHTWELL-USD",
@@ -121,6 +141,8 @@ window.SNAPSHOT = {
    "beneficiary": "Hartley Steel Supply",
    "client_id": "SIM-CLI-BRIGHTWELL",
    "currency": "USD",
+   "entered_at": "2027-03-03T12:25:00+00:00",
+   "entered_by": "P-BW-AP",
    "group_id": "SIM-GRP-BRIGHTWELL",
    "key": "BW-001",
    "matched": [],
@@ -148,6 +170,8 @@ window.SNAPSHOT = {
    "beneficiary": "Pellam Freight",
    "client_id": "SIM-CLI-BRIGHTWELL",
    "currency": "USD",
+   "entered_at": "2027-03-03T12:40:00+00:00",
+   "entered_by": "P-BW-AP",
    "group_id": "SIM-GRP-BRIGHTWELL",
    "key": "BW-002",
    "matched": [],
@@ -175,6 +199,8 @@ window.SNAPSHOT = {
    "beneficiary": "Orrin Tooling GmbH (USD)",
    "client_id": "SIM-CLI-BRIGHTWELL",
    "currency": "USD",
+   "entered_at": "2027-03-03T12:58:00+00:00",
+   "entered_by": "P-BW-AP",
    "group_id": "SIM-GRP-BRIGHTWELL",
    "key": "BW-003",
    "matched": [],
@@ -202,6 +228,8 @@ window.SNAPSHOT = {
    "beneficiary": "Castell Properties",
    "client_id": "SIM-CLI-BRIGHTWELL",
    "currency": "USD",
+   "entered_at": "2027-03-03T12:50:00+00:00",
+   "entered_by": "P-BW-AP",
    "group_id": "SIM-GRP-BRIGHTWELL",
    "key": "BW-004",
    "matched": [],
@@ -224,6 +252,8 @@ window.SNAPSHOT = {
    "beneficiary": "Northfield Electric",
    "client_id": "SIM-CLI-BRIGHTWELL",
    "currency": "USD",
+   "entered_at": "2027-03-03T13:20:00+00:00",
+   "entered_by": "P-BW-AP",
    "group_id": "SIM-GRP-BRIGHTWELL",
    "key": "BW-005",
    "matched": [],
@@ -251,6 +281,8 @@ window.SNAPSHOT = {
    "beneficiary": "R. Ilves (rent)",
    "client_id": "SIM-CLI-ANA",
    "currency": "USD",
+   "entered_at": "2027-03-03T13:35:00+00:00",
+   "entered_by": "P-ANA",
    "group_id": "SIM-GRP-ANA",
    "key": "AN-001",
    "matched": [],
@@ -270,6 +302,8 @@ window.SNAPSHOT = {
    "beneficiary": "Kestrel Marine Components",
    "client_id": "SIM-CLI-ORVANE-US",
    "currency": "USD",
+   "entered_at": "2027-03-03T12:00:00+00:00",
+   "entered_by": "P-ORV-AP",
    "group_id": "SIM-GRP-ORVANE",
    "key": "OR-001",
    "matched": [],
@@ -297,6 +331,8 @@ window.SNAPSHOT = {
    "beneficiary": "Kestrel Marine Components",
    "client_id": "SIM-CLI-ORVANE-DE",
    "currency": "EUR",
+   "entered_at": "2027-03-03T13:13:00+00:00",
+   "entered_by": "P-ORV-AP",
    "group_id": "SIM-GRP-ORVANE",
    "key": "OR-002",
    "matched": [
@@ -324,6 +360,8 @@ window.SNAPSHOT = {
    "beneficiary": "Halsey Logistics",
    "client_id": "SIM-CLI-ORVANE-UK",
    "currency": "GBP",
+   "entered_at": "2027-03-03T13:30:00+00:00",
+   "entered_by": "P-ORV-AP",
    "group_id": "SIM-GRP-ORVANE",
    "key": "OR-003",
    "matched": [],
@@ -351,6 +389,8 @@ window.SNAPSHOT = {
    "beneficiary": "Shannonvale Depositary (fund subscription)",
    "client_id": "SIM-CLI-QUILLFERN",
    "currency": "USD",
+   "entered_at": "2027-03-03T13:30:00+00:00",
+   "entered_by": "P-QF-OFFICER",
    "group_id": "SIM-GRP-QUILLFERN",
    "key": "QF-001",
    "matched": [],
@@ -370,6 +410,8 @@ window.SNAPSHOT = {
    "beneficiary": "Clearing agent margin call",
    "client_id": "SIM-CLI-QUILLFERN",
    "currency": "USD",
+   "entered_at": "2027-03-03T13:15:00+00:00",
+   "entered_by": "P-QF-OFFICER",
    "group_id": "SIM-GRP-QUILLFERN",
    "key": "QF-002",
    "matched": [],
@@ -383,8 +425,273 @@ window.SNAPSHOT = {
    "usd_equivalent": "120000000.00"
   }
  ],
+ "dictionary": [
+  {
+   "group": "Disposition",
+   "meaning": "Every control passed and the action went ahead.",
+   "term": "PASS"
+  },
+  {
+   "group": "Disposition",
+   "meaning": "Stopped for a person to decide. Nothing moved; any reserved cash stays reserved.",
+   "term": "HOLD"
+  },
+  {
+   "group": "Disposition",
+   "meaning": "Refused. Nothing was posted or sent.",
+   "term": "BLOCK"
+  },
+  {
+   "group": "Disposition",
+   "meaning": "The outcome is unknown, so the system assumes nothing: funds stay reserved and nothing is resent.",
+   "term": "INDETERMINATE"
+  },
+  {
+   "group": "Authority",
+   "meaning": "The person or agent who entered or staged an order. A maker can never approve their own order.",
+   "term": "Maker"
+  },
+  {
+   "group": "Authority",
+   "meaning": "A registered person, entitled for the client, who approves the exact order a maker entered. Two logins of one person are one person.",
+   "term": "Checker"
+  },
+  {
+   "group": "Authority",
+   "meaning": "Confirmation by a separate route, such as a call-back, required above a mandate's threshold.",
+   "term": "Second channel"
+  },
+  {
+   "group": "Authority",
+   "meaning": "A client's limits for releases: per payment, per day, and the amount above which a second channel is needed. Set and revoked only by a person.",
+   "term": "Mandate"
+  },
+  {
+   "group": "Authority",
+   "meaning": "Repeated orders two people authorized once, within fixed bounds, such as a sweep agreement. Anything outside the bounds needs its own approval.",
+   "term": "Standing instruction"
+  },
+  {
+   "group": "Authority",
+   "meaning": "What an AI agent may do: A0 read, A1 recommend, A2 stage. A4 actions (approve, release, halt) are for people only.",
+   "operator_only": true,
+   "term": "Agent tier (A0 to A4)"
+  },
+  {
+   "group": "Release",
+   "meaning": "The record, made at the single commit point, that an exact approved order will be sent. No payment leaves without one.",
+   "term": "Release intent"
+  },
+  {
+   "group": "Release",
+   "meaning": "The one place where halt, order version, screening, mandate and daily limit are rechecked and the release intent is recorded, in one transaction.",
+   "term": "Commit point"
+  },
+  {
+   "group": "Release",
+   "meaning": "A person stops every release at once. No agent can start, delay or lift it.",
+   "term": "Emergency halt"
+  },
+  {
+   "group": "Release",
+   "meaning": "Checking every party of an order against a watch list. Only the registered screening service can clear a party; a hit holds the order for a person.",
+   "term": "Screening"
+  },
+  {
+   "group": "Release",
+   "meaning": "A decision handed to a person: who raised it, who owns it, when, the evidence, options and any recommendation. Its status is computed, not typed.",
+   "term": "Decision record"
+  },
+  {
+   "group": "Identifiers",
+   "meaning": "Unique End-to-end Transaction Reference. One per payment; a second message with the same UETR is refused.",
+   "term": "UETR"
+  },
+  {
+   "group": "Identifiers",
+   "meaning": "Input Message Accountability Data: the Fedwire reference given when the Federal Reserve accepts a payment. In PERMUTATIO it proves the payment reached the Fed. Synthetic here.",
+   "operator_only": true,
+   "term": "IMAD"
+  },
+  {
+   "group": "Identifiers",
+   "meaning": "Output Message Accountability Data: the Fedwire reference on the message delivered to the receiving bank. Synthetic here.",
+   "operator_only": true,
+   "term": "OMAD"
+  },
+  {
+   "group": "Identifiers",
+   "meaning": "Business Identifier Code, a bank's address on the network. The simulator uses test BICs only (eighth character 0).",
+   "term": "BIC"
+  },
+  {
+   "group": "Messages",
+   "meaning": "The international standard for financial messages. Every message here validates against its official schema.",
+   "term": "ISO 20022"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Customer credit transfer initiation: the client instructs its bank to pay.",
+   "term": "pain.001"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Customer payment status report: the bank tells the client whether its instruction was accepted or rejected.",
+   "term": "pain.002"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Financial institution to financial institution customer credit transfer: the payment itself, bank to bank.",
+   "term": "pacs.008"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Payment status report, for example ACSC (accepted, settlement completed) or RJCT (rejected).",
+   "term": "pacs.002"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Payment return: money sent back after settlement.",
+   "term": "pacs.004"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Request to cancel a payment already sent. A request, never proof that it was cancelled.",
+   "term": "camt.056"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Resolution of investigation: the answer to a cancellation request. Evidence, never authority on its own.",
+   "term": "camt.029"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Bank to customer statement, end of day.",
+   "term": "camt.053"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Bank to customer debit or credit notification, one entry at a time.",
+   "term": "camt.054"
+  },
+  {
+   "group": "Rails",
+   "meaning": "The Federal Reserve's real-time gross settlement system for US dollar payments. Settlement is final.",
+   "term": "Fedwire"
+  },
+  {
+   "group": "Rails",
+   "meaning": "The Federal Reserve's instant payment service.",
+   "term": "FedNow"
+  },
+  {
+   "group": "Rails",
+   "meaning": "Real-Time Payments, The Clearing House's instant payment network in US dollars.",
+   "term": "RTP"
+  },
+  {
+   "group": "Rails",
+   "meaning": "Clearing House Interbank Payments System, a private large-value US dollar system with final settlement on release.",
+   "term": "CHIPS"
+  },
+  {
+   "group": "Rails",
+   "meaning": "Automated Clearing House: batched, deferred net US dollar payments.",
+   "term": "ACH"
+  },
+  {
+   "group": "Rails",
+   "meaning": "The Eurosystem's real-time gross settlement system for euro.",
+   "term": "T2"
+  },
+  {
+   "group": "Rails",
+   "meaning": "A private large-value euro payment system. Its window is unverified in the simulator, so routes through it are unresolved.",
+   "term": "EURO1"
+  },
+  {
+   "group": "Rails",
+   "meaning": "Single Euro Payments Area. SEPA credit transfers are batched; SEPA Instant is immediate.",
+   "term": "SEPA"
+  },
+  {
+   "group": "Rails",
+   "meaning": "Clearing House Automated Payment System, the UK's sterling real-time gross settlement payment system.",
+   "term": "CHAPS"
+  },
+  {
+   "group": "Rails",
+   "meaning": "Continuous Linked Settlement, which settles both legs of a foreign exchange trade together; each currency has a pay-in deadline.",
+   "term": "CLS"
+  },
+  {
+   "group": "Time",
+   "meaning": "The last moment a rail or the bank accepts a payment for today's value date.",
+   "term": "Cut-off"
+  },
+  {
+   "group": "Time",
+   "meaning": "The day the money is good. Cash arriving with a later value date is never available today.",
+   "term": "Value date"
+  },
+  {
+   "group": "Time",
+   "meaning": "The point after which a payment cannot be reversed by the system that settled it.",
+   "term": "Finality"
+  },
+  {
+   "group": "Accounts",
+   "meaning": "Demand deposit account: the client's operating account.",
+   "term": "DDA"
+  },
+  {
+   "group": "Accounts",
+   "meaning": "A named holding account for money that cannot yet be matched, kept until it is investigated.",
+   "operator_only": true,
+   "term": "Suspense"
+  },
+  {
+   "group": "Accounts",
+   "meaning": "Our account held at another bank, reconciled daily to its statement.",
+   "operator_only": true,
+   "term": "Nostro"
+  },
+  {
+   "group": "Accounts",
+   "meaning": "Another bank's account held with us; every payment through it passes the correspondent gate.",
+   "operator_only": true,
+   "term": "Vostro"
+  },
+  {
+   "group": "Liquidity",
+   "meaning": "Keeping an account at its target balance by investing the excess in a money market fund and redeeming when cash is needed.",
+   "term": "Sweep"
+  },
+  {
+   "group": "Liquidity",
+   "meaning": "Money market fund. A redemption request is not cash until it settles.",
+   "term": "MMF"
+  },
+  {
+   "group": "Clients",
+   "meaning": "Large multinational corporate, one of the client segments with its own limits.",
+   "term": "LMNC"
+  },
+  {
+   "group": "Correspondent",
+   "meaning": "Enhanced due diligence, refreshed on a schedule for each respondent bank.",
+   "operator_only": true,
+   "term": "EDD"
+  },
+  {
+   "group": "Correspondent",
+   "meaning": "Relationship Management Application: which message types a respondent bank may send us.",
+   "operator_only": true,
+   "term": "RMA"
+  }
+ ],
  "engine_version": "0.1.0",
- "event_seq": 50,
+ "event_seq": 55,
  "groups": {
   "SIM-GRP-ANA": {
    "ceiling_usd": "50000.00",
@@ -448,12 +755,470 @@ window.SNAPSHOT = {
   }
  ],
  "marker": "SIMULATOR, NO REAL MONEY, NOT A BANK",
+ "people": [
+  {
+   "approve_for": [
+    "*"
+   ],
+   "id": "P-ALICE",
+   "name": "Alice Ashby",
+   "org": "Talvane Bank",
+   "role": "Payments operations"
+  },
+  {
+   "approve_for": [
+    "*"
+   ],
+   "id": "P-BOB",
+   "name": "Bob Brennan",
+   "org": "Talvane Bank",
+   "role": "Payments risk"
+  },
+  {
+   "approve_for": [
+    "*"
+   ],
+   "id": "P-CARA",
+   "name": "Cara Castell",
+   "org": "Talvane Bank",
+   "role": "Head of payments (senior management)"
+  },
+  {
+   "approve_for": [],
+   "id": "P-BANK-COVERAGE",
+   "name": "Dev Okafor",
+   "org": "Talvane Bank",
+   "role": "Client coverage"
+  },
+  {
+   "approve_for": [
+    "SIM-CLI-BRIGHTWELL"
+   ],
+   "id": "P-CLIENT-TREASURER",
+   "name": "Erin Brightwell",
+   "org": "Brightwell Tools Inc",
+   "role": "Treasurer"
+  },
+  {
+   "approve_for": [],
+   "id": "P-BW-AP",
+   "name": "Frank Mendel",
+   "org": "Brightwell Tools Inc",
+   "role": "Accounts payable"
+  },
+  {
+   "approve_for": [
+    "SIM-CLI-ANA"
+   ],
+   "id": "P-ANA",
+   "name": "Ana R",
+   "org": "Retail client",
+   "role": "Account holder"
+  },
+  {
+   "approve_for": [
+    "*"
+   ],
+   "id": "P-HTB",
+   "name": "Henrik Sato",
+   "org": "Talvane Bank",
+   "role": "Head of transaction banking (senior management)"
+  },
+  {
+   "approve_for": [],
+   "id": "P-CREDIT",
+   "name": "Grace Lindqvist",
+   "org": "Talvane Bank",
+   "role": "Credit committee delegate"
+  },
+  {
+   "approve_for": [],
+   "id": "P-REFDATA",
+   "name": "Omar Haddad",
+   "org": "Talvane Bank",
+   "role": "Reference data"
+  },
+  {
+   "approve_for": [
+    "SIM-CLI-ORVANE-DE",
+    "SIM-CLI-ORVANE-UK",
+    "SIM-CLI-ORVANE-US"
+   ],
+   "id": "P-ORV-TREAS",
+   "name": "Juliette Moreau",
+   "org": "Orvane Industries Group",
+   "role": "Group treasury approver"
+  },
+  {
+   "approve_for": [],
+   "id": "P-ORV-AP",
+   "name": "Lena Fischer",
+   "org": "Orvane Industries Group",
+   "role": "Accounts payable"
+  },
+  {
+   "approve_for": [
+    "SIM-CLI-QUILLFERN"
+   ],
+   "id": "P-QF-OFFICER",
+   "name": "Priya Nair",
+   "org": "Quillfern Capital",
+   "role": "Authorized officer"
+  }
+ ],
+ "queue": [
+  {
+   "age_minutes": 3120,
+   "cost_of_waiting": "Northfield Electric (plant retrofit deposit) misses today. Every further day the client routes around the limit by phone, which is the behaviour the limit is meant to stop.",
+   "due_utc": null,
+   "escalated_to": {
+    "id": "P-HTB",
+    "name": "Henrik Sato",
+    "org": "Talvane Bank",
+    "role": "Head of transaction banking (senior management)"
+   },
+   "evidence": [
+    "decision:BW-005",
+    "group:SIM-GRP-BRIGHTWELL"
+   ],
+   "id": "D1",
+   "kind": "POLICY",
+   "options": [
+    [
+     "A",
+     "Raise the commercial group limit to USD 1.5m for 30 days, per-payment ceiling unchanged"
+    ],
+    [
+     "B",
+     "Keep the limit and reassess when outstanding payments settle"
+    ]
+   ],
+   "owner": {
+    "id": "P-CREDIT",
+    "name": "Grace Lindqvist",
+    "org": "Talvane Bank",
+    "role": "Credit committee delegate"
+   },
+   "raised_at": "2027-03-01T10:00:00+00:00",
+   "raised_by": {
+    "id": "P-BANK-COVERAGE",
+    "name": "Dev Okafor",
+    "org": "Talvane Bank",
+    "role": "Client coverage"
+   },
+   "rationale": "The client's settled cash covers the payment, but the limit exists to cap unattended exposure. Waiting for settlement likely costs the client a day; raising a limit on demand teaches the opposite.",
+   "reason": "open 52h, past the 48-hour rule",
+   "recommendation": "B",
+   "recommended_by": "agent.liquidity",
+   "rests_on_window": null,
+   "status": "ESCALATED",
+   "title": "Raise the Brightwell Tools group limit to USD 1.5m for 30 days"
+  },
+  {
+   "age_minutes": 47,
+   "cost_of_waiting": "",
+   "due_utc": "2027-03-03T15:30:00+00:00",
+   "escalated_to": null,
+   "evidence": [
+    "decision:OR-002"
+   ],
+   "id": "D2",
+   "kind": "PAYMENT",
+   "options": [
+    [
+     "A",
+     "Approve with a second-channel call"
+    ],
+    [
+     "B",
+     "Decline"
+    ]
+   ],
+   "owner": {
+    "id": "P-ORV-TREAS",
+    "name": "Juliette Moreau",
+    "org": "Orvane Industries Group",
+    "role": "Group treasury approver"
+   },
+   "raised_at": "2027-03-03T13:13:00+00:00",
+   "raised_by": {
+    "id": "agent.intake",
+    "name": "agent.intake",
+    "org": "Talvane Bank",
+    "role": "agent"
+   },
+   "rationale": "",
+   "reason": "open",
+   "recommendation": null,
+   "recommended_by": null,
+   "rests_on_window": null,
+   "status": "OPEN",
+   "title": "Release Orvane EUR 14000000.00 to Kestrel Marine Components"
+  },
+  {
+   "age_minutes": 30,
+   "cost_of_waiting": "",
+   "due_utc": "2027-03-03T22:30:00+00:00",
+   "escalated_to": null,
+   "evidence": [
+    "decision:QF-001"
+   ],
+   "id": "D3",
+   "kind": "PAYMENT",
+   "options": [
+    [
+     "A",
+     "Approve"
+    ],
+    [
+     "B",
+     "Decline"
+    ]
+   ],
+   "owner": {
+    "id": "P-QF-OFFICER",
+    "name": "Priya Nair",
+    "org": "Quillfern Capital",
+    "role": "Authorized officer"
+   },
+   "raised_at": "2027-03-03T13:30:00+00:00",
+   "raised_by": {
+    "id": "agent.intake",
+    "name": "agent.intake",
+    "org": "Talvane Bank",
+    "role": "agent"
+   },
+   "rationale": "",
+   "reason": "open",
+   "recommendation": null,
+   "recommended_by": null,
+   "rests_on_window": null,
+   "status": "OPEN",
+   "title": "Approve Quillfern USD 75000000.00 fund subscription"
+  },
+  {
+   "age_minutes": 70,
+   "cost_of_waiting": "",
+   "due_utc": "2027-03-03T22:30:00+00:00",
+   "escalated_to": null,
+   "evidence": [
+    "decision:BW-004"
+   ],
+   "id": "D4",
+   "kind": "PAYMENT",
+   "options": [
+    [
+     "A",
+     "Approve with a second-channel call"
+    ],
+    [
+     "B",
+     "Decline"
+    ]
+   ],
+   "owner": {
+    "id": "P-CLIENT-TREASURER",
+    "name": "Erin Brightwell",
+    "org": "Brightwell Tools Inc",
+    "role": "Treasurer"
+   },
+   "raised_at": "2027-03-03T12:50:00+00:00",
+   "raised_by": {
+    "id": "agent.intake",
+    "name": "agent.intake",
+    "org": "Talvane Bank",
+    "role": "agent"
+   },
+   "rationale": "",
+   "reason": "open",
+   "recommendation": null,
+   "recommended_by": null,
+   "rests_on_window": null,
+   "status": "OPEN",
+   "title": "Approve Brightwell USD 640000.00 to Castell Properties"
+  },
+  {
+   "age_minutes": 180,
+   "cost_of_waiting": "",
+   "due_utc": "2027-03-04T21:00:00+00:00",
+   "escalated_to": null,
+   "evidence": [
+    "route:Orvane, EUR high-value via EURO1"
+   ],
+   "id": "D5",
+   "kind": "ROUTING",
+   "options": [
+    [
+     "A",
+     "Route through EURO1"
+    ],
+    [
+     "B",
+     "Keep T2"
+    ]
+   ],
+   "owner": {
+    "id": "P-CARA",
+    "name": "Cara Castell",
+    "org": "Talvane Bank",
+    "role": "Head of payments (senior management)"
+   },
+   "raised_at": "2027-03-03T11:00:00+00:00",
+   "raised_by": {
+    "id": "P-ALICE",
+    "name": "Alice Ashby",
+    "org": "Talvane Bank",
+    "role": "Payments operations"
+   },
+   "rationale": "",
+   "reason": "rests on the EURO1 window, whose source is UNVERIFIED",
+   "recommendation": null,
+   "recommended_by": null,
+   "rests_on_window": "EURO1",
+   "status": "FROZEN",
+   "title": "Route Orvane EUR high-value payments through EURO1"
+  }
+ ],
+ "readiness": [
+  {
+   "detail": "Routes through EURO1 resolve to UNRESOLVED, and decisions resting on it are frozen.",
+   "owner": {
+    "id": "P-CARA",
+    "name": "Cara Castell",
+    "org": "Talvane Bank",
+    "role": "Head of payments (senior management)"
+   },
+   "title": "EURO1 window unverified"
+  },
+  {
+   "detail": "Windows whose status is not SOURCED are listed at export from the clock. They are labelled assumptions until a primary source is pinned. Not yet sourced: ACH, BACS, CHIPS, CLS_PAYIN_EUR_GBP, CLS_PAYIN_USD_EUR, CLS_PAYIN_USD_GBP, EURO1, FASTER_PAYMENTS, FUND_DEALING_EUR_LIQ, FUND_DEALING_GBP_LIQ, FUND_DEALING_USD_GOV, SEPA_SCT, T2.",
+   "owner": {
+    "id": "P-REFDATA",
+    "name": "Omar Haddad",
+    "org": "Talvane Bank",
+    "role": "Reference data"
+   },
+   "title": "Some cut-off times are not yet sourced"
+  },
+  {
+   "detail": "Every message validates against its official ISO 20022 schema. Whether these versions are the ones CBPR+ (cross-border payments and reporting) and Fedwire run today is open (decision M2), and Fed references are synthetic until the Fedwire guide is pinned.",
+   "owner": {
+    "id": "P-REFDATA",
+    "name": "Omar Haddad",
+    "org": "Talvane Bank",
+    "role": "Reference data"
+   },
+   "title": "Message versions not yet confirmed against CBPR+ and Fedwire"
+  },
+  {
+   "detail": "The account type exists; no facility is counted as available.",
+   "owner": null,
+   "title": "Intraday credit facility not counted"
+  },
+  {
+   "detail": "The screening service matches identifiers and normalized names against a synthetic list. Fuzzy and alias matching, and a person's disposition of each hit, are still to come.",
+   "owner": {
+    "id": "P-BOB",
+    "name": "Bob Brennan",
+    "org": "Talvane Bank",
+    "role": "Payments risk"
+   },
+   "title": "Screening is exact match only"
+  }
+ ],
  "reference_versions": {
   "clients": "E1-CLIENTS-2026-12-01",
   "entities": "E1-G1-2026-12-01",
   "limits": "E3-G2-2026-12-01",
   "liquidity": "SYN-LIQ-2026-12-01",
   "role_matrix": "G1-2026-12-01"
+ },
+ "release": {
+  "as_of_utc": "2027-03-03T14:00:00+00:00",
+  "decisions": [
+   {
+    "actor": "release-engine",
+    "amount": "126400.00",
+    "beneficiary": "Hartley Steel Supply",
+    "client": "SIM-CLI-BRIGHTWELL",
+    "client_name": "Brightwell Tools Inc",
+    "code": "ACCP",
+    "currency": "USD",
+    "disposition": "PASS",
+    "order_id": "PAY-SIM-E2E-00002",
+    "rail": "FEDWIRE_FUNDS",
+    "reason": "released"
+   },
+   {
+    "actor": "release-engine",
+    "amount": "1850.00",
+    "beneficiary": "Hartley Steel Supply",
+    "client": "SIM-CLI-ANA",
+    "client_name": "Ana R",
+    "code": "ACCP",
+    "currency": "USD",
+    "disposition": "PASS",
+    "order_id": "PAY-SIM-E2E-00016",
+    "rail": "FEDWIRE_FUNDS",
+    "reason": "released"
+   },
+   {
+    "actor": "release-engine",
+    "amount": "248900.00",
+    "beneficiary": "Pellam Freight",
+    "client": "SIM-CLI-BRIGHTWELL",
+    "client_name": "Brightwell Tools Inc",
+    "code": "AUTH",
+    "currency": "USD",
+    "disposition": "HOLD",
+    "order_id": "PAY-SIM-E2E-00007",
+    "rail": null,
+    "reason": "awaiting approval by a person other than the maker"
+   },
+   {
+    "actor": "release-engine",
+    "amount": "300000.00",
+    "beneficiary": "Hartley Steel Supply",
+    "client": "SIM-CLI-BRIGHTWELL",
+    "client_name": "Brightwell Tools Inc",
+    "code": "AUTH",
+    "currency": "USD",
+    "disposition": "HOLD",
+    "order_id": "PAY-SIM-E2E-00010",
+    "rail": null,
+    "reason": "above the checker threshold: a confirmation on a second channel is required (B5)"
+   },
+   {
+    "actor": "release-engine",
+    "amount": "1000.00",
+    "beneficiary": "Voskar Trading FZE",
+    "client": "SIM-CLI-BRIGHTWELL",
+    "client_name": "Brightwell Tools Inc",
+    "code": "SCRN",
+    "currency": "USD",
+    "disposition": "HOLD",
+    "order_id": "PAY-SIM-E2E-00013",
+    "rail": null,
+    "reason": "screening for SIM-EXT-VOSKAR is not clear; a person decides"
+   },
+   {
+    "actor": "agent.intake",
+    "amount": "126400.00",
+    "beneficiary": "Hartley Steel Supply",
+    "client": "SIM-CLI-BRIGHTWELL",
+    "client_name": "Brightwell Tools Inc",
+    "code": "AUTH",
+    "currency": "USD",
+    "disposition": "BLOCK",
+    "order_id": "PAY-SIM-E2E-00002",
+    "rail": null,
+    "reason": "an agent cannot release a payment (8.1)"
+   }
+  ],
+  "halted": false,
+  "intents": 2,
+  "screening_list": "WATCH-2026-12-02",
+  "sent": 2
  },
  "reservations": [
   {
@@ -462,7 +1227,7 @@ window.SNAPSHOT = {
    "batch_id": null,
    "beneficiary": "Hartley Steel Supply",
    "beneficiary_id": "SIM-BEN-HARTLEY-STEEL",
-   "created_at": "2027-03-03T14:00:00+00:00",
+   "created_at": "2027-03-03T12:25:00+00:00",
    "currency": "USD",
    "debit_account_id": "SIM-DDA-BRIGHTWELL-USD",
    "group_id": "SIM-GRP-BRIGHTWELL",
@@ -481,7 +1246,7 @@ window.SNAPSHOT = {
    "batch_id": null,
    "beneficiary": "Pellam Freight",
    "beneficiary_id": "SIM-BEN-PELLAM-FREIGHT",
-   "created_at": "2027-03-03T14:00:00+00:00",
+   "created_at": "2027-03-03T12:40:00+00:00",
    "currency": "USD",
    "debit_account_id": "SIM-DDA-BRIGHTWELL-USD",
    "group_id": "SIM-GRP-BRIGHTWELL",
@@ -500,7 +1265,7 @@ window.SNAPSHOT = {
    "batch_id": null,
    "beneficiary": "Orrin Tooling GmbH (USD)",
    "beneficiary_id": "SIM-BEN-ORRIN-TOOLING",
-   "created_at": "2027-03-03T14:00:00+00:00",
+   "created_at": "2027-03-03T12:58:00+00:00",
    "currency": "USD",
    "debit_account_id": "SIM-DDA-BRIGHTWELL-USD",
    "group_id": "SIM-GRP-BRIGHTWELL",
@@ -519,7 +1284,7 @@ window.SNAPSHOT = {
    "batch_id": null,
    "beneficiary": "Kestrel Marine Components",
    "beneficiary_id": "SIM-BEN-KESTREL-MARINE",
-   "created_at": "2027-03-03T14:00:00+00:00",
+   "created_at": "2027-03-03T12:00:00+00:00",
    "currency": "USD",
    "debit_account_id": "SIM-DDA-ORVANE-US-USD",
    "group_id": "SIM-GRP-ORVANE",
@@ -538,7 +1303,7 @@ window.SNAPSHOT = {
    "batch_id": null,
    "beneficiary": "Halsey Logistics",
    "beneficiary_id": "SIM-BEN-HALSEY-LOGISTICS",
-   "created_at": "2027-03-03T14:00:00+00:00",
+   "created_at": "2027-03-03T13:30:00+00:00",
    "currency": "GBP",
    "debit_account_id": "SIM-DDA-ORVANE-UK-GBP",
    "group_id": "SIM-GRP-ORVANE",
@@ -557,7 +1322,7 @@ window.SNAPSHOT = {
    "batch_id": null,
    "beneficiary": "Clearing agent margin call",
    "beneficiary_id": "SIM-BEN-CLEARING-AGENT",
-   "created_at": "2027-03-03T14:00:00+00:00",
+   "created_at": "2027-03-03T13:15:00+00:00",
    "currency": "USD",
    "debit_account_id": "SIM-DDA-QUILLFERN-USD",
    "group_id": "SIM-GRP-QUILLFERN",
@@ -713,9 +1478,6 @@ window.SNAPSHOT = {
    "status": "REACHABLE"
   }
  ],
- "sample": {
-  "note": "Sample data for screens the engine does not drive yet: cases, decision ages, owners."
- },
  "where": {
   "as_of_utc": "2027-03-04T00:01:00+00:00",
   "hops_in_order": [

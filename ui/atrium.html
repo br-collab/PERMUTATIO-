@@ -54,12 +54,22 @@
 .todo li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 15px; }
 .todo li b { font-weight: 700; }
 .step { font-size: 12px; color: var(--ink-2); display: block; margin-top: 4px; }
+.finder { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.finder input { font: 15px Inter, sans-serif; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; flex: 1 1 16em; background: var(--bg); color: var(--ink); }
+.finder input:focus-visible { outline: 3px solid var(--brand-deep); outline-offset: 1px; }
+.hits { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hits li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+.terms dt { font-weight: 700; margin-top: 8px; }
+.terms dd { margin: 2px 0 0; font-size: 14px; color: var(--ink-2); }
+.ghost-link { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); text-decoration: none; font: 600 14px Inter, sans-serif; }
+details.help summary { cursor: pointer; font-weight: 600; margin-top: 12px; }
 @media (max-width: 860px) {
   .grid2, .ask { grid-template-columns: minmax(0, 1fr); } .head { grid-template-columns: minmax(0, 1fr); } .who { text-align: left; }
   /* Review UX-1, UX-02: on a phone the decisions come before the context. */
   main.wrap { display: flex; flex-direction: column; }
   main.wrap > .head { order: 1; } main.wrap > #pay { order: 2; } main.wrap > .grid2 { order: 3; }
-  main.wrap > #clock-sec { order: 4; } main.wrap > .ask { order: 5; } main.wrap > .foot { order: 6; }
+  main.wrap > #clock-sec { order: 4; } main.wrap > #cases-sec { order: 5; } main.wrap > #search-sec { order: 6; }
+  main.wrap > #admin-sec { order: 7; } main.wrap > .ask { order: 8; } main.wrap > .foot { order: 9; }
 }
 </style>
 
@@ -67,14 +77,14 @@
 <header class="bar"><div class="wrap">
   <div class="mark">ATRIUM<small>Talvane Bank client portal</small></div>
   <nav class="nav" aria-label="Main">
-    <a href="#clock-sec" aria-current="page">Today</a><a href="#acct-sec">Accounts</a><a href="#pay">Pay</a><a href="#tasks-sec">Approve</a><a aria-disabled="true" title="Not built in the simulator yet">Search</a><a aria-disabled="true" title="Not built in the simulator yet">Cases</a><a aria-disabled="true" title="Not built in the simulator yet">Admin</a><a href="#ask">Ask</a>
+    <a href="#clock-sec" aria-current="page">Today</a><a href="#acct-sec">Accounts</a><a href="#pay">Pay</a><a href="#tasks-sec">Approve</a><a href="#search-sec">Search</a><a href="#cases-sec">Cases</a><a href="#admin-sec">Admin</a><a href="#ask">Ask</a>
   </nav>
 </div></header>
 
 <main class="wrap">
   <div class="head">
     <div><h1 id="headline">Good morning.</h1><ul class="todo" id="todo" aria-label="Your next steps, in order"></ul></div>
-    <div class="who"><b>Orvane Industries Group</b>Large multinational corporate (LMNC), J. Moreau, group treasury approver (sample user)</div>
+    <div class="who" id="who"></div>
   </div>
 
   <section id="clock-sec" aria-labelledby="rw">
@@ -102,7 +112,33 @@
       <thead><tr><th>Payment</th><th>Amount</th><th>Disposition and why</th><th>Status</th><th>Action</th></tr></thead>
       <tbody id="payments"></tbody>
     </table></div>
-    <p class="note">Eligibility is shown on each payment. The person who entered a payment can never approve it; your checker entitlement for each entity and amount is sample data until Phase B.</p>
+    <p class="note">Eligibility is shown on each payment, from your entitlements and who entered it. The person who entered a payment can never approve it.</p>
+  </section>
+
+  <section class="panel" id="cases-sec" style="margin-top:18px" aria-labelledby="cases-h">
+    <h2 id="cases-h">Cases</h2>
+    <p class="sub">Payments sent whose outcome is not yet confirmed. Each has an owner at the bank and is never resent while open.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Case</th><th>Payment</th><th>What we know</th><th>Next step and owner</th></tr></thead>
+      <tbody id="cases"></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" id="search-sec" style="margin-top:18px" aria-labelledby="search-h">
+    <h2 id="search-h">Search</h2>
+    <div class="finder"><label for="q" class="sub">Payment, supplier, amount or reference</label><input id="q" type="search" placeholder="For example Kestrel, 2.4m, OR-003" autocomplete="off"></div>
+    <p class="sub" id="q-count" aria-live="polite"></p>
+    <ul class="hits" id="hits"></ul>
+  </section>
+
+  <section class="panel" id="admin-sec" style="margin-top:18px" aria-labelledby="admin-h">
+    <h2 id="admin-h">Admin</h2>
+    <p class="sub">Who in your organisation can do what, and the limits your group runs under. Changes are made by your administrator with the bank; this page changes nothing.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Person</th><th>Role</th><th>Can approve for</th></tr></thead>
+      <tbody id="users"></tbody>
+    </table></div>
+    <div id="limits" class="note"></div>
   </section>
 
   <div class="ask" id="ask">
@@ -119,6 +155,7 @@
         <li>Every answer names the records it used, so you can check it.</li>
       </ul>
       <div class="actions"><button class="ghost" type="button">Draft a case for the USD payment</button><button class="ghost" type="button">Show linked payments</button></div>
+      <details class="help"><summary>What the words on this page mean</summary><dl class="terms" id="terms"></dl></details>
     </section>
   </div>
 
@@ -135,6 +172,17 @@
   const resv = Object.fromEntries(S.reservations.map(r => [r.payment_id, r]));
   const routeFor = { "PAY-OR-001": "Orvane, USD wire via Fedwire", "PAY-OR-002": "Orvane, EUR leg via CLS", "PAY-OR-003": "Orvane UK, GBP via CHAPS" };
   const routes = Object.fromEntries(S.routes.map(r => [r.name, r]));
+
+  // People come from the bank's register: the viewer, who entered each payment, and entitlements.
+  const P = Object.fromEntries(S.people.map(p => [p.id, p]));
+  const viewer = P[S.viewer];
+  const entityName = { "TB-NA": "Talvane Bank, N.A.", "TB-EU": "Talvane Bank Europe S.A.", "TB-UK": "Talvane Bank UK Limited" };
+  const clientLabel = Object.fromEntries(S.balances.map(b => [b.owner, `${entityName[b.entity]}, ${b.currency}`]));
+  const entitled = (clientId) => viewer.approve_for.includes("*") || viewer.approve_for.includes(clientId);
+  const ageMin = (iso) => Math.max(0, Math.round((PX.now - new Date(iso)) / 6e4));
+  const ago = (iso) => { const m = ageMin(iso); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`; };
+  const g0 = S.groups[GROUP];
+  document.getElementById("who").innerHTML = `<b>${esc(g0.name)}</b>${esc(g0.segment)} client. Signed in as ${esc(viewer.name)}, ${esc(viewer.role.toLowerCase())}`;
 
   // Tasks derived from the engine's outcomes and reservation states.
   const approvals = decisions.filter(d => d.outcome === "REQUIRES_CHECKER_AND_SECOND_CHANNEL");
@@ -157,7 +205,7 @@
   ].filter(Boolean).map(([c, txt]) => `<li>${c}<span>${txt}</span></li>`).join("");
 
   const tiles = [
-    [approvals.length, "To approve", "hold", `Checker and second channel. Oldest 47 min (sample).`],
+    [approvals.length, "To approve", "hold", approvals.length ? `Checker and second channel. Oldest entered ${ago([...approvals].sort((a, b) => a.entered_at.localeCompare(b.entered_at))[0].entered_at)} ago.` : "Nothing waiting."],
     [indeterminate.length, "Outcome unknown", "unknown", "Sent, no confirmation yet. A case is open; do not resend."],
     [toRelease.length, "Ready to release", "pass", `GBP via CHAPS, client cut-off ${time(gbp.deadline_utc)} New York.`],
   ];
@@ -174,7 +222,6 @@
 
   // Accounts: settled cash is the only available figure.
   const label = { RESERVED: "Reserved for payments", TOKEN_TRANSFER: "Tokenized deposit in transfer", REDEMPTION_PENDING: "Fund redemption pending", REDEMPTION_RECEIVABLE: "Fund redemption receivable", BLOCKED: "Blocked", IN_FLIGHT: "In flight", UNRESOLVED: "Unresolved" };
-  const entityName = { "TB-NA": "Talvane Bank, N.A.", "TB-EU": "Talvane Bank Europe S.A.", "TB-UK": "Talvane Bank UK Limited" };
   document.getElementById("accounts").innerHTML = S.balances.filter(b => b.group_id === GROUP).map(b => {
     const avail = Number(b.available), res = Number(b.states.RESERVED), total = avail + res;
     const rows = Object.entries(b.states).filter(([k, v]) => k !== "SETTLED_CASH" && Number(v) !== 0)
@@ -194,8 +241,13 @@
     const st = r ? (STATUS[r.status] || [r.status, "unknown"]) : ["NOT RESERVED", "unknown"];
     const route = routes[routeFor[d.payment_id]];
     const rc = route ? ROUTE[route.status] : null;
-    const action = kind === "hold" ? `<button type="button">Approve as checker, step 1 of 2</button><span class="step">You are an eligible checker: you did not enter this payment (sample entitlement). Independent confirmation on a second channel is also required before it is reserved.</span>`
-      : r?.status === "UNRESOLVED" ? `<button class="ghost" type="button">View existing case</button><span class="step">A case is already open. Do not resend.</span>`
+    const maker = P[d.entered_by];
+    const mayApprove = entitled(d.client_id) && d.entered_by !== S.viewer;
+    const eligibility = !entitled(d.client_id) ? `You are not entitled to approve for ${esc(clientLabel[d.client_id] || d.client_id)}.`
+      : d.entered_by === S.viewer ? "You entered this payment, so you cannot approve it."
+      : `You are an eligible checker: entered by ${esc(maker ? `${maker.name}, ${maker.role.toLowerCase()}` : "another person")} ${esc(ago(d.entered_at))} ago, and you are entitled for ${esc(clientLabel[d.client_id] || d.client_id)}. Independent confirmation on a second channel is also required before it is reserved.`;
+    const action = kind === "hold" ? `${mayApprove ? `<button type="button">Approve as checker, step 1 of 2</button>` : ""}<span class="step">${eligibility}</span>`
+      : r?.status === "UNRESOLVED" ? `<a class="ghost-link" href="#cases-sec">View existing case</a><span class="step">A case is already open. Do not resend.</span>`
       : r?.status === "RESERVED" ? `<button type="button">Release</button>` : "";
     const m = d.measures || {};
     const linked = kind === "hold" && m.linked_total_usd ? `<div class="why"><b>Linked payments USD ${esc(short(m.linked_total_usd))} of a USD ${esc(short(m.ceiling_usd))} per-payment ceiling.</b></div>` : "";
@@ -220,7 +272,41 @@
   ];
   document.getElementById("chat").innerHTML = chat.map(([w, t]) => `<div class="bubble ${w === "me" ? "me" : ""}">${esc(t)}</div>`).join("");
 
-  document.getElementById("foot").innerHTML = `${esc(stamp())} Sample items: user names, approval age and case notes. Mock-up: buttons act on nothing. Not affiliated with or endorsed by Columbia University.`;
+  // Cases from the reservation records: sent, outcome unknown, owned at the bank.
+  document.getElementById("cases").innerHTML = S.cases.length ? S.cases.map(c => `<tr>
+      <td data-l="Case"><b>${esc(c.case_id)}</b><div class="why">${chip("INDETERMINATE", "unknown")}</div></td>
+      <td data-l="Payment">${esc(money(c.amount, c.currency))} to ${esc(c.beneficiary)}<div class="why">${esc(c.payment_id)}, instructed ${esc(time(c.instructed_at))} New York</div></td>
+      <td data-l="What we know">${esc(c.known)}</td>
+      <td data-l="Next step">${esc(c.next)}<div class="why">Owner: ${esc(c.owner.name)}, ${esc(c.owner.role.toLowerCase())}, ${esc(c.owner.org)}</div></td></tr>`).join("")
+    : `<tr><td colspan="4" class="sub">No open cases.</td></tr>`;
+
+  // Search over this client's own records only (the file holds nothing else).
+  const items = decisions.map(d => {
+    const r = resv[d.payment_id];
+    const st = r ? (STATUS[r.status] || [r.status, "unknown"]) : ["NOT RESERVED", "unknown"];
+    return { d, st, text: [d.beneficiary, d.memo, d.payment_id, d.key, d.currency, d.amount, short(d.amount), money(d.amount, d.currency), clientLabel[d.client_id] || ""].join(" ").toLowerCase() };
+  });
+  const find = () => {
+    const q = document.getElementById("q").value.trim().toLowerCase();
+    const words = q.split(/\s+/).filter(Boolean);
+    const hits = words.length ? items.filter(i => words.every(w => i.text.includes(w))) : items;
+    document.getElementById("q-count").textContent = words.length ? `${hits.length} of ${items.length} payments match.` : `All ${items.length} payments today.`;
+    document.getElementById("hits").innerHTML = hits.map(({ d, st }) => `<li><b>${esc(d.beneficiary)}</b> ${esc(money(d.amount, d.currency))} ${chip(disposition(d.outcome)[0], disposition(d.outcome)[1])} ${chip(st[0], st[1])}<div class="why">${esc(d.memo)}, ${esc(d.payment_id)}, ${esc(clientLabel[d.client_id] || d.client_id)}, entered ${esc(ago(d.entered_at))} ago by ${esc(P[d.entered_by]?.name || "another person")}</div></li>`).join("");
+  };
+  document.getElementById("q").addEventListener("input", find);
+  find();
+
+  // Admin: this organisation's people and entitlements, from the bank's register.
+  document.getElementById("users").innerHTML = S.people.map(p => `<tr>
+      <td data-l="Person"><b>${esc(p.name)}</b>${p.id === S.viewer ? `<div class="why">You</div>` : ""}</td>
+      <td data-l="Role">${esc(p.role)}</td>
+      <td data-l="Can approve for">${p.approve_for.length ? p.approve_for.map(c => esc(clientLabel[c] || c)).join("<br>") : `<span class="why">Cannot approve. Enters payments for a checker to approve.</span>`}</td></tr>`).join("");
+  document.getElementById("limits").innerHTML = `Your group runs under the ${esc(g0.segment)} limits: USD ${esc(short(g0.limit_usd))} outstanding across all entities, and a USD ${esc(short(g0.ceiling_usd))} per-payment ceiling counting linked payments over 24 hours. Unattended release is ${g0.unattended ? "on within those limits" : "off"}.`;
+
+  // The words used on this page, from the bank's dictionary.
+  document.getElementById("terms").innerHTML = S.dictionary.map(x => `<dt>${esc(x.term)}</dt><dd>${esc(x.meaning)}</dd>`).join("");
+
+  document.getElementById("foot").innerHTML = `${esc(stamp())} Who entered each payment and when are scenario inputs; ages, eligibility, cases and entitlements are computed from the bank's records. Mock-up: buttons act on nothing. Not affiliated with or endorsed by Columbia University.`;
 
   // The runway: each currency lane on a true New York time axis.
   const lanes = [

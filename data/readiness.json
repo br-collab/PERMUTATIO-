@@ -1,0 +1,12 @@
+{
+  "version": "READY-2026-12-02",
+  "effective_from": "2026-12-02",
+  "source_type": "internal_policy",
+  "note": "What the operating picture cannot see, each with an owner (a registered person id, or null when none is assigned yet). Window statuses are read from the clock at export, not typed here.",
+  "gaps": [
+    {"title": "Some cut-off times are not yet sourced", "detail": "Windows whose status is not SOURCED are listed at export from the clock. They are labelled assumptions until a primary source is pinned.", "owner": "P-REFDATA", "windows_from_clock": true},
+    {"title": "Message versions not yet confirmed against CBPR+ and Fedwire", "detail": "Every message validates against its official ISO 20022 schema. Whether these versions are the ones CBPR+ (cross-border payments and reporting) and Fedwire run today is open (decision M2), and Fed references are synthetic until the Fedwire guide is pinned.", "owner": "P-REFDATA", "windows_from_clock": false},
+    {"title": "Intraday credit facility not counted", "detail": "The account type exists; no facility is counted as available.", "owner": null, "windows_from_clock": false},
+    {"title": "Screening is exact match only", "detail": "The screening service matches identifiers and normalized names against a synthetic list. Fuzzy and alias matching, and a person's disposition of each hit, are still to come.", "owner": "P-BOB", "windows_from_clock": false}
+  ]
+}

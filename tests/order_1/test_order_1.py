@@ -32,17 +32,17 @@ def test_01_repeated_pain001_is_processed_once(lab) -> None:  # type: ignore[no-
 
 def test_02_second_pacs008_with_same_uetr_is_refused(lab) -> None:  # type: ignore[no-untyped-def]
     pay = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD")
-    lab.send(pay)
+    lab.authorized_send(pay)
     with pytest.raises(lab.errors.DuplicateUetr):
-        lab.send(pay)
+        lab.authorized_send(pay)
     assert lab.postings_for(pay.uetr) == lab.postings_for(pay.uetr, distinct=True)
 
 
 def test_03_rjct_releases_only_that_payment(lab) -> None:  # type: ignore[no-untyped-def]
     a = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD")
     b = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "2000.00", "USD")
-    lab.send(a)
-    lab.send(b)
+    lab.authorized_send(a)
+    lab.authorized_send(b)
     lab.street.reply(a, "RJCT", reason="AC04")
     assert lab.status(a) == "RELEASED"
     assert lab.status(b) == "IN_FLIGHT"
@@ -51,7 +51,7 @@ def test_03_rjct_releases_only_that_payment(lab) -> None:  # type: ignore[no-unt
 def test_04_acsc_posts_settlement_balanced_per_entity(lab) -> None:  # type: ignore[no-untyped-def]
     pay = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD")
     before = lab.available("SIM-DDA-BRIGHTWELL-USD")
-    lab.send(pay)
+    lab.authorized_send(pay)
     lab.street.reply(pay, "ACSC")
     assert lab.status(pay) == "SETTLED"
     assert lab.balance("SIM-DDA-BRIGHTWELL-USD", "IN_FLIGHT") == 0
@@ -61,7 +61,7 @@ def test_04_acsc_posts_settlement_balanced_per_entity(lab) -> None:  # type: ign
 
 def test_05_silence_past_deadline_is_unresolved_and_blocks_replacement(lab) -> None:  # type: ignore[no-untyped-def]
     pay = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD")
-    lab.send(pay)
+    lab.authorized_send(pay)
     lab.clock.advance_past_deadline(pay)
     assert lab.status(pay) == "UNRESOLVED"
     replacement = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD", replaces=pay)
@@ -81,7 +81,7 @@ def test_06_camt029_is_evidence_not_authority(lab) -> None:  # type: ignore[no-u
 
 def test_07_settlement_after_cancel_request_wins(lab) -> None:  # type: ignore[no-untyped-def]
     pay = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD")
-    lab.send(pay)
+    lab.authorized_send(pay)
     lab.request_cancellation(pay)
     lab.street.reply(pay, "ACSC")
     assert lab.status(pay) == "SETTLED"
@@ -180,7 +180,7 @@ def test_15_status_before_send_is_held_then_applied_once(lab) -> None:  # type: 
     early = lab.street.status_for(pay, "ACSC")
     lab.receive(early)
     assert lab.orphans() == [early.msg_id]
-    lab.send(pay)
+    lab.authorized_send(pay)
     assert lab.status(pay) == "SETTLED"
     assert lab.orphans() == []
 

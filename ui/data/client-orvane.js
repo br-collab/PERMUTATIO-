@@ -59,6 +59,26 @@ window.SNAPSHOT = {
    }
   }
  ],
+ "cases": [
+  {
+   "amount": "15000000.00",
+   "beneficiary": "Kestrel Marine Components",
+   "case_id": "CASE-OR-001",
+   "currency": "USD",
+   "group_id": "SIM-GRP-ORVANE",
+   "instructed_at": "2027-03-03T12:00:00+00:00",
+   "known": "Sent; no confirmation of settlement yet. The funds stay reserved.",
+   "next": "Payments operations is tracing it with the clearing bank. It will not be resent while the outcome is unknown.",
+   "owner": {
+    "id": "P-ALICE",
+    "name": "Alice Ashby",
+    "org": "Talvane Bank",
+    "role": "Payments operations"
+   },
+   "payment_id": "PAY-OR-001",
+   "status": "UNRESOLVED"
+  }
+ ],
  "decisions": [
   {
    "account": "SIM-DDA-ORVANE-US-USD",
@@ -67,6 +87,8 @@ window.SNAPSHOT = {
    "beneficiary": "Kestrel Marine Components",
    "client_id": "SIM-CLI-ORVANE-US",
    "currency": "USD",
+   "entered_at": "2027-03-03T12:00:00+00:00",
+   "entered_by": "P-ORV-AP",
    "group_id": "SIM-GRP-ORVANE",
    "key": "OR-001",
    "matched": [],
@@ -94,6 +116,8 @@ window.SNAPSHOT = {
    "beneficiary": "Kestrel Marine Components",
    "client_id": "SIM-CLI-ORVANE-DE",
    "currency": "EUR",
+   "entered_at": "2027-03-03T13:13:00+00:00",
+   "entered_by": "P-ORV-AP",
    "group_id": "SIM-GRP-ORVANE",
    "key": "OR-002",
    "matched": [
@@ -121,6 +145,8 @@ window.SNAPSHOT = {
    "beneficiary": "Halsey Logistics",
    "client_id": "SIM-CLI-ORVANE-UK",
    "currency": "GBP",
+   "entered_at": "2027-03-03T13:30:00+00:00",
+   "entered_by": "P-ORV-AP",
    "group_id": "SIM-GRP-ORVANE",
    "key": "OR-003",
    "matched": [],
@@ -142,8 +168,225 @@ window.SNAPSHOT = {
    "usd_equivalent": "3048000.00"
   }
  ],
+ "dictionary": [
+  {
+   "group": "Disposition",
+   "meaning": "Every control passed and the action went ahead.",
+   "term": "PASS"
+  },
+  {
+   "group": "Disposition",
+   "meaning": "Stopped for a person to decide. Nothing moved; any reserved cash stays reserved.",
+   "term": "HOLD"
+  },
+  {
+   "group": "Disposition",
+   "meaning": "Refused. Nothing was posted or sent.",
+   "term": "BLOCK"
+  },
+  {
+   "group": "Disposition",
+   "meaning": "The outcome is unknown, so the system assumes nothing: funds stay reserved and nothing is resent.",
+   "term": "INDETERMINATE"
+  },
+  {
+   "group": "Authority",
+   "meaning": "The person or agent who entered or staged an order. A maker can never approve their own order.",
+   "term": "Maker"
+  },
+  {
+   "group": "Authority",
+   "meaning": "A registered person, entitled for the client, who approves the exact order a maker entered. Two logins of one person are one person.",
+   "term": "Checker"
+  },
+  {
+   "group": "Authority",
+   "meaning": "Confirmation by a separate route, such as a call-back, required above a mandate's threshold.",
+   "term": "Second channel"
+  },
+  {
+   "group": "Authority",
+   "meaning": "A client's limits for releases: per payment, per day, and the amount above which a second channel is needed. Set and revoked only by a person.",
+   "term": "Mandate"
+  },
+  {
+   "group": "Authority",
+   "meaning": "Repeated orders two people authorized once, within fixed bounds, such as a sweep agreement. Anything outside the bounds needs its own approval.",
+   "term": "Standing instruction"
+  },
+  {
+   "group": "Release",
+   "meaning": "The record, made at the single commit point, that an exact approved order will be sent. No payment leaves without one.",
+   "term": "Release intent"
+  },
+  {
+   "group": "Release",
+   "meaning": "The one place where halt, order version, screening, mandate and daily limit are rechecked and the release intent is recorded, in one transaction.",
+   "term": "Commit point"
+  },
+  {
+   "group": "Release",
+   "meaning": "A person stops every release at once. No agent can start, delay or lift it.",
+   "term": "Emergency halt"
+  },
+  {
+   "group": "Release",
+   "meaning": "Checking every party of an order against a watch list. Only the registered screening service can clear a party; a hit holds the order for a person.",
+   "term": "Screening"
+  },
+  {
+   "group": "Release",
+   "meaning": "A decision handed to a person: who raised it, who owns it, when, the evidence, options and any recommendation. Its status is computed, not typed.",
+   "term": "Decision record"
+  },
+  {
+   "group": "Identifiers",
+   "meaning": "Unique End-to-end Transaction Reference. One per payment; a second message with the same UETR is refused.",
+   "term": "UETR"
+  },
+  {
+   "group": "Identifiers",
+   "meaning": "Business Identifier Code, a bank's address on the network. The simulator uses test BICs only (eighth character 0).",
+   "term": "BIC"
+  },
+  {
+   "group": "Messages",
+   "meaning": "The international standard for financial messages. Every message here validates against its official schema.",
+   "term": "ISO 20022"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Customer credit transfer initiation: the client instructs its bank to pay.",
+   "term": "pain.001"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Customer payment status report: the bank tells the client whether its instruction was accepted or rejected.",
+   "term": "pain.002"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Financial institution to financial institution customer credit transfer: the payment itself, bank to bank.",
+   "term": "pacs.008"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Payment status report, for example ACSC (accepted, settlement completed) or RJCT (rejected).",
+   "term": "pacs.002"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Payment return: money sent back after settlement.",
+   "term": "pacs.004"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Request to cancel a payment already sent. A request, never proof that it was cancelled.",
+   "term": "camt.056"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Resolution of investigation: the answer to a cancellation request. Evidence, never authority on its own.",
+   "term": "camt.029"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Bank to customer statement, end of day.",
+   "term": "camt.053"
+  },
+  {
+   "group": "Messages",
+   "meaning": "Bank to customer debit or credit notification, one entry at a time.",
+   "term": "camt.054"
+  },
+  {
+   "group": "Rails",
+   "meaning": "The Federal Reserve's real-time gross settlement system for US dollar payments. Settlement is final.",
+   "term": "Fedwire"
+  },
+  {
+   "group": "Rails",
+   "meaning": "The Federal Reserve's instant payment service.",
+   "term": "FedNow"
+  },
+  {
+   "group": "Rails",
+   "meaning": "Real-Time Payments, The Clearing House's instant payment network in US dollars.",
+   "term": "RTP"
+  },
+  {
+   "group": "Rails",
+   "meaning": "Clearing House Interbank Payments System, a private large-value US dollar system with final settlement on release.",
+   "term": "CHIPS"
+  },
+  {
+   "group": "Rails",
+   "meaning": "Automated Clearing House: batched, deferred net US dollar payments.",
+   "term": "ACH"
+  },
+  {
+   "group": "Rails",
+   "meaning": "The Eurosystem's real-time gross settlement system for euro.",
+   "term": "T2"
+  },
+  {
+   "group": "Rails",
+   "meaning": "A private large-value euro payment system. Its window is unverified in the simulator, so routes through it are unresolved.",
+   "term": "EURO1"
+  },
+  {
+   "group": "Rails",
+   "meaning": "Single Euro Payments Area. SEPA credit transfers are batched; SEPA Instant is immediate.",
+   "term": "SEPA"
+  },
+  {
+   "group": "Rails",
+   "meaning": "Clearing House Automated Payment System, the UK's sterling real-time gross settlement payment system.",
+   "term": "CHAPS"
+  },
+  {
+   "group": "Rails",
+   "meaning": "Continuous Linked Settlement, which settles both legs of a foreign exchange trade together; each currency has a pay-in deadline.",
+   "term": "CLS"
+  },
+  {
+   "group": "Time",
+   "meaning": "The last moment a rail or the bank accepts a payment for today's value date.",
+   "term": "Cut-off"
+  },
+  {
+   "group": "Time",
+   "meaning": "The day the money is good. Cash arriving with a later value date is never available today.",
+   "term": "Value date"
+  },
+  {
+   "group": "Time",
+   "meaning": "The point after which a payment cannot be reversed by the system that settled it.",
+   "term": "Finality"
+  },
+  {
+   "group": "Accounts",
+   "meaning": "Demand deposit account: the client's operating account.",
+   "term": "DDA"
+  },
+  {
+   "group": "Liquidity",
+   "meaning": "Keeping an account at its target balance by investing the excess in a money market fund and redeeming when cash is needed.",
+   "term": "Sweep"
+  },
+  {
+   "group": "Liquidity",
+   "meaning": "Money market fund. A redemption request is not cash until it settles.",
+   "term": "MMF"
+  },
+  {
+   "group": "Clients",
+   "meaning": "Large multinational corporate, one of the client segments with its own limits.",
+   "term": "LMNC"
+  }
+ ],
  "engine_version": "0.1.0",
- "event_seq": 50,
+ "event_seq": 55,
  "groups": {
   "SIM-GRP-ORVANE": {
    "ceiling_usd": "20000000.00",
@@ -155,6 +398,26 @@ window.SNAPSHOT = {
   }
  },
  "marker": "SIMULATOR, NO REAL MONEY, NOT A BANK",
+ "people": [
+  {
+   "approve_for": [
+    "SIM-CLI-ORVANE-DE",
+    "SIM-CLI-ORVANE-UK",
+    "SIM-CLI-ORVANE-US"
+   ],
+   "id": "P-ORV-TREAS",
+   "name": "Juliette Moreau",
+   "org": "Orvane Industries Group",
+   "role": "Group treasury approver"
+  },
+  {
+   "approve_for": [],
+   "id": "P-ORV-AP",
+   "name": "Lena Fischer",
+   "org": "Orvane Industries Group",
+   "role": "Accounts payable"
+  }
+ ],
  "reservations": [
   {
    "amount": "15000000.00",
@@ -162,7 +425,7 @@ window.SNAPSHOT = {
    "batch_id": null,
    "beneficiary": "Kestrel Marine Components",
    "beneficiary_id": "SIM-BEN-KESTREL-MARINE",
-   "created_at": "2027-03-03T14:00:00+00:00",
+   "created_at": "2027-03-03T12:00:00+00:00",
    "currency": "USD",
    "debit_account_id": "SIM-DDA-ORVANE-US-USD",
    "group_id": "SIM-GRP-ORVANE",
@@ -181,7 +444,7 @@ window.SNAPSHOT = {
    "batch_id": null,
    "beneficiary": "Halsey Logistics",
    "beneficiary_id": "SIM-BEN-HALSEY-LOGISTICS",
-   "created_at": "2027-03-03T14:00:00+00:00",
+   "created_at": "2027-03-03T13:30:00+00:00",
    "currency": "GBP",
    "debit_account_id": "SIM-DDA-ORVANE-UK-GBP",
    "group_id": "SIM-GRP-ORVANE",
@@ -279,7 +542,5 @@ window.SNAPSHOT = {
    "status": "REACHABLE"
   }
  ],
- "sample": {
-  "note": "Sample data for screens the engine does not drive yet: cases, decision ages, owners."
- }
+ "viewer": "P-ORV-TREAS"
 };
