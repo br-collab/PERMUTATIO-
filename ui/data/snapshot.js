@@ -718,7 +718,7 @@ window.SNAPSHOT = {
   ],
   "payments": [
    {
-    "action": "No Fed reference (IMAD) exists, so it never reached the Fed; chase Kestrel Clearing Bank; do not resend",
+    "action": "No Fed reference (IMAD) exists, so it never reached the Fed; chase Ashgrove Clearing Bank; do not resend",
     "amount": "41250.75",
     "beneficiary": "Pellam Freight",
     "client_text": "Your payment has not reached the Federal Reserve. We are working with our US dollar clearing bank. Your money is held, not lost, and will not be sent twice.",
@@ -730,18 +730,18 @@ window.SNAPSHOT = {
     ],
     "owner": "Payments operations",
     "payment_id": "PAY-SIM-E2E-00002",
-    "place": "Before the Fed, at our USD clearer (Kestrel Clearing Bank)",
+    "place": "Before the Fed, at our USD clearer (Ashgrove Clearing Bank)",
     "status": "UNRESOLVED"
    },
    {
-    "action": "Settled at the Fed (IMAD SIM-IMAD-20270303-KSTRUS30-000001); chase the beneficiary's bank with the IMAD and OMAD; do not resend, the money has already left",
+    "action": "Settled at the Fed (IMAD SIM-IMAD-20270303-ASHGUS30-000001); chase the beneficiary's bank with the IMAD and OMAD; do not resend, the money has already left",
     "amount": "126400.00",
     "beneficiary": "Hartley Steel Supply",
-    "client_text": "Your payment settled at the Federal Reserve at 09:20 New York time (reference SIM-IMAD-20270303-KSTRUS30-000001). The receiving bank has not yet confirmed the credit to Hartley Steel Supply. Nothing will be sent twice.",
+    "client_text": "Your payment settled at the Federal Reserve at 09:20 New York time (reference SIM-IMAD-20270303-ASHGUS30-000001). The receiving bank has not yet confirmed the credit to Hartley Steel Supply. Nothing will be sent twice.",
     "currency": "USD",
     "fed": {
      "at": "2027-03-03T14:20:00+00:00",
-     "imad": "SIM-IMAD-20270303-KSTRUS30-000001",
+     "imad": "SIM-IMAD-20270303-ASHGUS30-000001",
      "omad": "SIM-OMAD-20270303-STRTUS30-000001"
     },
     "hops": [

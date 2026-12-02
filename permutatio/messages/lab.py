@@ -80,8 +80,8 @@ START = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
 
 BANK_BIC = "TALVUS30"
 STREET_BIC = "STRTUS30"
-CLEARER_BIC = "KSTRUS30"
-CLEARER_NAME = "Kestrel Clearing Bank"
+CLEARER_BIC = "ASHGUS30"
+CLEARER_NAME = "Ashgrove Clearing Bank"
 BENEFICIARY_BANK_NAME = "the beneficiary's bank"
 NEW_YORK = ZoneInfo("America/New_York")
 HOPS = ("SENT", "CLEARER_ACCEPTED", "FED_SETTLED", "BENEFICIARY_CREDITED")
