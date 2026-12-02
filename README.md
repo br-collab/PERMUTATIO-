@@ -23,10 +23,10 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 
 | Order | Scope | Status |
 |---|---|---|
-| **PERMUTATIO-0** | The books, the accounts and the clock | **Built** (this branch) |
-| PERMUTATIO-1 | Messages (`pain`, `pacs`, `camt`) | Not built |
-| PERMUTATIO-UX-0 | ATRIUM (client portal) and PRAETORIUM (bank operating picture) | Phase A mock-ups built (`ui/`); Phase B not built |
-| Later | Rails and the rail gate, screening, FX execution, sweeps and the forecasting model, agents and the release engine, the client portal, the correspondent platform | Not built |
+| **PERMUTATIO-0** | The books, the accounts and the clock | **Built** |
+| **PERMUTATIO-UX-0** | ATRIUM (client portal) and PRAETORIUM (bank operating picture) | **Phase A built**: screens on engine data, no live actions. Phase B not built |
+| PERMUTATIO-1 | The messages: ISO 20022 `pain`, `pacs`, `camt`, the payment lifecycle and settlement postings | **Order issued, tests written** (`tests/order_1/`, expected failures). Not built |
+| Later | Rails and the rail gate, sanctions and fraud screening, FX execution, sweeps and the forecasting model, agents and the release engine, the correspondent platform | Not built |
 
 ### Built in PERMUTATIO-0
 
@@ -47,9 +47,10 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 
 ### Not built yet (and therefore not claimed)
 
-- No payment messages, no rails, no screening, no FX execution, no sweeps, no forecasting model.
-- No agents and no language model. PERMUTATIO-0 is rules code only.
-- No client portal and no correspondent platform.
+- No payment messages yet, so nothing settles: a reservation can go "in flight" but the ledger does not move until PERMUTATIO-1 adds settlement postings.
+- No rails, no screening, no FX execution, no sweeps, no forecasting model.
+- No agents and no language model. Everything built so far is rules code.
+- The client portal and the operating picture are Phase A screens only: they read an engine snapshot and their buttons do nothing. No correspondent platform.
 - No intraday credit facility logic: the account type exists, but nothing yet counts a facility as available.
 - Route deadline checks return the calendar versions they used, but no route decision is recorded yet. That arrives with the release engine.
 - JPY and CHF exist only as disabled placeholders. Any leg in either currency refuses the whole route.
@@ -85,6 +86,25 @@ Key choices, and why:
 3. **Unknown means no.** An unsourced calendar, a date outside coverage, an unverified window, an empty role-matrix cell or a disabled currency never resolves to "go".
 4. **Reservation and decision commit together.** One `BEGIN IMMEDIATE` transaction holds the decision event, the posting and the reservation. A crash leaves all of them or none, and two concurrent requests cannot both pass a group limit.
 
+## The screens: ATRIUM and PRAETORIUM
+
+| Screen | For whom | What it shows |
+|---|---|---|
+| **ATRIUM**, `ui/atrium.html` | A client's treasury team (shown as Orvane Industries Group) | Today's cut-offs as a runway per currency, what needs approval, the group limit, accounts by position state (only settled cash is available), payments with their disposition and reasons, and an assistant that can explain but never act |
+| **PRAETORIUM**, `ui/praetorium.html` | The bank's leadership and operations | The decision queue first, the escalated decision in full, a decision frozen on an unverified source, liquidity against the platform cap, client group limits, routes on the clock, exceptions, and what the picture cannot see |
+
+Every balance, disposition, reason and cut-off on both screens comes from the engine: `scripts/export_snapshot.py` runs a synthetic morning through the ledger, reservation engine and clock and writes `ui/data/snapshot.js`. User names, decision ages, owners and case notes are sample data and are labelled so on screen. A test fails the build if the committed snapshot drifts from what the engine produces.
+
+To view them locally:
+
+```bash
+uv run python scripts/export_snapshot.py   # only after engine or scenario changes
+python3 -m http.server --directory ui 8000
+# open http://localhost:8000/atrium.html and http://localhost:8000/praetorium.html
+```
+
+Colours come only from `ui/tokens.css` (see Academic context). Tests enforce WCAG 2.2 AA contrast (Web Content Accessibility Guidelines) in light and dark themes, and status is always shown as a word, never by colour alone.
+
 ## Segments and limits
 
 Internal risk appetite, approved in charter Annex G2. These are policy choices, not legal thresholds.
@@ -109,10 +129,16 @@ permutatio/          domain code
   reservations.py    pure decide(), reservation engine, state transitions
   record.py          replay of recorded decisions
 data/                versioned reference data (fictional, sourced or labelled)
-tests/               must-fail tests and property tests
-ui/                  ATRIUM and PRAETORIUM mock-ups, Columbia palette tokens
+tests/               one folder per build order (see tests/README.md)
+  order_0/           books, accounts and clock: must-fail and property tests
+  ux_0/              screen rules: marker, palette, contrast, snapshot drift
+  order_1/           messages: must-fail tests written before the build
+  fixtures/          synthetic sample messages (from PERMUTATIO-1)
+ui/                  ATRIUM and PRAETORIUM, Columbia palette tokens, engine snapshot
 docs/governance/     charter and build orders
-scripts/             house-rule checks
+scripts/
+  check_no_dashes.py house rule: no en or em dashes in any tracked text file
+  export_snapshot.py runs the engine and writes the screen snapshot
 ```
 
 ## Quickstart
@@ -148,7 +174,11 @@ uv run pytest -q                          # property tests run 1,000 examples ea
 uv run python scripts/check_no_dashes.py  # house rule
 ```
 
-`tests/test_order_0.py` holds the seventeen tests from Section 5 of the build order. Each one would fail on a naive build, and each asserts side effects (postings, reservations, events, state after restart), not only the response. `tests/test_properties.py` checks the reservation invariants over random sequences of requests and releases.
+Tests are organised by the order that requires them (`tests/README.md` has the map):
+
+- `tests/order_0/` holds the seventeen must-fail tests of PERMUTATIO-0 and the reservation property tests. Each would fail on a naive build, and each asserts side effects (postings, reservations, events, state after restart), not only the response.
+- `tests/ux_0/` checks the screens: marker, non-affiliation, palette, contrast, no other bank's name, and that the snapshot equals the engine.
+- `tests/order_1/` holds the eighteen PERMUTATIO-1 tests, written before the code. They are strict expected failures: they must fail today, and CI turns red the moment one passes until its marker is removed.
 
 Continuous integration runs all of the above on every pull request.
 
@@ -157,10 +187,40 @@ Continuous integration runs all of the above on every pull request.
 | Document | Purpose |
 |---|---|
 | [PERMUTATIO-POL-001 v0.12](docs/governance/PERMUTATIO-POL-001-v0_12.md) | The charter: rules B1 to B33, must-fail tests C1 to C61, Annexes A to G |
-| [ORDER PERMUTATIO-0 v0.1](docs/governance/ORDER-PERMUTATIO-0-v0_1.md) | The build order for this release |
-| [ORDER PERMUTATIO-UX-0 v0.2](docs/governance/ORDER-PERMUTATIO-UX-0-v0_2.md) | ATRIUM and PRAETORIUM: names, Columbia palette, guardrails, must-fail tests |
+| [ORDER PERMUTATIO-0 v0.1](docs/governance/ORDER-PERMUTATIO-0-v0_1.md) | The books, the accounts and the clock (built) |
+| [ORDER PERMUTATIO-UX-0 v0.2](docs/governance/ORDER-PERMUTATIO-UX-0-v0_2.md) | ATRIUM and PRAETORIUM: names, Columbia palette, guardrails, must-fail tests (Phase A built) |
+| [ORDER PERMUTATIO-1 v0.2](docs/governance/ORDER-PERMUTATIO-1-v0_2.md) | The messages: ISO 20022 lifecycle, settlement postings, statements (issued, not built) |
 
-Changes go through a branch and a pull request, and merge automatically once CI is green (standing instruction from the project owner). Nothing is pushed to `main` directly.
+### How work moves
+
+1. **Policy first.** The charter sets the rules; an order sets the scope, the hard limits and the tests that must fail on a naive build.
+2. **The owner approves** the order and its open decisions before any build.
+3. **Tests first.** The order's tests land as strict expected failures.
+4. **Build** on a branch, one order at a time, until every test passes and its marker is removed.
+5. **CI** runs lint, strict type checks, all tests and the dash check. A green pull request merges automatically (standing instruction from the project owner). Nothing is pushed to `main` directly.
+6. **Verify.** Claude re-reads the code against the order and reports any gap as a finding in the pull request.
+
+## Roadmap
+
+| Next | Scope | Depends on |
+|---|---|---|
+| PERMUTATIO-1 | Messages, lifecycle, settlement postings, statements | Issued |
+| UX-0 Phase B | ATRIUM Cases and Search, PRAETORIUM Exceptions on message history; live checker and release actions | PERMUTATIO-1 |
+| Rails | Rail gate and scheme rules for Fedwire, CHIPS, FedNow, T2, SEPA, CHAPS, Faster Payments, CLS | PERMUTATIO-1 |
+| Screening | Sanctions and fraud screening with PASS, HOLD, BLOCK, INDETERMINATE dispositions | Rails |
+| FX | Execution with full price transparency and total landed cost against an independent benchmark | Rails |
+| Sweeps | Fiat and tokenized money market fund sweeps, and the liquidity forecasting model | FX |
+| Agents | Agents that do the work, a deterministic release engine that executes, humans who hold authority | All of the above |
+| Correspondent platform | Vostro and nostro services for respondent banks | Rails, screening |
+
+Open charter decisions (D15 to D18: first retail demo, first multinational flow, public access, biometrics) are decided before the orders that need them.
+
+## Data and security
+
+- **Synthetic only.** Every name, account and identifier is fictional; identifiers use the `SIM-` namespace and banks use test BICs.
+- **No network.** Nothing connects to a payment system, bank, fund or market data source, and the code holds no credential fields.
+- **Marked.** Every output, screen and message carries "SIMULATOR, NO REAL MONEY, NOT A BANK."
+- If you find real data, a real identifier or a way to reach a real system in this repository, treat it as a defect and report it to the owner privately.
 
 ## Academic context
 

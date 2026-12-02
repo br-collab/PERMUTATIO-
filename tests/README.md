@@ -1,0 +1,23 @@
+# Tests
+
+One folder per build order, so every test traces back to the order that required it.
+
+| Folder | Order | What it proves | State |
+|---|---|---|---|
+| `order_0/` | PERMUTATIO-0, the books, the accounts and the clock | The seventeen must-fail tests (`test_order_0.py`) and the reservation invariants over random sequences (`test_properties.py`, 1,000 examples) | Passing |
+| `ux_0/` | PERMUTATIO-UX-0, ATRIUM and PRAETORIUM | Simulator marker and non-affiliation on every page, no other bank's name, colours only from the Columbia tokens, WCAG 2.2 AA contrast in both themes, assistant without authority, snapshot equal to the engine | Passing |
+| `order_1/` | PERMUTATIO-1, the messages | The eighteen must-fail tests, written before the build | Expected failures until built (order issued) |
+| `fixtures/messages/` | PERMUTATIO-1 | Synthetic ISO 20022 sample messages | Empty until built |
+
+Shared fixtures (a fresh event store, the reference data, funded synthetic accounts and a request factory) live in `conftest.py`.
+
+## How expected failures work
+
+Tests for an order that is not built yet are marked `xfail(strict=True)`. They run on every build and must fail. When the code makes one pass, CI turns red until its marker is removed. A finished capability therefore cannot hide behind "expected to fail", and an unfinished one cannot be reported as done.
+
+## Rules every test follows
+
+1. Assert the side effects, not only the answer: postings balanced per entity, nothing posted on a refusal, reservation state, events written, the same state after a restart or replay.
+2. Synthetic data only, with `SIM-` identifiers and test BICs.
+3. No network access.
+4. Property tests run at least 1,000 examples.
