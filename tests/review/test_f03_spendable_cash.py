@@ -9,7 +9,9 @@ from decimal import Decimal
 
 from permutatio.ledger import Ledger, PositionState, Posting
 from permutatio.rails import Funding, funding
+from permutatio.reservations import ReservationEngine
 from permutatio.sweeps import position
+from tests.conftest import NOW, RequestFactory, usd_rate
 
 ACCOUNT = "SIM-DDA-ANA-USD"
 SETTLEMENT = "SIM-CB-NA-USD"
@@ -43,3 +45,22 @@ def test_f03_spendable_cash_includes_matured_inflow(ledger: Ledger) -> None:
         value_date=day,
     )
     assert ledger.available(ACCOUNT, as_of=day) == opening + credit
+
+
+def test_f03_reservation_counts_matured_credit(
+    engine: ReservationEngine,
+    make_request: RequestFactory,
+) -> None:
+    credit = Decimal("125.00")
+    ledger = engine.ledger
+    ledger.post(
+        [Posting(ACCOUNT, CASH, -credit), Posting(SETTLEMENT, CASH, credit)],
+        "matured-credit",
+        "Incoming settled cash",
+        value_date=NOW.date(),
+    )
+    expected = ledger.available(ACCOUNT, as_of=NOW.date())
+    request = make_request("maturity", "SIM-CLI-ANA", ACCOUNT, "100.00")
+    engine.reserve(request, usd_rate(), NOW)
+    inputs = engine.store.events("DECISION")[-1].payload["inputs"]
+    assert Decimal(inputs["available_funds"]) == expected

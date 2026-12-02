@@ -538,20 +538,20 @@ class SweepBook:
             {"agreement": a.id, "version": a.version, "action": d.action.value,
              "legs": [[leg.fund, str(leg.amount)] for leg in d.legs]}, sort_keys=True,
         ).encode("utf-8")).hexdigest()  # fmt: skip
+        remaining: dict[str, Decimal] = {}
         for i, leg in enumerate(d.legs):
             order = self._order(d, a, leg, i, key, now)
             prov = Provenance("agent.sweep", "sweep-1.0", f"sha256:{inputs}", "POL-5-SWEEP")
             digest = self.release.stage("agent.sweep", order, prov)
             screen_order(self.release, order, digest, self.watchlist)
-            if d.action is Action.INVEST:
-                funded = Position(self.ledger.balance(a.account_id, PositionState.SETTLED_CASH))
-            else:
-                funded = Position(self.ledger.balance(shares_account(a.client_id, leg.fund),
-                                                      PositionState.SETTLED_CASH))  # fmt: skip
+            account = order.debit_account
+            if account not in remaining:
+                remaining[account] = self.ledger.available(account, as_of=now.date())
             result = self.release.release("release-engine", order.order_id, _mandate_id(a),
-                                          funded, now)  # fmt: skip
+                                          Position(remaining[account]), now)  # fmt: skip
             if result.disposition is not Disposition.PASS:
                 return result
+            remaining[account] -= leg.amount
         return None
 
     def _open(self, account: Account) -> None:

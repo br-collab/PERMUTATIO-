@@ -641,15 +641,18 @@ class MessageLab:
         return self.payment(uetr)
 
     # ---- release (ORDER PERMUTATIO-7) ----------------------------------------------------------
-    def _stage(self, msg: Pain001, client: str) -> None:
-        """The intake agent stages the reserved instruction; the screening service screens it."""
-        order = Order(
+    def _instruction_order(self, msg: Pain001, client: str) -> Order:
+        return Order(
             order_id=f"PAY-{msg.end_to_end_id}", principal=client, debit_account=msg.debtor.account,
             account_owner=client, beneficiary_name=msg.creditor.name,
             beneficiary_account=msg.creditor.account, beneficiary_bank_rails=(RAIL_WINDOW,),
             amount=msg.amount, currency=msg.currency.value, value_date=msg.requested_date,
             named_rail=RAIL_WINDOW, parties=(msg.debtor.account,),
         )  # fmt: skip
+
+    def _stage(self, msg: Pain001, client: str) -> None:
+        """Stage and screen the order derived from the reserved instruction."""
+        order = self._instruction_order(msg, client)
         inputs = hashlib.sha256(msg.render().encode("utf-8")).hexdigest()
         prov = Provenance(INTAKE.agent, INTAKE.version, f"sha256:{inputs}", INTAKE.policy_row)
         digest = self.release.stage(INTAKE.agent, order, prov)
@@ -702,16 +705,14 @@ class MessageLab:
             raise NotReleased(result)
         if result.rail != RAIL_WINDOW:
             raise NotReleased(result)
-        name, _, _ = CLIENTS[pay.client]
+        order = self.order_of(pay)
+        instructed = self.instructions()[pay.end_to_end_id]
         msg = Pacs008(
             self._next("PACS"), self.clock.now, Bic(BANK_BIC), Bic(STREET_BIC), pay.uetr,
-            pay.end_to_end_id, self._next("INSTR"), pay.amount, pay.currency, self.clock.today,
-            Party(name, BANK_ADDRESS, pay.account), pay.creditor, Bic(BANK_BIC), Bic(STREET_BIC),
-            pay.remittance,
+            pay.end_to_end_id, self._next("INSTR"), order.amount, Currency(order.currency),
+            order.value_date, instructed.debtor, instructed.creditor,
+            Bic(BANK_BIC), Bic(STREET_BIC), instructed.remittance,
         )  # fmt: skip
-        instructed = self.instructions()[pay.end_to_end_id]
-        if msg.creditor != instructed.creditor or msg.amount != instructed.amount:
-            raise m.MessageError("outbound payment diverges from the client's instruction (H1)")
         from permutatio.messages.schema import schema_errors
 
         problems = schema_errors(msg.render())
@@ -721,15 +722,39 @@ class MessageLab:
         return msg
 
     def _apply_send(self, msg: Pacs008) -> None:
-        pay = self.payment(msg.uetr)
         with self.store.transaction():
+            pay = self.payment(msg.uetr)
             # Rechecked under the write lock: a second writer cannot send the same UETR (F09).
             if msg.uetr in self.sent():
                 raise DuplicateUetr(f"UETR {msg.uetr} was already sent; nothing is sent twice")
-            if self.store.find(f"intent:{pay.payment_id}") is None:
+            intent = self.store.find(f"intent:{pay.payment_id}")
+            if intent is None:
                 raise TransitionRefused(
                     f"{pay.payment_id} has no committed release intent; nothing is sent (B22)"
                 )
+            if self.release.halted():
+                raise TransitionRefused("the emergency halt is on; nothing is sent")
+            original = self.original_of(pay)
+            if original is not None and self.fed_reference(self.payment(original)) is not None:
+                raise DuplicateUetr("the original payment settled before replacement dispatch")
+            instruction = self.instructions()[pay.end_to_end_id]
+            order = self._instruction_order(instruction, pay.client)
+            if (
+                intent.payload["digest"] != order.digest()
+                or self.digest_of(pay) != intent.payload["digest"]
+                or intent.payload["rail"] != RAIL_WINDOW
+                or msg.end_to_end_id != instruction.end_to_end_id
+                or msg.debtor != instruction.debtor
+                or msg.creditor != instruction.creditor
+                or msg.remittance != instruction.remittance
+                or msg.amount != order.amount
+                or msg.currency.value != order.currency
+                or msg.settlement_date != order.value_date
+            ):
+                raise m.MessageError("outbound payment differs from its committed instruction")
+            window = self.rail_clock.leg_status(Leg(RAIL_WINDOW, order.value_date), self.clock.now)
+            if window.status is not LegStatus.REACHABLE:
+                raise TransitionRefused(f"approved value date unavailable: {window.reason}")
             self.store.append(f"out:{msg.msg_id}", "MESSAGE_OUT", {"xml": msg.render()})
             self.engine.transition(
                 pay.reservation_id, ReservationStatus.IN_FLIGHT, f"sent:{pay.uetr}"
@@ -1377,7 +1402,14 @@ class MessageLab:
                     twin._apply_send(msg)
                 elif isinstance(msg, Camt056):
                     twin._apply_cancel_request(msg)
-            elif event.kind in ("APPROVAL", "RELEASE_INTENT", "HALT", "RELEASE_DECISION"):
+            elif event.kind in (
+                "APPROVAL",
+                "RELEASE_INTENT",
+                "HALT",
+                "RELEASE_DECISION",
+                "MANDATE",
+                "MANDATE_REVOKED",
+            ):
                 # People's approvals and the engine's commits are recorded facts, copied as is.
                 row = self.store.conn.execute(
                     "SELECT idempotency_key FROM events WHERE seq = ?", (event.seq,)
