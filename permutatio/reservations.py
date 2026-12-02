@@ -478,7 +478,7 @@ class ReservationEngine:
                     "source": rate.source,
                 },
                 now=now.isoformat(),
-                available_funds=str(self.ledger.available(request.debit_account_id)),
+                available_funds=str(self.ledger.available(request.debit_account_id, now.date())),
                 original_status=self.status_of_payment(request.replaces_payment_id)
                 if request.replaces_payment_id
                 else None,
