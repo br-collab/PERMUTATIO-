@@ -1,0 +1,40 @@
+# Demo day (ADR-001: GitHub is the runtime). Started by hand from the Actions tab.
+# Runs the scripted day through the real engine, shows the story in the run summary,
+# and attaches every ISO 20022 message and the statement as a downloadable artifact.
+# Fails red if the statement does not reconcile, any entity's books do not balance,
+# or replay from the message log does not match. Runs no deployment; writes nothing back.
+name: demo-day
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: uv sync --locked
+      - name: Run the demo day
+        run: |
+          set -o pipefail
+          uv run permutatio demo --out demo-out | tee demo.txt
+          {
+            echo '## PERMUTATIO demo day'
+            echo
+            echo '```'
+            cat demo.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Attach messages and summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-day-messages
+          path: demo-out/

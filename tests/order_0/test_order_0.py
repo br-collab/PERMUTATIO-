@@ -288,7 +288,9 @@ def test_11_refused_replacement_keeps_the_unresolved_original_reserved(
         engine.reserve(replacement, usd_rate(), NOW).outcome is Outcome.REFUSED_ORIGINAL_UNRESOLVED
     )
     assert engine.status(rid) is ReservationStatus.UNRESOLVED
-    assert ledger.balance(dda, PositionState.RESERVED) == D("100000.00")
+    # The money moves with the status (rule B4): held as UNRESOLVED, never available.
+    assert ledger.balance(dda, PositionState.UNRESOLVED) == D("100000.00")
+    assert ledger.balance(dda, PositionState.RESERVED) == 0
     assert ledger.available(dda) == start - D("100000.00")
     with pytest.raises(TransitionRefused):
         engine.transition(rid, ReservationStatus.RELEASED, "t3")
@@ -550,6 +552,8 @@ def test_11b_replacing_a_settled_payment_is_refused(
     dda = "SIM-DDA-BRIGHTWELL-USD"
     engine.reserve(make_request("paid", "SIM-CLI-BRIGHTWELL", dda, "1000.00"), usd_rate(), NOW)
     engine.transition("RSV-paid", ReservationStatus.IN_FLIGHT, "s1")
-    engine.transition("RSV-paid", ReservationStatus.SETTLED, "s2")
+    engine.transition(
+        "RSV-paid", ReservationStatus.SETTLED, "s2", settlement_account="SIM-CB-NA-USD"
+    )
     dup = make_request("dup", "SIM-CLI-BRIGHTWELL", dda, "1000.00", replaces_payment_id="PAY-paid")
     assert engine.reserve(dup, usd_rate(), NOW).outcome is Outcome.REFUSED_ORIGINAL_UNRESOLVED

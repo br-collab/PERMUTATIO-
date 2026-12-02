@@ -1,6 +1,6 @@
 # ADR-002: Settlement-cycle agnostic, ready for T+0 and compliant with T+2 today
 
-**Status:** PROPOSED by Claude on 2 Dec 2026 at 07:30 US Eastern, following Bill's direction the same morning: "T0 ready yet T2 compliant ... it's very greenfield." It needs Bill's approval of decisions V1 to V3 (Section 7).
+**Status:** ACCEPTED (decisions V1 to V3 taken as approved with Bill's build approval, 2 Dec 2026, 07:28 US Eastern). Proposed by Claude on 2 Dec 2026 at 07:30 US Eastern, following Bill's direction the same morning: "T0 ready yet T2 compliant ... it's very greenfield."
 **Related:** charter PERMUTATIO-POL-001 v0.12 (B4 position states, B17 double entry, B18 append-only record, B22 deterministic decisions); ORDER PERMUTATIO-1 v0.2; RAIL-HOURS.
 
 ## Acronyms and notation

@@ -12,7 +12,7 @@ again on the recorded inputs, never on live values.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any
@@ -62,7 +62,7 @@ _ALLOWED_TRANSITIONS: dict[ReservationStatus, frozenset[ReservationStatus]] = {
         {ReservationStatus.IN_FLIGHT, ReservationStatus.RELEASED}
     ),
     ReservationStatus.IN_FLIGHT: frozenset(
-        {ReservationStatus.SETTLED, ReservationStatus.UNRESOLVED}
+        {ReservationStatus.SETTLED, ReservationStatus.UNRESOLVED, ReservationStatus.RELEASED}
     ),
     ReservationStatus.UNRESOLVED: frozenset(
         {ReservationStatus.SETTLED, ReservationStatus.RESOLVED_NOT_EXECUTED}
@@ -71,6 +71,15 @@ _ALLOWED_TRANSITIONS: dict[ReservationStatus, frozenset[ReservationStatus]] = {
     ReservationStatus.SETTLED: frozenset(),
     ReservationStatus.RELEASED: frozenset(),
 }
+
+
+_HELD_STATE: dict[ReservationStatus, PositionState] = {
+    ReservationStatus.RESERVED: PositionState.RESERVED,
+    ReservationStatus.IN_FLIGHT: PositionState.IN_FLIGHT,
+    ReservationStatus.UNRESOLVED: PositionState.UNRESOLVED,
+    ReservationStatus.RESOLVED_NOT_EXECUTED: PositionState.UNRESOLVED,
+}
+"""Where a reservation's money sits on the ledger while the reservation is open."""
 
 
 class TransitionRefused(PermutatioError):
@@ -455,8 +464,17 @@ class ReservationEngine:
         evidence: str | None = None,
         authorized_by: str | None = None,
         approved_by: str | None = None,
+        settlement_account: str | None = None,
+        value_date: date | None = None,
     ) -> None:
-        """Move a reservation to a new status, under the transition table."""
+        """Move a reservation to a new status, and its money with it, in one transaction.
+
+        The ledger always mirrors the status (rule B4): RESERVED, IN_FLIGHT and
+        UNRESOLVED hold the amount in the same-named position state;
+        RESOLVED_NOT_EXECUTED keeps it held until RELEASED returns it to settled
+        cash; SETTLED pays it out against ``settlement_account`` on ``value_date``.
+        IN_FLIGHT to RELEASED is allowed only for a definitive market rejection.
+        """
         with self.store.transaction():
             if self.store.find(key) is not None:
                 return
@@ -471,15 +489,38 @@ class ReservationEngine:
                     "resolving an UNRESOLVED payment as not executed needs authoritative evidence "
                     "and two different people (Annex G3)"
                 )
-            if to is ReservationStatus.RELEASED:
-                amount = Decimal(current["amount"])
+            amount = Decimal(current["amount"])
+            account = current["debit_account_id"]
+            held = _HELD_STATE[frm]
+            if to is ReservationStatus.SETTLED:
+                if settlement_account is None:
+                    raise TransitionRefused("settlement needs the account the money leaves from")
                 self.ledger.post(
                     [
-                        Posting(current["debit_account_id"], PositionState.RESERVED, amount),
-                        Posting(current["debit_account_id"], PositionState.SETTLED_CASH, -amount),
+                        Posting(account, held, amount),
+                        Posting(settlement_account, PositionState.SETTLED_CASH, -amount),
+                    ],
+                    idempotency_key=f"settle-post:{key}",
+                    memo=f"settle {reservation_id}",
+                    value_date=value_date,
+                )
+            elif to is ReservationStatus.RELEASED:
+                self.ledger.post(
+                    [
+                        Posting(account, held, amount),
+                        Posting(account, PositionState.SETTLED_CASH, -amount),
                     ],
                     idempotency_key=f"release-post:{key}",
                     memo=f"release {reservation_id}",
+                )
+            elif _HELD_STATE.get(to, held) is not held:
+                self.ledger.post(
+                    [
+                        Posting(account, held, amount),
+                        Posting(account, _HELD_STATE[to], -amount),
+                    ],
+                    idempotency_key=f"move-post:{key}",
+                    memo=f"{reservation_id} {frm.value} to {to.value}",
                 )
             self.store.append(
                 key,

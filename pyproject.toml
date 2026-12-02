@@ -9,6 +9,9 @@ license-files = ["LICENSE"]
 authors = [{ name = "Guillermo (Bill) Ravelo" }]
 dependencies = []
 
+[project.scripts]
+permutatio = "permutatio.cli:main"
+
 [dependency-groups]
 dev = [
     "pytest>=8.0",
