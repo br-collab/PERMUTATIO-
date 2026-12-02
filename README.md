@@ -37,6 +37,8 @@ No install? Open the repository's **Actions** tab, choose **demo-day**, then **R
 
 **Which rail?** `uv run permutatio route --currency USD --amount 25000000 --value-date 2027-03-03` asks the rail gate. It prints the decision, the funding answer and every rail it considered with why it lost (cut-off passed, above the scheme cap, finality too weak, costs more). Try `--at 2027-03-04T00:01:00+00:00` (after Fedwire closes) or `--rail FEDNOW` (a rail the client names is never swapped).
 
+**Sweeps.** `uv run permutatio sweep` narrates a day: the excess goes into a government money market fund, payments drain the account, a redemption is placed, a payment asks the funding check and hears SWEEP_PENDING (not cash yet, so it waits and is never resent), then the fund pays and the payment is FUNDED.
+
 **Where did it stop?** Add `--break-at clearer` or `--break-at beneficiary-bank` (also a choice in the workflow form). Talvane Bank reaches Fedwire through a USD clearing bank, and Fedwire's reference number (IMAD, Input Message Accountability Data) is the receipt that the Federal Reserve accepted the payment. With no reference, there is no evidence the payment reached the Fed: PERMUTATIO says to ask the clearer whether it released the payment, tells the client only what is confirmed, and lets two people return the cash only on the clearer's written confirmation, after which a resend is safe. (A missing receipt is evidence, not proof: if a Fed settlement turns up later, it goes to suspense and the books still balance.) With a reference, the money has left finally: PERMUTATIO says to chase the beneficiary's bank and refuses both a resend and a "not executed" resolution. This is ORDER PERMUTATIO-2, drawn from a real incident.
 
 ## Status
@@ -51,7 +53,8 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 | **PERMUTATIO-1H** | Hardening from two external reviews: beneficiary integrity, return caps, late rejection, restart from the store, explanations from recorded numbers, the linked-payment window, payment identity, the client disclosure boundary | **Built** |
 | **PERMUTATIO-2** | Where did it stop: hops through a USD clearer and Fedwire; the Fed's reference (IMAD and OMAD) decides whether to chase the clearer or the beneficiary's bank, and which controls apply | **Built** |
 | **PERMUTATIO-3** | Rails and the rail gate: a register of every rail with its finality class, cap and source; the gate picks a rail by value date and finality, then cost, then speed, records why every alternative lost, and gives the six funding answers | **Built** |
-| Later | Sanctions and fraud screening, FX execution, sweeps and the forecasting model, agents and the release engine, the correspondent platform | Not built |
+| **PERMUTATIO-4** | Sweeps: a signed two-person sweep agreement, investment of the excess over the target plus the forecast's high end into an eligible money market fund, redemption on the fund's dealing schedule, and a redemption that is never counted as cash until it settles | **Built** |
+| Later | Sanctions and fraud screening, FX execution, the forecasting model, agents and the release engine, the correspondent platform | Not built |
 
 ### Built in PERMUTATIO-0
 
@@ -193,6 +196,7 @@ tests/               one folder per build order (see tests/README.md)
   order_1h/          hardening: the reviewers' acceptance tests
   order_2/           where did it stop: the clearer, the Fed's reference, the beneficiary's bank
   order_3/           rails and the rail gate
+  order_4/           the sweep engine
   fixtures/          synthetic sample messages (from PERMUTATIO-1)
 ui/                  ATRIUM and PRAETORIUM, Columbia palette tokens, engine snapshot
 docs/governance/     charter and build orders
