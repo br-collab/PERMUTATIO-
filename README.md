@@ -25,6 +25,7 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 |---|---|---|
 | **PERMUTATIO-0** | The books, the accounts and the clock | **Built** (this branch) |
 | PERMUTATIO-1 | Messages (`pain`, `pacs`, `camt`) | Not built |
+| PERMUTATIO-UX-0 | ATRIUM (client portal) and PRAETORIUM (bank operating picture) | Order drafted, awaiting approval |
 | Later | Rails and the rail gate, screening, FX execution, sweeps and the forecasting model, agents and the release engine, the client portal, the correspondent platform | Not built |
 
 ### Built in PERMUTATIO-0
@@ -156,8 +157,21 @@ Continuous integration runs all of the above on every pull request.
 |---|---|
 | [PERMUTATIO-POL-001 v0.12](docs/governance/PERMUTATIO-POL-001-v0_12.md) | The charter: rules B1 to B33, must-fail tests C1 to C61, Annexes A to G |
 | [ORDER PERMUTATIO-0 v0.1](docs/governance/ORDER-PERMUTATIO-0-v0_1.md) | The build order for this release |
+| [ORDER PERMUTATIO-UX-0 v0.1 (draft)](docs/governance/ORDER-PERMUTATIO-UX-0-v0_1-DRAFT.md) | ATRIUM and PRAETORIUM: names, Columbia palette, guardrails, must-fail tests |
 
 Changes go through a branch and a pull request. The project owner merges. Nothing is pushed to `main` directly.
+
+## Academic context
+
+PERMUTATIO is built by Guillermo (Bill) Ravelo as independent work alongside his M.S. in Technology Management at Columbia University School of Professional Studies. It applies the program's themes (technology strategy, operating models, governance of AI and agentic systems) to transaction banking.
+
+The interface palette follows the colors published in Columbia University's visual identity guide (Columbia Blue, Primary Blue and the supporting neutrals), as a nod to where the work was shaped. No Columbia name, crown, logo or other mark is used as branding.
+
+**This project is not affiliated with, sponsored by or endorsed by Columbia University.** Views and design choices are the author's own.
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Guillermo (Bill) Ravelo.
 
 ## Disclaimer
 

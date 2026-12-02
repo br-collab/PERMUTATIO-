@@ -4,8 +4,9 @@ version = "0.1.0"
 description = "PERMUTATIO: a simulator of an institutional payments, liquidity and correspondent banking platform. Synthetic data only. No real money. Not a bank."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "Proprietary. All rights reserved." }
-authors = [{ name = "Bill Ravelo" }]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Guillermo (Bill) Ravelo" }]
 dependencies = []
 
 [dependency-groups]
