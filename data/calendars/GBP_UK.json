@@ -1,0 +1,21 @@
+{
+  "id": "GBP_UK",
+  "currency": "GBP",
+  "version": "GOVUK-BH-2026-12-01",
+  "status": "SOURCED",
+  "source": "https://www.gov.uk/bank-holidays.json (england-and-wales)",
+  "coverage": {"from": "2026-12-01", "to": "2027-12-31"},
+  "weekends_closed": true,
+  "closed_dates": [
+    {"date": "2026-12-25", "name": "Christmas Day"},
+    {"date": "2026-12-28", "name": "Boxing Day (substitute day)"},
+    {"date": "2027-01-01", "name": "New Year's Day"},
+    {"date": "2027-03-26", "name": "Good Friday"},
+    {"date": "2027-03-29", "name": "Easter Monday"},
+    {"date": "2027-05-03", "name": "Early May bank holiday"},
+    {"date": "2027-05-31", "name": "Spring bank holiday"},
+    {"date": "2027-08-30", "name": "Summer bank holiday"},
+    {"date": "2027-12-27", "name": "Christmas Day (substitute day)"},
+    {"date": "2027-12-28", "name": "Boxing Day (substitute day)"}
+  ]
+}

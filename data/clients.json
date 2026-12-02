@@ -1,0 +1,24 @@
+{
+  "version": "E1-CLIENTS-2026-12-01",
+  "effective_from": "2026-12-01",
+  "source_type": "synthetic",
+  "note": "Fictional demo clients (charter Annex E1). Identifiers use the SIM- namespace.",
+  "groups": [
+    {"id": "SIM-GRP-ANA", "name": "Ana R. (synthetic consumer)", "segment": "RETAIL",
+     "clients": [{"id": "SIM-CLI-ANA", "entity": "TB-NA", "country": "US"}]},
+    {"id": "SIM-GRP-BRIGHTWELL", "name": "Brightwell Tools Inc.", "segment": "COMMERCIAL",
+     "clients": [{"id": "SIM-CLI-BRIGHTWELL", "entity": "TB-NA", "country": "US"}]},
+    {"id": "SIM-GRP-ORVANE", "name": "Orvane Industries Group", "segment": "LMNC",
+     "clients": [
+       {"id": "SIM-CLI-ORVANE-US", "entity": "TB-NA", "country": "US", "role": "parent"},
+       {"id": "SIM-CLI-ORVANE-DE", "entity": "TB-EU", "country": "DE", "role": "subsidiary"},
+       {"id": "SIM-CLI-ORVANE-UK", "entity": "TB-UK", "country": "GB", "role": "subsidiary"},
+       {"id": "SIM-CLI-ORVANE-JP", "entity": "TB-TYO", "country": "JP", "role": "subsidiary", "note": "Disabled: JPY"},
+       {"id": "SIM-CLI-ORVANE-CH", "entity": "TB-CH", "country": "CH", "role": "subsidiary", "note": "Disabled: CHF"}
+     ]},
+    {"id": "SIM-GRP-QUILLFERN", "name": "Quillfern Capital Management", "segment": "INSTITUTIONAL",
+     "clients": [{"id": "SIM-CLI-QUILLFERN", "entity": "TB-NA", "country": "US"}]},
+    {"id": "SIM-GRP-COSTASERENA", "name": "Banco Costa Serena (respondent bank)", "segment": "INSTITUTIONAL",
+     "clients": [{"id": "SIM-CLI-COSTASERENA", "entity": "TB-NA", "country": "XX"}]}
+  ]
+}

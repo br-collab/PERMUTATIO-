@@ -1,0 +1,17 @@
+{
+  "id": "EUR_TARGET",
+  "currency": "EUR",
+  "version": "ECB-TARGET-2026-12-01",
+  "status": "SOURCED",
+  "source": "https://www.ecb.europa.eu/press/pr/date/2000/html/pr001214_4.en.html",
+  "source_rule": "TARGET closing days besides weekends: New Year's Day, Good Friday, Easter Monday, 1 May, Christmas Day, 26 December.",
+  "coverage": {"from": "2026-12-01", "to": "2027-12-31"},
+  "weekends_closed": true,
+  "closed_dates": [
+    {"date": "2026-12-25", "name": "Christmas Day"},
+    {"date": "2027-01-01", "name": "New Year's Day"},
+    {"date": "2027-03-26", "name": "Good Friday"},
+    {"date": "2027-03-29", "name": "Easter Monday"}
+  ],
+  "notes": "26 Dec 2026, 1 May 2027, 25 and 26 Dec 2027 fall on weekends."
+}

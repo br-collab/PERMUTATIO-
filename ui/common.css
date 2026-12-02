@@ -1,0 +1,46 @@
+/* Shared layout for ATRIUM and PRAETORIUM. Colours come only from tokens.css. */
+* { box-sizing: border-box; min-width: 0; }
+html { background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, system-ui, sans-serif; overflow-x: clip; }
+h1, h2, h3 { font-family: "Inter Tight", Inter, system-ui, sans-serif; letter-spacing: -0.02em; margin: 0; }
+a { color: var(--link); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(4vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(4vw, 16px, env(safe-area-inset-right, 0px)); }
+.marker { background: var(--select-bg); color: var(--select-ink); font-size: 13px; padding-block: 6px; }
+.marker b { font-weight: 700; }
+.bar { background: var(--brand); color: var(--on-brand); }
+.bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding-block: 12px; }
+.mark { font: 700 20px/1 "Inter Tight", Inter, sans-serif; letter-spacing: 0.04em; }
+.mark small { font: 500 13px Inter, sans-serif; letter-spacing: 0; opacity: 0.9; margin-left: 8px; }
+.nav { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.nav a { color: var(--on-brand); text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
+.nav a[aria-current] { background: var(--select-bg); color: var(--select-ink); font-weight: 600; }
+.panel { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.panel h2 { font-size: 17px; margin-bottom: 10px; }
+.sub { color: var(--ink-2); font-size: 13px; }
+.chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 6px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; color: var(--ink); white-space: nowrap; background: var(--bg); }
+.chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--unknown); }
+.chip.pass i { background: var(--pass); }
+.chip.hold i { background: var(--hold); }
+.chip.block i { background: var(--block); }
+.chip.pass { border-color: var(--pass); }
+.chip.hold { border-color: var(--hold); }
+.chip.block { border-color: var(--block); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; color: var(--ink-2); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.foot { color: var(--ink-2); font-size: 12px; padding-block: 24px 32px; border-top: 1px solid var(--line); margin-top: 28px; }
+button { font: 600 14px Inter, sans-serif; border-radius: 6px; padding: 8px 14px; border: 1px solid var(--brand); background: var(--brand); color: var(--on-brand); cursor: pointer; min-height: 40px; }
+button.ghost { background: var(--bg); color: var(--ink); border-color: var(--line); }
+button:disabled { background: var(--surface); color: var(--ink-2); border-color: var(--line); cursor: not-allowed; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--brand-deep); outline-offset: 2px; }
+@media (max-width: 600px) {
+  table { font-size: 13px; }
+  th, td { padding: 6px 4px; }
+  .stack thead { display: none; }
+  .stack tr { display: grid; padding-block: 8px; border-bottom: 1px solid var(--line); }
+  .stack td { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 4px 12px; border: 0; padding: 3px 0; }
+  .stack td > div { flex: 1 1 100%; }
+  .stack td::before { content: attr(data-l); color: var(--ink-2); font-size: 12px; }
+}

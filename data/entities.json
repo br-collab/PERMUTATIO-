@@ -1,0 +1,23 @@
+{
+  "version": "E1-G1-2026-12-01",
+  "effective_from": "2026-12-01",
+  "source_type": "internal_policy",
+  "note": "All entities are fictional (charter Annex E1 and G1). SIMULATOR, NO REAL MONEY, NOT A BANK.",
+  "entities": [
+    {"id": "TB-NA", "name": "Talvane Bank, N.A.", "kind": "bank", "home": "US", "currencies": ["USD"], "enabled": true},
+    {"id": "TB-EU", "name": "Talvane Bank Europe S.A.", "kind": "bank", "home": "LU", "currencies": ["EUR"], "enabled": true},
+    {"id": "TB-UK", "name": "Talvane Bank UK Limited", "kind": "bank", "home": "GB", "currencies": ["GBP"], "enabled": true},
+    {"id": "TB-TYO", "name": "Talvane Bank, N.A., Tokyo Branch", "kind": "bank_branch", "home": "JP", "currencies": ["JPY"], "enabled": false, "disabled_reason": "Japan law rows unverified (rule B15)"},
+    {"id": "TB-CH", "name": "Talvane Bank (Schweiz) AG", "kind": "bank", "home": "CH", "currencies": ["CHF"], "enabled": false, "disabled_reason": "Swiss law rows unverified (rule B15)"},
+    {"id": "TSEC", "name": "Talvane Securities LLC", "kind": "broker_dealer", "home": "US", "currencies": ["USD"], "enabled": true},
+    {"id": "TAM-US", "name": "Talvane Asset Management LLC", "kind": "investment_adviser", "home": "US", "currencies": [], "enabled": true},
+    {"id": "TAM-IE", "name": "Talvane Asset Management (Ireland) Limited", "kind": "fund_management_company", "home": "IE", "currencies": [], "enabled": true},
+    {"id": "TFS", "name": "Talvane Fund Services LLC", "kind": "transfer_agent", "home": "US", "currencies": [], "enabled": true},
+    {"id": "SDL", "name": "Shannonvale Depositary Limited", "kind": "depositary_custodian_unaffiliated", "home": "IE", "currencies": [], "enabled": true}
+  ],
+  "permitted_inter_entity_pairs": [
+    ["TB-NA", "TB-EU"],
+    ["TB-NA", "TB-UK"],
+    ["TB-EU", "TB-UK"]
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "USD_FED",
+  "currency": "USD",
+  "version": "FRB-K8-2026-12-01",
+  "status": "SOURCED",
+  "source": "https://www.federalreserve.gov/aboutthefed/k8.htm",
+  "source_rule": "Holidays on Saturday: Reserve Banks open the preceding Friday. Holidays on Sunday: closed the following Monday.",
+  "coverage": {"from": "2026-12-01", "to": "2027-12-31"},
+  "weekends_closed": true,
+  "closed_dates": [
+    {"date": "2026-12-25", "name": "Christmas Day"},
+    {"date": "2027-01-01", "name": "New Year's Day"},
+    {"date": "2027-01-18", "name": "Birthday of Martin Luther King, Jr."},
+    {"date": "2027-02-15", "name": "Washington's Birthday"},
+    {"date": "2027-05-31", "name": "Memorial Day"},
+    {"date": "2027-07-05", "name": "Independence Day (Sunday 4 July observed Monday)"},
+    {"date": "2027-09-06", "name": "Labor Day"},
+    {"date": "2027-10-11", "name": "Columbus Day"},
+    {"date": "2027-11-11", "name": "Veterans Day"},
+    {"date": "2027-11-25", "name": "Thanksgiving Day"}
+  ],
+  "notes": "Juneteenth (Saturday 19 June 2027) and Christmas (Saturday 25 December 2027): Reserve Banks open the preceding Friday, so no weekday closure."
+}

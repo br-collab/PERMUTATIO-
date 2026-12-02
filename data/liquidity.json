@@ -1,0 +1,7 @@
+{
+  "version": "SYN-LIQ-2026-12-01",
+  "effective_from": "2026-12-01",
+  "source_type": "synthetic",
+  "note": "Synthetic modelled available intraday liquidity per currency for the fictional group. Not a real figure.",
+  "modelled_intraday_liquidity": {"USD": "3000000000.00", "EUR": "1200000000.00", "GBP": "800000000.00"}
+}
