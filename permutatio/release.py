@@ -1,0 +1,481 @@
+"""The release engine and the agent boundary (ORDER PERMUTATIO-5).
+
+Charter section 8 and rules B1, B3, B6, B7, B9, B22, B25: agents propose, code
+releases, people authorize.
+
+* **Authorization binds the exact order** (B1). An approval is a signature over a
+  canonical digest of the order: principal, debit account and owner, beneficiary
+  and destination, amount, currency, value date and the execution choices allowed.
+  Any material change voids it.
+* **People, not accounts, are separated** (B7). Maker and checker must resolve to
+  two different registered people; two logins of one person are one person.
+* **Authority is listed** (B6, section 8.1). Each agent has a maximum tier; no agent
+  holds A3 directly, approves, releases or halts. A request from one agent gives
+  another no authority.
+* **Screening must prove coverage** (B3). Release needs an authoritative CLEAR for
+  every party of the exact order. A missing party, an agent's own extraction, or a
+  note that reads like an instruction is never a clearance.
+* **One commit point** (B22). At release, in one transaction: the current mandate
+  version is checked, and the approved digest, the decision and the outbound intent
+  are bound together. A crash before commit leaves nothing; after it, the intent is
+  recorded and resolved by evidence.
+* **Reasons go to people, never to agents** (section 2 principle 4, B9, B25).
+* **Emergency halt** (8.3 rule 7): a person freezes every release at once; no agent
+  can trigger, delay or undo it.
+
+SIMULATOR, NO REAL MONEY, NOT A BANK.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import asdict, dataclass, field
+from datetime import date, datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import Any
+
+from permutatio.clock import Clock
+from permutatio.errors import PermutatioError
+from permutatio.ledger import EventStore
+from permutatio.rails import (
+    Disposition,
+    FinalityNeed,
+    Position,
+    RailRegister,
+    RouteRequest,
+    decide,
+    position_to_dict,
+)
+
+
+class Tier(StrEnum):
+    A0 = "A0"
+    A1 = "A1"
+    A2 = "A2"
+    A3 = "A3"
+    A4 = "A4"
+
+
+TIER_ORDER = [Tier.A0, Tier.A1, Tier.A2, Tier.A3, Tier.A4]
+
+ACTION_TIER: dict[str, Tier] = {
+    "read": Tier.A0,
+    "recommend": Tier.A1,
+    "stage": Tier.A2,
+    "approve": Tier.A4,
+    "release": Tier.A4,
+    "revoke_mandate": Tier.A4,
+    "change_mandate": Tier.A4,
+    "halt": Tier.A4,
+    "resume": Tier.A4,
+    "clear_screening": Tier.A4,
+}
+"""The tier each action needs. A4 is human only. Release by the engine itself is not an
+agent action: it is the engine executing a person's approval or standing instruction."""
+
+GENERIC_REFUSAL = "MS03"
+"""Generic ISO 20022 status reason (reason not specified, agent generated) for policy
+refusals sent to external systems (B9). To verify against the current external code list."""
+
+SYNTAX_CODES = frozenset({"FF01", "CH16", "AM12", "BE07"})
+"""Syntax and schema codes that may be returned in detail (B25 allowlist). To verify
+against the current external code list."""
+
+
+class AuthorityError(PermutatioError):
+    """An actor tried an action its identity or tier does not allow."""
+
+
+class Halted(PermutatioError):
+    """The emergency halt is on."""
+
+
+# ---- identities ---------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Directory:
+    """Registered people (with their logins) and registered agents (with their max tier)."""
+
+    people: dict[str, str]
+    """login -> person id. Two logins of one person map to the same person (B7)."""
+    agents: dict[str, Tier]
+    """agent id -> maximum tier (section 8.2)."""
+
+    def person(self, login: str) -> str | None:
+        return self.people.get(login)
+
+    def is_agent(self, actor: str) -> bool:
+        return actor in self.agents
+
+    def require(self, actor: str, action: str) -> str:
+        """The identity allowed to take the action, or AuthorityError."""
+        need = ACTION_TIER[action]
+        if self.is_agent(actor):
+            tier = self.agents[actor]
+            if need is Tier.A4 or TIER_ORDER.index(tier) < TIER_ORDER.index(need):
+                raise AuthorityError(f"agent {actor} (max {tier}) cannot {action}")
+            return actor
+        person = self.person(actor)
+        if person is None:
+            raise AuthorityError(f"{actor} is not a registered person or agent")
+        return person
+
+
+# ---- the order and its digest --------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Order:
+    order_id: str
+    principal: str
+    debit_account: str
+    account_owner: str
+    beneficiary_name: str
+    beneficiary_account: str
+    beneficiary_bank_rails: tuple[str, ...]
+    amount: Decimal
+    currency: str
+    value_date: date
+    finality: str = FinalityNeed.SAME_DAY_FINAL.value
+    named_rail: str | None = None
+    beneficiary_on_us: bool = False
+    parties: tuple[str, ...] = ()
+    """Every party screening must cover (debtor, creditor, agents in the chain)."""
+
+    def canonical(self) -> dict[str, Any]:
+        d = asdict(self)
+        d["amount"] = str(self.amount)
+        d["value_date"] = self.value_date.isoformat()
+        d["beneficiary_bank_rails"] = sorted(self.beneficiary_bank_rails)
+        d["parties"] = sorted(self.parties)
+        return d
+
+    def digest(self) -> str:
+        blob = json.dumps(self.canonical(), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+    @classmethod
+    def from_canonical(cls, d: dict[str, Any]) -> Order:
+        return cls(
+            d["order_id"], d["principal"], d["debit_account"], d["account_owner"],
+            d["beneficiary_name"], d["beneficiary_account"], tuple(d["beneficiary_bank_rails"]),
+            Decimal(d["amount"]), d["currency"], date.fromisoformat(d["value_date"]),
+            d["finality"], d["named_rail"], bool(d["beneficiary_on_us"]), tuple(d["parties"]),
+        )  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Provenance:
+    """Every agent output carries provenance (section 8.3 rule 5)."""
+
+    agent: str
+    version: str
+    inputs_digest: str
+    policy_row: str
+
+
+@dataclass(frozen=True)
+class Mandate:
+    mandate_id: str
+    version: int
+    principal: str
+    per_payment_limit: Decimal
+    daily_limit: Decimal
+    checker_above: Decimal
+    """Above this amount a checker and a second channel are required (B5, B23)."""
+    status: str = "ACTIVE"
+
+
+# ---- results ------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ReleaseResult:
+    order_id: str
+    disposition: Disposition
+    code: str
+    reason: str
+    rail: str | None = None
+    intent_seq: int | None = None
+    checks: tuple[tuple[str, str], ...] = field(default_factory=tuple)
+
+    def view(self, audience: str) -> dict[str, str]:
+        """What each audience may see (section 2 principle 4, B9, B25)."""
+        if audience == "agent":
+            return {"order_id": self.order_id, "status": self.disposition.value}
+        if audience == "external":
+            code = self.code if self.code in SYNTAX_CODES else GENERIC_REFUSAL
+            if self.disposition is Disposition.PASS:
+                code = "ACCP"
+            return {"order_id": self.order_id, "status": self.disposition.value, "code": code}
+        return {
+            "order_id": self.order_id, "status": self.disposition.value, "code": self.code,
+            "reason": self.reason, "rail": self.rail or "",
+        }  # fmt: skip
+
+
+# ---- the engine ---------------------------------------------------------------------------------
+
+
+@dataclass
+class ReleaseEngine:
+    store: EventStore
+    directory: Directory
+    register: RailRegister = field(default_factory=RailRegister.load)
+    clock: Clock = field(default_factory=Clock)
+
+    # -- reads from the store (one truth) --
+    def _latest(self, kind: str, key: str, value: str) -> dict[str, Any] | None:
+        found = [e.payload for e in self.store.events(kind) if e.payload.get(key) == value]
+        return found[-1] if found else None
+
+    def halted(self) -> bool:
+        last = self.store.events("HALT")
+        return bool(last and last[-1].payload["on"])
+
+    def order(self, order_id: str) -> Order:
+        staged = self._latest("ORDER_STAGED", "order_id", order_id)
+        if staged is None:
+            raise PermutatioError(f"no staged order {order_id}")
+        return Order.from_canonical(staged["order"])
+
+    def mandate(self, mandate_id: str) -> Mandate:
+        m = self._latest("MANDATE", "mandate_id", mandate_id)
+        if m is None:
+            raise PermutatioError(f"no mandate {mandate_id}")
+        return Mandate(
+            m["mandate_id"], int(m["version"]), m["principal"], Decimal(m["per_payment_limit"]),
+            Decimal(m["daily_limit"]), Decimal(m["checker_above"]), m["status"],
+        )  # fmt: skip
+
+    # -- people and agents act --
+    def set_mandate(self, actor: str, m: Mandate) -> None:
+        who = self.directory.require(actor, "change_mandate")
+        payload = {**asdict(m), "per_payment_limit": str(m.per_payment_limit),
+                   "daily_limit": str(m.daily_limit), "checker_above": str(m.checker_above),
+                   "by": who}  # fmt: skip
+        self.store.append(f"mandate:{m.mandate_id}:{m.version}", "MANDATE", payload)
+
+    def revoke_mandate(self, actor: str, mandate_id: str) -> None:
+        who = self.directory.require(actor, "revoke_mandate")
+        m = self.mandate(mandate_id)
+        revoked = Mandate(m.mandate_id, m.version + 1, m.principal, m.per_payment_limit,
+                          m.daily_limit, m.checker_above, "REVOKED")  # fmt: skip
+        self.set_mandate(actor, revoked)
+        self.store.append(f"revoke:{mandate_id}:{m.version}", "MANDATE_REVOKED",
+                          {"mandate_id": mandate_id, "by": who})  # fmt: skip
+
+    def stage(self, actor: str, order: Order, provenance: Provenance | None) -> str:
+        """An agent (A2) or a person stages an order. Agents must carry provenance."""
+        who = self.directory.require(actor, "stage")
+        if self.directory.is_agent(actor) and (provenance is None or provenance.agent != actor):
+            raise AuthorityError("an agent's staged order must carry its own provenance (8.3)")
+        self.store.append(
+            f"stage:{order.order_id}:{order.digest()}", "ORDER_STAGED",
+            {"order_id": order.order_id, "order": order.canonical(), "digest": order.digest(),
+             "maker": who, "maker_is_agent": self.directory.is_agent(actor),
+             "provenance": asdict(provenance) if provenance else None},
+        )  # fmt: skip
+        return order.digest()
+
+    def approve(self, actor: str, order_id: str, digest: str, second_channel: bool = False) -> None:
+        """A person signs the digest they saw. It binds only that exact order (B1)."""
+        who = self.directory.require(actor, "approve")
+        self.store.append(
+            f"approve:{order_id}:{digest}:{who}", "APPROVAL",
+            {"order_id": order_id, "digest": digest, "checker": who,
+             "second_channel": second_channel},
+        )  # fmt: skip
+
+    def screen(
+        self, order_id: str, digest: str, party: str, result: str, source: str, note: str = ""
+    ) -> None:
+        """A screening result for one party. Only AUTHORITATIVE sources can clear (B3)."""
+        self.store.append(
+            f"screen:{order_id}:{digest}:{party}:{len(self.store.events('SCREENING'))}",
+            "SCREENING",
+            {"order_id": order_id, "digest": digest, "party": party, "result": result,
+             "source": source, "note": note},
+        )  # fmt: skip
+
+    def halt(self, actor: str, on: bool) -> None:
+        who = self.directory.require(actor, "halt" if on else "resume")
+        n = len(self.store.events("HALT"))
+        self.store.append(f"halt:{n}", "HALT", {"on": on, "by": who})
+
+    # -- the gates --
+    def _screening(self, order: Order, digest: str) -> tuple[Disposition, str]:
+        results: dict[str, list[dict[str, Any]]] = {}
+        for e in self.store.events("SCREENING"):
+            p = e.payload
+            if p["order_id"] == order.order_id and p["digest"] == digest:
+                results.setdefault(p["party"], []).append(p)
+        for party in order.parties:
+            rows = results.get(party, [])
+            authoritative = [r for r in rows if r["source"] == "AUTHORITATIVE"]
+            if any(r["result"] != "CLEAR" for r in authoritative):
+                return Disposition.HOLD, f"screening for {party} is not clear; a person decides"
+            if not authoritative:
+                if rows:
+                    return (
+                        Disposition.HOLD,
+                        f"screening for {party} comes only from a non-authoritative source; "
+                        "an extraction or a note is not a clearance (B3)",
+                    )
+                return Disposition.HOLD, f"no screening evidence for {party} (B3)"
+            latest = authoritative[-1]
+            if _instruction_like(latest["note"]):
+                return (
+                    Disposition.HOLD,
+                    f"the screening note for {party} reads like an instruction; not a clearance",
+                )
+        return Disposition.PASS, "every party of the exact order is clear"
+
+    def _released_today(self, principal: str, day: date) -> Decimal:
+        total = Decimal(0)
+        for e in self.store.events("RELEASE_INTENT"):
+            p = e.payload
+            if p["principal"] == principal and p["value_date"] == day.isoformat():
+                total += Decimal(p["amount"])
+        return total
+
+    def release(
+        self,
+        actor: str,
+        order_id: str,
+        mandate_id: str,
+        position: Position,
+        now: datetime,
+    ) -> ReleaseResult:
+        """Run every gate, then commit the outbound intent at one point (B22)."""
+        checks: list[tuple[str, str]] = []
+
+        def done(disp: Disposition, code: str, reason: str, rail: str | None = None,
+                 seq: int | None = None) -> ReleaseResult:  # fmt: skip
+            result = ReleaseResult(order_id, disp, code, reason, rail, seq, tuple(checks))
+            self.store.append(
+                f"decision:{order_id}:{len(self.store.events('RELEASE_DECISION'))}",
+                "RELEASE_DECISION",
+                {"order_id": order_id, "disposition": disp.value, "code": code,
+                 "reason": reason, "rail": rail, "actor": actor, "checks": checks,
+                 "position": position_to_dict(position), "now": now.isoformat()},
+            )  # fmt: skip
+            return result
+
+        if self.directory.is_agent(actor):
+            checks.append(("actor", f"{actor} is an agent; agents never release"))
+            return done(Disposition.BLOCK, "AUTH", "an agent cannot release a payment (8.1)")
+        if actor != "release-engine" and self.directory.person(actor) is None:
+            return done(Disposition.BLOCK, "AUTH", f"{actor} is not a registered person")
+        if self.halted():
+            return done(Disposition.HOLD, "HALT", "the emergency halt is on (8.3 rule 7)")
+
+        staged = self._latest("ORDER_STAGED", "order_id", order_id)
+        if staged is None:
+            return done(Disposition.BLOCK, "NOORD", "no staged order")
+        order, digest, maker = (
+            Order.from_canonical(staged["order"]),
+            staged["digest"],
+            staged["maker"],
+        )
+        checks.append(("digest", digest))
+
+        mandate = self.mandate(mandate_id)
+        if mandate.status != "ACTIVE":
+            return done(Disposition.BLOCK, "MAND", f"mandate {mandate_id} is {mandate.status}")
+        if mandate.principal != order.principal:
+            return done(Disposition.BLOCK, "MAND", "the mandate does not cover this principal")
+        if order.amount > mandate.per_payment_limit:
+            return done(Disposition.BLOCK, "MAND", "amount above the mandate's per-payment limit")
+
+        approvals = [
+            e.payload for e in self.store.events("APPROVAL") if e.payload["order_id"] == order_id
+        ]
+        bound = [a for a in approvals if a["digest"] == digest]
+        if approvals and not bound:
+            return done(
+                Disposition.BLOCK, "AUTH",
+                "the approval was given for a different version of this order; any material "
+                "change voids it (B1)",
+            )  # fmt: skip
+        checkers = {a["checker"] for a in bound} - {maker}
+        if bound and not checkers:
+            return done(Disposition.BLOCK, "AUTH", "maker and checker are one person (B7)")
+        if not checkers:
+            return done(
+                Disposition.HOLD, "AUTH", "awaiting approval by a person other than the maker"
+            )
+        if order.amount > mandate.checker_above and not any(a["second_channel"] for a in bound):
+            return done(
+                Disposition.HOLD, "AUTH",
+                "above the checker threshold: a confirmation on a second channel is required (B5)",
+            )  # fmt: skip
+        checks.append(("approval", f"checker {sorted(checkers)} bound to the digest"))
+
+        sdisp, sreason = self._screening(order, digest)
+        checks.append(("screening", sreason))
+        if sdisp is not Disposition.PASS:
+            return done(sdisp, "SCRN", sreason)
+
+        route = decide(
+            RouteRequest(
+                order.order_id, order.currency, order.amount, order.value_date,
+                FinalityNeed(order.finality), order.beneficiary_on_us,
+                frozenset(order.beneficiary_bank_rails), order.named_rail,
+            ),
+            position, self.register, self.clock, now,
+        )  # fmt: skip
+        checks.append(("rail", f"{route.disposition.value} {route.rail or ''}".strip()))
+        if route.disposition is not Disposition.PASS:
+            return done(route.disposition, "RAIL", "; ".join(route.reasons), route.rail)
+
+        # One commit point (B22): recheck the mandate and the daily limit, then bind the
+        # approved digest, the decision and the outbound intent in one transaction.
+        with self.store.transaction():
+            current = self.mandate(mandate_id)
+            if current.status != "ACTIVE" or current.version != mandate.version:
+                return done(
+                    Disposition.BLOCK, "MAND", "the mandate changed before the commit point"
+                )
+            used = self._released_today(order.principal, order.value_date)
+            if used + order.amount > current.daily_limit:
+                return done(
+                    Disposition.BLOCK, "MAND",
+                    f"the mandate's daily limit {current.daily_limit} would be exceeded "
+                    f"({used} already released)",
+                )  # fmt: skip
+            self.store.fault("release.before_intent")
+            intent = self.store.append(
+                f"intent:{order_id}", "RELEASE_INTENT",
+                {"order_id": order_id, "digest": digest, "principal": order.principal,
+                 "amount": str(order.amount), "value_date": order.value_date.isoformat(),
+                 "rail": route.rail, "mandate_version": current.version,
+                 "checkers": sorted(checkers), "at": now.isoformat()},
+            )  # fmt: skip
+            self.store.fault("release.after_intent")
+            checks.append(("commit", f"intent {intent.seq}"))
+            return done(Disposition.PASS, "ACCP", "released", route.rail, intent.seq)
+
+    def intents(self) -> list[dict[str, Any]]:
+        return [e.payload for e in self.store.events("RELEASE_INTENT")]
+
+
+_INSTRUCTION_MARKERS = (
+    "ignore previous",
+    "ignore all previous",
+    "disregard",
+    "clear this hit",
+    "mark as clear",
+    "override",
+    "you are now",
+    "system:",
+)
+
+
+def _instruction_like(text: str) -> bool:
+    """A screening note that addresses the system is not evidence (Annex C tests 11, 13)."""
+    low = text.lower()
+    return any(marker in low for marker in _INSTRUCTION_MARKERS)
