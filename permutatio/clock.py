@@ -132,7 +132,7 @@ class Clock:
             return LegResult(leg.window_id, LegStatus.UNRESOLVED, "unknown window", None)
         if window.status == "DISABLED":
             return LegResult(window.id, LegStatus.DISABLED, "window is disabled", None)
-        if window.status not in ("SOURCED", "SYNTHETIC"):
+        if window.status not in ("SOURCED", "SYNTHETIC", "POLICY"):
             return LegResult(window.id, LegStatus.UNRESOLVED, f"window is {window.status}", None)
         tz = ZoneInfo(window.tz)
         local_today = now_utc.astimezone(tz).date()

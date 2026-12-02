@@ -54,7 +54,7 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 - No intraday credit facility logic: the account type exists, but nothing yet counts a facility as available.
 - Route deadline checks return the calendar versions they used, but no route decision is recorded yet. That arrives with the release engine.
 - JPY and CHF exist only as disabled placeholders. Any leg in either currency refuses the whole route.
-- Most rail cut-off times are labelled `SYNTHETIC` simulator assumptions, and EURO1 is `UNVERIFIED` (so it resolves to UNRESOLVED). They must be verified before anyone relies on them.
+- Rail hours are traced in [RAIL-HOURS](docs/reference/RAIL-HOURS.md). Fedwire, FedNow, RTP, TIPS and CHAPS are sourced from their operators; T2, CHIPS, ACH, SEPA credit transfer, Bacs, Faster Payments and CLS are still labelled `SYNTHETIC` assumptions, and EURO1 is `UNVERIFIED` (so it resolves to UNRESOLVED). Only on-us transfers (book or tokenized) are open 24 hours at any value, by the bank's own policy.
 
 ## Architecture
 
@@ -137,6 +137,7 @@ tests/               one folder per build order (see tests/README.md)
 ui/                  ATRIUM and PRAETORIUM, Columbia palette tokens, engine snapshot
 docs/governance/     charter and build orders
 docs/decisions/      architecture decision records
+docs/reference/      RAIL-HOURS: sourced operating hours for every rail
 scripts/
   check_no_dashes.py house rule: no en or em dashes in any tracked text file
   export_snapshot.py runs the engine and writes the screen snapshot
