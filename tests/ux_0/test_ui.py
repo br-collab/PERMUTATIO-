@@ -16,7 +16,7 @@ import pytest
 
 from permutatio import SIMULATOR_MARKER
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / "ui"
 PAGES = [UI / "atrium.html", UI / "praetorium.html"]
 UI_FILES = [p for p in UI.rglob("*") if p.suffix in {".html", ".css", ".js"}]
