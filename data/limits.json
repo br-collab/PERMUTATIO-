@@ -1,0 +1,25 @@
+{
+  "version": "E3-G2-2026-12-01",
+  "effective_from": "2026-12-01",
+  "source_type": "internal_policy",
+  "note": "Charter Annex E3 and G2, approved by Bill on 1 Dec 2026. Internal risk appetite (category P), not legal thresholds. All amounts are USD equivalent.",
+  "segments": {
+    "RETAIL":        {"per_payment_ceiling_usd": "50000.00",     "group_outstanding_limit_usd": "100000.00",     "unattended_release_enabled": true},
+    "COMMERCIAL":    {"per_payment_ceiling_usd": "500000.00",    "group_outstanding_limit_usd": "1000000.00",    "unattended_release_enabled": true},
+    "LMNC":          {"per_payment_ceiling_usd": "20000000.00",  "group_outstanding_limit_usd": "40000000.00",   "unattended_release_enabled": true},
+    "INSTITUTIONAL": {"per_payment_ceiling_usd": "200000000.00", "group_outstanding_limit_usd": "200000000.00",  "unattended_release_enabled": false,
+                      "disabled_reason": "Rule B21: Institutional unattended release stays off in PERMUTATIO-0; the checks are built and tested, the switch is off."}
+  },
+  "platform": {
+    "unattended_in_flight_cap_usd": "1000000000.00",
+    "intraday_liquidity_share": "0.25"
+  },
+  "aggregation": {
+    "window_hours": 24,
+    "keys": ["beneficiary", "underlying_debtor_and_creditor", "obligation", "batch"]
+  },
+  "conversion": {
+    "max_rate_age_minutes": 15,
+    "rounding": "CEILING"
+  }
+}

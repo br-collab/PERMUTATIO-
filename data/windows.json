@@ -1,0 +1,31 @@
+{
+  "version": "WIN-2026-12-01",
+  "effective_from": "2026-12-01",
+  "note": "Operating windows and cut-offs. SYNTHETIC entries are labelled simulator assumptions drawn from public descriptions and must be verified before any real use. UNVERIFIED and DISABLED entries make a route UNRESOLVED or refused (fail closed).",
+  "windows": [
+    {"id": "FEDWIRE_FUNDS",  "currency": "USD", "calendars": ["USD_FED"],    "tz": "America/New_York", "cutoff": "18:00", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "CHIPS",          "currency": "USD", "calendars": ["USD_FED"],    "tz": "America/New_York", "cutoff": "17:00", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "ACH",            "currency": "USD", "calendars": ["USD_FED"],    "tz": "America/New_York", "cutoff": "16:45", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "FEDNOW",         "currency": "USD", "calendars": [],             "tz": "America/New_York", "cutoff": null,    "always_open": true,  "status": "SYNTHETIC"},
+    {"id": "RTP",            "currency": "USD", "calendars": [],             "tz": "America/New_York", "cutoff": null,    "always_open": true,  "status": "SYNTHETIC"},
+    {"id": "T2",             "currency": "EUR", "calendars": ["EUR_TARGET"], "tz": "Europe/Berlin",    "cutoff": "17:00", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "SEPA_SCT",       "currency": "EUR", "calendars": ["EUR_TARGET"], "tz": "Europe/Berlin",    "cutoff": "16:00", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "SEPA_INST",      "currency": "EUR", "calendars": [],             "tz": "Europe/Berlin",    "cutoff": null,    "always_open": true,  "status": "SYNTHETIC"},
+    {"id": "EURO1",          "currency": "EUR", "calendars": ["EUR_TARGET"], "tz": "Europe/Berlin",    "cutoff": null,    "always_open": false, "status": "UNVERIFIED"},
+    {"id": "CHAPS",          "currency": "GBP", "calendars": ["GBP_UK"],     "tz": "Europe/London",    "cutoff": "17:40", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "FASTER_PAYMENTS","currency": "GBP", "calendars": [],             "tz": "Europe/London",    "cutoff": null,    "always_open": true,  "status": "SYNTHETIC"},
+    {"id": "BACS",           "currency": "GBP", "calendars": ["GBP_UK"],     "tz": "Europe/London",    "cutoff": "16:00", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "BOJ_NET",        "currency": "JPY", "calendars": ["JPY_JP"],     "tz": "Asia/Tokyo",       "cutoff": null,    "always_open": false, "status": "DISABLED"},
+    {"id": "ZENGIN",         "currency": "JPY", "calendars": ["JPY_JP"],     "tz": "Asia/Tokyo",       "cutoff": null,    "always_open": false, "status": "DISABLED"},
+    {"id": "SIC",            "currency": "CHF", "calendars": ["CHF_CH"],     "tz": "Europe/Zurich",    "cutoff": null,    "always_open": false, "status": "DISABLED"},
+    {"id": "CLS_PAYIN_USD_EUR", "currency": "USD/EUR", "calendars": ["USD_FED", "EUR_TARGET"], "tz": "Europe/Berlin", "cutoff": "10:00", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "CLS_PAYIN_USD_GBP", "currency": "USD/GBP", "calendars": ["USD_FED", "GBP_UK"],     "tz": "Europe/Berlin", "cutoff": "10:00", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "CLS_PAYIN_EUR_GBP", "currency": "EUR/GBP", "calendars": ["EUR_TARGET", "GBP_UK"],  "tz": "Europe/Berlin", "cutoff": "10:00", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "FUND_DEALING_USD_GOV", "currency": "USD", "calendars": ["USD_FED"],    "tz": "America/New_York", "cutoff": "17:00", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "FUND_DEALING_EUR_LIQ", "currency": "EUR", "calendars": ["EUR_TARGET"], "tz": "Europe/Dublin",    "cutoff": "13:00", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "FUND_DEALING_GBP_LIQ", "currency": "GBP", "calendars": ["GBP_UK"],     "tz": "Europe/Dublin",    "cutoff": "13:00", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "CLIENT_CUTOFF_USD", "currency": "USD", "calendars": ["USD_FED"],    "tz": "America/New_York", "cutoff": "17:30", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "CLIENT_CUTOFF_EUR", "currency": "EUR", "calendars": ["EUR_TARGET"], "tz": "Europe/Berlin",    "cutoff": "16:30", "always_open": false, "status": "SYNTHETIC"},
+    {"id": "CLIENT_CUTOFF_GBP", "currency": "GBP", "calendars": ["GBP_UK"],     "tz": "Europe/London",    "cutoff": "17:00", "always_open": false, "status": "SYNTHETIC"}
+  ]
+}

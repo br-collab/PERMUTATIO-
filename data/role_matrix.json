@@ -1,0 +1,33 @@
+{
+  "version": "G1-2026-12-01",
+  "effective_from": "2026-12-01",
+  "source_type": "internal_policy",
+  "note": "Charter Annex G1 and rule B28. A product and corridor not listed, or listed with status DISABLED, is disabled. Any leg in a disabled currency disables the whole route.",
+  "rows": [
+    {"product": "ACCOUNT_AND_PAYMENTS", "corridor": "USD", "segments": ["COMMERCIAL", "LMNC", "INSTITUTIONAL", "RETAIL"], "status": "ENABLED",
+     "roles": {"contracting_entity": "TB-NA", "deposit_debtor": "TB-NA", "settlement_participant": "TB-NA", "ledger_operator": "TB-NA"}},
+    {"product": "TOKENIZED_DEPOSIT", "corridor": "USD", "segments": ["COMMERCIAL", "LMNC", "INSTITUTIONAL"], "status": "ENABLED",
+     "roles": {"contracting_entity": "TB-NA", "deposit_debtor": "TB-NA", "settlement_participant": "TB-NA", "ledger_operator": "TB-NA"},
+     "condition": "Only where the token is a verified deposit claim with booking and redemption terms (rule B28)"},
+    {"product": "ACCOUNT_AND_PAYMENTS", "corridor": "EUR", "segments": ["COMMERCIAL", "LMNC", "INSTITUTIONAL", "RETAIL"], "status": "ENABLED",
+     "roles": {"contracting_entity": "TB-EU", "deposit_debtor": "TB-EU", "settlement_participant": "TB-EU", "ledger_operator": "TB-EU"}},
+    {"product": "ACCOUNT_AND_PAYMENTS", "corridor": "GBP", "segments": ["COMMERCIAL", "LMNC", "INSTITUTIONAL", "RETAIL"], "status": "ENABLED",
+     "roles": {"contracting_entity": "TB-UK", "deposit_debtor": "TB-UK", "settlement_participant": "TB-UK", "ledger_operator": "TB-UK"}},
+    {"product": "CROSS_CURRENCY_PAYMENT", "corridor": "ENABLED_PAIR", "segments": ["COMMERCIAL", "LMNC", "INSTITUTIONAL"], "status": "ENABLED",
+     "roles": {"contracting_entity": "DEBIT_ACCOUNT_ENTITY", "deposit_debtor": "DEBIT_ACCOUNT_ENTITY", "fx_counterparty": "DEBIT_ACCOUNT_ENTITY", "settlement_participant": "DEBIT_ENTITY_AND_DESTINATION_ENTITY", "ledger_operator": "BOTH"}},
+    {"product": "FUND_SWEEP_USD_GOVERNMENT", "corridor": "USD", "segments": ["COMMERCIAL", "LMNC", "INSTITUTIONAL"], "status": "ENABLED",
+     "roles": {"contracting_entity": "TB-NA", "distributor": "TB-NA", "fund_manager": "TAM-US", "custodian_or_depositary": "SDL", "register_operator": "TFS", "settlement_participant": "TB-NA"}},
+    {"product": "FUND_SWEEP_USD_GOVERNMENT", "corridor": "USD", "segments": ["RETAIL"], "status": "DISABLED",
+     "disabled_reason": "Decision D15 open"},
+    {"product": "FUND_SWEEP_EUR_LIQUIDITY", "corridor": "EUR", "segments": ["COMMERCIAL", "LMNC", "INSTITUTIONAL"], "status": "ENABLED",
+     "roles": {"contracting_entity": "TB-EU", "distributor": "TB-EU", "fund_manager": "TAM-IE", "custodian_or_depositary": "SDL", "register_operator": "TFS", "settlement_participant": "TB-EU"}},
+    {"product": "FUND_SWEEP_GBP_LIQUIDITY", "corridor": "GBP", "segments": ["COMMERCIAL", "LMNC", "INSTITUTIONAL"], "status": "ENABLED",
+     "roles": {"contracting_entity": "TB-UK", "distributor": "TB-UK", "fund_manager": "TAM-IE", "custodian_or_depositary": "SDL", "register_operator": "TFS", "settlement_participant": "TB-UK"}},
+    {"product": "CORRESPONDENT_VOSTRO", "corridor": "USD", "segments": ["INSTITUTIONAL"], "status": "ENABLED",
+     "roles": {"contracting_entity": "TB-NA", "deposit_debtor": "TB-NA", "settlement_participant": "TB-NA", "ledger_operator": "TB-NA"}},
+    {"product": "CORRESPONDENT_VOSTRO", "corridor": "EUR", "segments": ["INSTITUTIONAL"], "status": "ENABLED",
+     "roles": {"contracting_entity": "TB-EU", "deposit_debtor": "TB-EU", "settlement_participant": "TB-EU", "ledger_operator": "TB-EU"}},
+    {"product": "CORRESPONDENT_VOSTRO", "corridor": "GBP", "segments": ["INSTITUTIONAL"], "status": "ENABLED",
+     "roles": {"contracting_entity": "TB-UK", "deposit_debtor": "TB-UK", "settlement_participant": "TB-UK", "ledger_operator": "TB-UK"}}
+  ]
+}
