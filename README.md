@@ -136,6 +136,7 @@ tests/               one folder per build order (see tests/README.md)
   fixtures/          synthetic sample messages (from PERMUTATIO-1)
 ui/                  ATRIUM and PRAETORIUM, Columbia palette tokens, engine snapshot
 docs/governance/     charter and build orders
+docs/decisions/      architecture decision records
 scripts/
   check_no_dashes.py house rule: no en or em dashes in any tracked text file
   export_snapshot.py runs the engine and writes the screen snapshot
@@ -190,6 +191,10 @@ Continuous integration runs all of the above on every pull request.
 | [ORDER PERMUTATIO-0 v0.1](docs/governance/ORDER-PERMUTATIO-0-v0_1.md) | The books, the accounts and the clock (built) |
 | [ORDER PERMUTATIO-UX-0 v0.2](docs/governance/ORDER-PERMUTATIO-UX-0-v0_2.md) | ATRIUM and PRAETORIUM: names, Columbia palette, guardrails, must-fail tests (Phase A built) |
 | [ORDER PERMUTATIO-1 v0.2](docs/governance/ORDER-PERMUTATIO-1-v0_2.md) | The messages: ISO 20022 lifecycle, settlement postings, statements (issued, not built) |
+
+### Where it runs
+
+PERMUTATIO runs from GitHub: scheduled and manually dispatched GitHub Actions jobs run the simulator and record results, while builds happen outside the runtime in build sessions and land by pull request. There is no separate hosting platform. See [ADR-001](docs/decisions/ADR-001-Run-From-GitHub.md) for the rules this creates (event log as text, guards against dropped schedules, daily reconciliation that turns red, two-person actions from two different GitHub accounts).
 
 ### How work moves
 
