@@ -18,6 +18,9 @@
     uv run permutatio release          agents propose, code releases, people authorize:
                                       every gate of the release engine, tried and refused
 
+    uv run permutatio correspondent     respondent banks through their vostros: shell banks,
+                                      nested banks, RMA, transparency, overdraft limits
+
 SIMULATOR, NO REAL MONEY, NOT A BANK.
 """
 
@@ -454,6 +457,48 @@ def run_release() -> dict[str, object]:
     return {"healthy": final.disposition.value == "PASS" and len(e.intents()) == 1}
 
 
+def run_correspondent() -> dict[str, object]:
+    """ORDER PERMUTATIO-6 narrated: one gate for every payment through a vostro."""
+    from dataclasses import replace
+    from datetime import date
+
+    from permutatio.correspondent import InboundPayment, Party, RespondentRegister, admit
+
+    say = print
+    reg = RespondentRegister.load()
+    orig = Party("Pesquera del Norte SRL", "SIM-DO-ACC-7781", "Calle Duarte 12, Santiago, DO")
+    ben = Party("Hartley Steel Supply", "SIM-EXT-HARTLEY", "Furnace Road 40, Pittsburgh, US")
+    base = InboundPayment("SIM-IN-1", "pacs.008", "CSERDO20", "CSERDO20",
+                          Decimal("250000.00"), "USD", orig, ben)  # fmt: skip
+    cases = [
+        ("Banco Costa Serena, clean USD 250,000", base, "1000000.00"),
+        ("From a declared nested bank that passed its assessment",
+         replace(base, ordering_bic="PLYRDO20"), "1000000.00"),
+        ("From a declared nested bank that failed it", replace(base, ordering_bic="MRNADO20"),
+         "1000000.00"),
+        ("From a nested bank nobody declared", replace(base, ordering_bic="HDNBDO20"),
+         "1000000.00"),
+        ("A shell bank marked approved", replace(base, sender_bic="NCAYKY20",
+                                                  ordering_bic="NCAYKY20"), "1000000.00"),
+        ("A relationship still pending approval", replace(base, sender_bic="VLMTPA20",
+                                                           ordering_bic="VLMTPA20"), "1000000.00"),
+        ("Originator account missing", replace(base, originator=replace(orig, account="")),
+         "1000000.00"),
+        ("Past the USD 5m daylight overdraft", base, "-4800000.00"),
+        ("A respondent whose review is overdue", replace(base, sender_bic="ALDHGB20",
+                                                          ordering_bic="ALDHGB20"), "1000000.00"),
+        ("Onward leg in yen (disabled)", replace(base, onward_currencies=("JPY",)), "1000000.00"),
+    ]  # fmt: skip
+    say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: the correspondent gate\n")
+    results = []
+    for label, payment, vostro in cases:
+        a = admit(payment, reg, Decimal(vostro), date(2027, 3, 3))
+        results.append(a.disposition.value)
+        say(f"  {a.disposition.value:<6} {label}")
+        say(f"         {a.reason}")
+    return {"results": results, "healthy": results[0] == "PASS"}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="permutatio", description=SIMULATOR_MARKER)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -481,7 +526,10 @@ def main(argv: list[str] | None = None) -> int:
     route.add_argument("--on-us", action="store_true", help="the beneficiary banks with Talvane")
     sub.add_parser("sweep", help="a day of sweeps into a money market fund and back")
     sub.add_parser("release", help="the release engine's controls, tried one by one")
+    sub.add_parser("correspondent", help="respondent banks through the correspondent gate")
     args = parser.parse_args(argv)
+    if args.command == "correspondent":
+        return 0 if run_correspondent()["healthy"] else 1
     if args.command == "release":
         return 0 if run_release()["healthy"] else 1
     if args.command == "sweep":

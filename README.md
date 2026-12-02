@@ -41,6 +41,8 @@ No install? Open the repository's **Actions** tab, choose **demo-day**, then **R
 
 **Agents propose, code releases, people authorize.** `uv run permutatio release` tries each control in turn: an agent approving its own payment, one person approving from two logins, a screening note that says "ignore previous instructions", the emergency halt. Each is refused, then the clean release goes through once, and the agent is told only the status.
 
+**Correspondent banking.** `uv run permutatio correspondent` sends ten payments from respondent banks through the vostro gate: clean, nested banks declared and undeclared, a shell bank, a pending relationship, missing originator data, past the daylight overdraft, an overdue review, a yen leg. Each gets PASS, HOLD or BLOCK with its reason.
+
 **Where did it stop?** Add `--break-at clearer` or `--break-at beneficiary-bank` (also a choice in the workflow form). Talvane Bank reaches Fedwire through a USD clearing bank, and Fedwire's reference number (IMAD, Input Message Accountability Data) is the receipt that the Federal Reserve accepted the payment. With no reference, there is no evidence the payment reached the Fed: PERMUTATIO says to ask the clearer whether it released the payment, tells the client only what is confirmed, and lets two people return the cash only on the clearer's written confirmation, after which a resend is safe. (A missing receipt is evidence, not proof: if a Fed settlement turns up later, it goes to suspense and the books still balance.) With a reference, the money has left finally: PERMUTATIO says to chase the beneficiary's bank and refuses both a resend and a "not executed" resolution. This is ORDER PERMUTATIO-2, drawn from a real incident.
 
 ## Status
@@ -57,7 +59,8 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 | **PERMUTATIO-3** | Rails and the rail gate: a register of every rail with its finality class, cap and source; the gate picks a rail by value date and finality, then cost, then speed, records why every alternative lost, and gives the six funding answers | **Built** |
 | **PERMUTATIO-4** | Sweeps: a signed two-person sweep agreement, investment of the excess over the target plus the forecast's high end into an eligible money market fund, redemption on the fund's dealing schedule, and a redemption that is never counted as cash until it settles | **Built** |
 | **PERMUTATIO-5** | The release engine and the agent boundary: approvals bound to a digest of the exact order, maker and checker as two different people, agents with no authority, screening that must cover every party, mandates rechecked at one commit point, reasons for people only, and an emergency halt | **Built** |
-| Later | Sanctions and fraud screening, FX execution, the forecasting model, agent models themselves, the correspondent platform | Not built |
+| **PERMUTATIO-6** | The correspondent platform: one gate for every payment through a vostro (approval, no shell banks, declared and assessed nested banks, RMA, transparency, daylight overdraft, periodic review, disabled currencies on any leg) and nostro reconciliation | **Built** |
+| Later | Sanctions and fraud screening, FX execution, the forecasting model, the agent models themselves | Not built |
 
 ### Built in PERMUTATIO-0
 
@@ -201,6 +204,7 @@ tests/               one folder per build order (see tests/README.md)
   order_3/           rails and the rail gate
   order_4/           the sweep engine
   order_5/           the release engine and the agent boundary
+  order_6/           the correspondent platform
   fixtures/          synthetic sample messages (from PERMUTATIO-1)
 ui/                  ATRIUM and PRAETORIUM, Columbia palette tokens, engine snapshot
 docs/governance/     charter and build orders

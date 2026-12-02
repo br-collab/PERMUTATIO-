@@ -1,0 +1,79 @@
+{
+  "version": "RESP-2026-12-02",
+  "effective_from": "2026-12-02",
+  "source_type": "synthetic",
+  "note": "Fictional respondent banks for the correspondent platform (charter section 7). Test BICs only (eighth character 0). Due diligence follows the Wolfsberg questionnaire format as an industry standard, not law.",
+  "respondents": [
+    {
+      "id": "SIM-RSP-COSTASERENA",
+      "name": "Banco Costa Serena",
+      "bic": "CSERDO20",
+      "country": "DO",
+      "client_id": "SIM-CLI-COSTASERENA",
+      "status": "APPROVED",
+      "approved_by": "P-CARA",
+      "shell_bank": false,
+      "physical_presence": true,
+      "declared_nested": [
+        {"bic": "PLYRDO20", "name": "Banco Playa Rica", "indirect_use_assessment": "PASSED"},
+        {"bic": "MRNADO20", "name": "Banco Marina", "indirect_use_assessment": "FAILED"}
+      ],
+      "payable_through": false,
+      "rma": ["pacs.008", "pacs.009", "pacs.002", "camt.056", "camt.029"],
+      "currencies": {"USD": {"daylight_overdraft": "5000000.00"}, "EUR": {"daylight_overdraft": "1000000.00"}},
+      "edd_due": "2027-06-30",
+      "wolfsberg_questionnaire": "2026-11-15"
+    },
+    {
+      "id": "SIM-RSP-NORTHCAY",
+      "name": "North Cay Trust Bank",
+      "bic": "NCAYKY20",
+      "country": "KY",
+      "client_id": null,
+      "status": "APPROVED",
+      "approved_by": "P-CARA",
+      "shell_bank": true,
+      "physical_presence": false,
+      "declared_nested": [],
+      "payable_through": false,
+      "rma": ["pacs.008"],
+      "currencies": {"USD": {"daylight_overdraft": "0.00"}},
+      "edd_due": "2027-06-30",
+      "wolfsberg_questionnaire": null
+    },
+    {
+      "id": "SIM-RSP-VALEMONT",
+      "name": "Valemont Savings Bank",
+      "bic": "VLMTPA20",
+      "country": "PA",
+      "client_id": null,
+      "status": "PENDING",
+      "approved_by": null,
+      "shell_bank": false,
+      "physical_presence": true,
+      "declared_nested": [],
+      "payable_through": false,
+      "rma": ["pacs.008"],
+      "currencies": {"USD": {"daylight_overdraft": "1000000.00"}},
+      "edd_due": "2027-09-30",
+      "wolfsberg_questionnaire": "2026-10-01"
+    },
+    {
+      "id": "SIM-RSP-ALDERHAVEN",
+      "name": "Alderhaven Bank",
+      "bic": "ALDHGB20",
+      "country": "GB",
+      "client_id": null,
+      "status": "APPROVED",
+      "approved_by": "P-CARA",
+      "shell_bank": false,
+      "physical_presence": true,
+      "declared_nested": [],
+      "payable_through": false,
+      "rma": ["pacs.008", "pacs.002"],
+      "currencies": {"USD": {"daylight_overdraft": "2000000.00"}, "JPY": {"daylight_overdraft": "0"}},
+      "edd_due": "2026-11-30",
+      "wolfsberg_questionnaire": "2025-11-30"
+    }
+  ]
+}
