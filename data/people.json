@@ -4,20 +4,186 @@
   "source_type": "synthetic",
   "note": "The one register of people, agents and system identities (charter section 8, rules B6 and B7). Every login resolves to one person; two logins of one person are one person. approve_for lists the principals a person may authorize for; '*' is a bank checker who may authorize under any client mandate. Fictional people and organisations.",
   "people": [
-    {"id": "P-ALICE", "name": "Alice Ashby", "org": "Talvane Bank", "role": "Payments operations", "logins": ["ops.a", "alice.mobile"], "approve_for": ["*"]},
-    {"id": "P-BOB", "name": "Bob Brennan", "org": "Talvane Bank", "role": "Payments risk", "logins": ["risk.b"], "approve_for": ["*"]},
-    {"id": "P-CARA", "name": "Cara Castell", "org": "Talvane Bank", "role": "Head of payments (senior management)", "logins": ["head.c"], "approve_for": ["*"]},
-    {"id": "P-BANK-COVERAGE", "name": "Dev Okafor", "org": "Talvane Bank", "role": "Client coverage", "logins": ["bank.coverage"], "approve_for": []},
-    {"id": "P-CLIENT-TREASURER", "name": "Erin Brightwell", "org": "Brightwell Tools Inc", "role": "Treasurer", "logins": ["client.treasurer", "client.treasurer.mobile", "brightwell.treasurer"], "approve_for": ["SIM-CLI-BRIGHTWELL"]},
-    {"id": "P-BW-AP", "name": "Frank Mendel", "org": "Brightwell Tools Inc", "role": "Accounts payable", "logins": ["brightwell.ap"], "approve_for": []},
-    {"id": "P-ANA", "name": "Ana R", "org": "Retail client", "role": "Account holder", "logins": ["ana.r"], "approve_for": ["SIM-CLI-ANA"]}
+    {
+      "id": "P-ALICE",
+      "name": "Alice Ashby",
+      "org": "Talvane Bank",
+      "role": "Payments operations",
+      "logins": [
+        "ops.a",
+        "alice.mobile"
+      ],
+      "approve_for": [
+        "*"
+      ]
+    },
+    {
+      "id": "P-BOB",
+      "name": "Bob Brennan",
+      "org": "Talvane Bank",
+      "role": "Payments risk",
+      "logins": [
+        "risk.b"
+      ],
+      "approve_for": [
+        "*"
+      ]
+    },
+    {
+      "id": "P-CARA",
+      "name": "Cara Castell",
+      "org": "Talvane Bank",
+      "role": "Head of payments (senior management)",
+      "logins": [
+        "head.c"
+      ],
+      "approve_for": [
+        "*"
+      ]
+    },
+    {
+      "id": "P-BANK-COVERAGE",
+      "name": "Dev Okafor",
+      "org": "Talvane Bank",
+      "role": "Client coverage",
+      "logins": [
+        "bank.coverage"
+      ],
+      "approve_for": []
+    },
+    {
+      "id": "P-CLIENT-TREASURER",
+      "name": "Erin Brightwell",
+      "org": "Brightwell Tools Inc",
+      "role": "Treasurer",
+      "logins": [
+        "client.treasurer",
+        "client.treasurer.mobile",
+        "brightwell.treasurer"
+      ],
+      "approve_for": [
+        "SIM-CLI-BRIGHTWELL"
+      ]
+    },
+    {
+      "id": "P-BW-AP",
+      "name": "Frank Mendel",
+      "org": "Brightwell Tools Inc",
+      "role": "Accounts payable",
+      "logins": [
+        "brightwell.ap"
+      ],
+      "approve_for": []
+    },
+    {
+      "id": "P-ANA",
+      "name": "Ana R",
+      "org": "Retail client",
+      "role": "Account holder",
+      "logins": [
+        "ana.r"
+      ],
+      "approve_for": [
+        "SIM-CLI-ANA"
+      ]
+    },
+    {
+      "id": "P-HTB",
+      "name": "Henrik Sato",
+      "org": "Talvane Bank",
+      "role": "Head of transaction banking (senior management)",
+      "logins": [
+        "head.htb"
+      ],
+      "approve_for": [
+        "*"
+      ]
+    },
+    {
+      "id": "P-CREDIT",
+      "name": "Grace Lindqvist",
+      "org": "Talvane Bank",
+      "role": "Credit committee delegate",
+      "logins": [
+        "credit.g"
+      ],
+      "approve_for": []
+    },
+    {
+      "id": "P-REFDATA",
+      "name": "Omar Haddad",
+      "org": "Talvane Bank",
+      "role": "Reference data",
+      "logins": [
+        "refdata.o"
+      ],
+      "approve_for": []
+    },
+    {
+      "id": "P-ORV-TREAS",
+      "name": "Juliette Moreau",
+      "org": "Orvane Industries Group",
+      "role": "Group treasury approver",
+      "logins": [
+        "orvane.moreau"
+      ],
+      "approve_for": [
+        "SIM-CLI-ORVANE-US",
+        "SIM-CLI-ORVANE-DE",
+        "SIM-CLI-ORVANE-UK"
+      ]
+    },
+    {
+      "id": "P-ORV-AP",
+      "name": "Lena Fischer",
+      "org": "Orvane Industries Group",
+      "role": "Accounts payable",
+      "logins": [
+        "orvane.ap"
+      ],
+      "approve_for": []
+    },
+    {
+      "id": "P-QF-OFFICER",
+      "name": "Priya Nair",
+      "org": "Quillfern Capital",
+      "role": "Authorized officer",
+      "logins": [
+        "quillfern.officer"
+      ],
+      "approve_for": [
+        "SIM-CLI-QUILLFERN"
+      ]
+    }
   ],
   "agents": [
-    {"id": "agent.intake", "max_tier": "A2", "does": "Reads client instructions and stages orders with provenance"},
-    {"id": "agent.sweep", "max_tier": "A2", "does": "Stages sweep executions under a standing instruction"},
-    {"id": "agent.service", "max_tier": "A1", "does": "Answers clients and drafts replies"},
-    {"id": "agent.liquidity", "max_tier": "A1", "does": "Forecasts and recommends; never stages"},
-    {"id": "agent.correspondent", "max_tier": "A2", "does": "Drafts correspondent due diligence refreshes"}
+    {
+      "id": "agent.intake",
+      "max_tier": "A2",
+      "does": "Reads client instructions and stages orders with provenance"
+    },
+    {
+      "id": "agent.sweep",
+      "max_tier": "A2",
+      "does": "Stages sweep executions under a standing instruction"
+    },
+    {
+      "id": "agent.service",
+      "max_tier": "A1",
+      "does": "Answers clients and drafts replies"
+    },
+    {
+      "id": "agent.liquidity",
+      "max_tier": "A1",
+      "does": "Forecasts and recommends; never stages"
+    },
+    {
+      "id": "agent.correspondent",
+      "max_tier": "A2",
+      "does": "Drafts correspondent due diligence refreshes"
+    }
   ],
-  "screeners": ["screening-service"]
+  "screeners": [
+    "screening-service"
+  ]
 }

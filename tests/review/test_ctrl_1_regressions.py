@@ -236,7 +236,9 @@ def test_f13_routes_carry_an_owner_and_the_client_view_filters_by_it() -> None:
         "balances": [],
         "decisions": [],
         "reservations": [],
-        "sample": True,
+        "cases": [],
+        "people": [],
+        "dictionary": [],
         "groups": {"SIM-GRP-ORVANE": {"name": "Brightwell lookalike"}},
         "routes": [
             {"name": "Orvane, own route", "group_id": "SIM-GRP-ORVANE"},
