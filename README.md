@@ -47,6 +47,20 @@ No install? Open the repository's **Actions** tab, choose **demo-day**, then **R
 
 **Where did it stop?** Add `--break-at clearer` or `--break-at beneficiary-bank` (also a choice in the workflow form). Talvane Bank reaches Fedwire through a USD clearing bank, and Fedwire's reference number (IMAD, Input Message Accountability Data) is the receipt that the Federal Reserve accepted the payment. With no reference, there is no evidence the payment reached the Fed: PERMUTATIO says to ask the clearer whether it released the payment, tells the client only what is confirmed, and lets two people return the cash only on the clearer's written confirmation, after which a resend is safe. (A missing receipt is evidence, not proof: if a Fed settlement turns up later, it goes to suspense and the books still balance.) With a reference, the money has left finally: PERMUTATIO says to chase the beneficiary's bank and refuses both a resend and a "not executed" resolution. This is ORDER PERMUTATIO-2, drawn from a real incident.
 
+## A guided tour (about 30 minutes)
+
+New here? Take it in this order. Each step builds on the last.
+
+1. **The idea (2 minutes).** Read the top of this page down to here. One sentence to keep: agents propose, a deterministic engine releases, people authorize.
+2. **A day of payments (5 minutes).** `uv run permutatio demo --out demo-out`. Watch one payment go silent past Fedwire's cut-off and see why the system refuses to resend it.
+3. **Your own payment (5 minutes).** `uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-at clearer`, then the same with `--break-at beneficiary-bank`. Same payment, two different places it can stop, two opposite correct actions. Then try a name on the simulator's fictional watch list: `--beneficiary "Voskar Trading FZE" --amount 1000`.
+4. **The controls, one by one (5 minutes).** `uv run permutatio release`. An agent tries to approve its own payment, one person tries two logins, a screening note tries to give an instruction. Each is refused.
+5. **The two screens (5 minutes).** Run the local server under *The screens* below. In PRAETORIUM, open the escalated decision and the release engine panel; in ATRIUM, find the payment you may approve and the one you must leave alone.
+6. **How it was checked (5 minutes).** Open `docs/reviews/`. An external AI reviewer was given the code and a list of claims; `REVIEW-CTRL-1-findings.md` is what it found and `REVIEW-CTRL-1-disposition.md` is what was fixed, with a test for each. This is the habit worth copying.
+7. **Why each rule exists (optional).** The charter is `docs/governance/PERMUTATIO-POL-001-v0_12.md`; each build order (`ORDER-PERMUTATIO-*.md`) lists what was built, the tests that prove it, and the decisions taken, open to be overturned.
+
+Run `uv run pytest -q` at any point: every claim above has a test that fails if the claim stops being true.
+
 ## Status
 
 Built in orders, each with must-fail tests. This README is the authoritative list of what exists.
@@ -157,10 +171,10 @@ Key choices, and why:
 
 | Screen | For whom | What it shows |
 |---|---|---|
-| **ATRIUM**, `ui/atrium.html` | A client's treasury team (shown as Orvane Industries Group) | Today's cut-offs as a runway per currency, what needs approval, the group limit, accounts by position state (only settled cash is available), payments with their disposition and reasons, and an assistant that can explain but never act |
-| **PRAETORIUM**, `ui/praetorium.html` | The bank's leadership and operations | The decision queue first, the escalated decision in full, a decision frozen on an unverified source, liquidity against the platform cap, client group limits, routes on the clock, exceptions, and what the picture cannot see |
+| **ATRIUM**, `ui/atrium.html` | A client's treasury team (shown as Orvane Industries Group) | Today's cut-offs as a runway per currency, what needs approval and whether the signed-in person may approve it, the group limit, accounts by position state (only settled cash is available), payments with their disposition and reasons, open cases with their owner, search, the organisation's people and entitlements, and an assistant that can explain but never act |
+| **PRAETORIUM**, `ui/praetorium.html` | The bank's leadership and operations | The decision queue first, the escalated decision in full, a decision frozen on an unverified source, the release engine's decisions for the morning, liquidity against the platform cap, client group limits, routes on the clock, exceptions, what the picture cannot see (each gap with an owner), and a dictionary of every term |
 
-Every balance, disposition, reason and cut-off on both screens comes from the engine: `scripts/export_snapshot.py` runs a synthetic morning through the ledger, reservation engine and clock and writes `ui/data/snapshot.js` (the bank's view) and `ui/data/client-orvane.js` (only what that client may see). User names, decision ages, owners and case notes are sample data and are labelled so on screen. A test fails the build if the committed snapshot drifts from what the engine produces.
+Every balance, disposition, reason and cut-off on both screens comes from the engine: `scripts/export_snapshot.py` runs a synthetic morning through the ledger, reservation engine and clock and writes `ui/data/snapshot.js` (the bank's view) and `ui/data/client-orvane.js` (only what that client may see). People and their entitlements come from the people register (`data/people.json`), the decision queue from the decision register, and cases from the reservation records. Who entered each instruction and when, and the options written on a decision, are scenario inputs recorded with their author; everything derived from them is computed. A test fails the build if the committed snapshot drifts from what the engine produces.
 
 To view them locally:
 
