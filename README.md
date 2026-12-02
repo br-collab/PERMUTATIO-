@@ -43,7 +43,7 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 |---|---|---|
 | **PERMUTATIO-0** | The books, the accounts and the clock | **Built** |
 | **PERMUTATIO-UX-0** | ATRIUM (client portal) and PRAETORIUM (bank operating picture) | **Phase A built**: screens on engine data, no live actions. Phase B not built |
-| **PERMUTATIO-1** | The messages: ISO 20022 `pain`, `pacs`, `camt`, the payment lifecycle, settlement postings, statements; plus value dates and settlement cycles (ADR-002) | **Built**. Payments, status reports and headers validate against the official ISO 20022 schemas; six other message types wait for their schema files (decision M1) |
+| **PERMUTATIO-1** | The messages: ISO 20022 `pain`, `pacs`, `camt`, the payment lifecycle, settlement postings, statements; plus value dates and settlement cycles (ADR-002) | **Built**. Every message type validates against its official ISO 20022 schema (decision M1) |
 | **PERMUTATIO-1H** | Hardening from two external reviews: beneficiary integrity, return caps, late rejection, restart from the store, explanations from recorded numbers, the linked-payment window, payment identity, the client disclosure boundary | **Built** |
 | Later | Rails and the rail gate, sanctions and fraud screening, FX execution, sweeps and the forecasting model, agents and the release engine, the correspondent platform | Not built |
 
@@ -94,7 +94,7 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 
 ### Not built yet (and therefore not claimed)
 
-- Schema validation covers `pacs.008`, `pacs.002` and the business header, using the official ISO 20022 schema files in `schemas/iso20022/` (taken from Project Atreides, provenance and hashes in `SOURCE.md`). The other six message types wait for their schema files, which the build environment cannot download (decision M1). PERMUTATIO now uses the versions those files define (`pacs.008.001.14`, `pacs.002.001.16`, `head.001.001.04`); whether they match what Swift's cross-border guidelines and Fedwire currently run is still to be confirmed (decision M2).
+- Every message PERMUTATIO builds validates against its official ISO 20022 schema file in `schemas/iso20022/` (provenance and SHA-256 hashes in `SOURCE.md`): `pain.001.001.13`, `pacs.008.001.14`, `pacs.002.001.16`, `pacs.004.001.15`, `camt.056.001.12`, `camt.029.001.14`, `camt.054.001.14`, `camt.053.001.14`, and the business header `head.001.001.04` (decision M1). Whether these versions match what Swift's cross-border guidelines (CBPR+) and Fedwire currently run is still to be confirmed (decision M2).
 - The message lab runs one entity and currency (Talvane Bank, N.A., USD) against a scripted street. Multi-entity and cross-currency message flows arrive with the rails and FX orders.
 - No rails, no screening, no FX execution, no sweeps, no forecasting model.
 - No agents and no language model. Everything built so far is rules code.
@@ -267,7 +267,7 @@ The platform is designed to be ready for T+0 settlement while complying with tod
 
 | Next | Scope | Depends on |
 |---|---|---|
-| M1 and M2 | Official schema files and confirmed message versions | Schema files from the owner |
+| M2 | Confirm the pinned message versions against CBPR+ and the Fedwire Quick Reference Guide, and pin the real IMAD and OMAD layout (ORDER PERMUTATIO-2, P6-M) | Guidelines from the owner (MyStandards) |
 | UX-0 Phase B | ATRIUM Cases and Search, PRAETORIUM Exceptions on message history; live checker and release actions | PERMUTATIO-1 |
 | Rails | Rail gate and scheme rules for Fedwire, CHIPS, FedNow, T2, SEPA, CHAPS, Faster Payments, CLS | PERMUTATIO-1 |
 | Screening | Sanctions and fraud screening with PASS, HOLD, BLOCK, INDETERMINATE dispositions | Rails |

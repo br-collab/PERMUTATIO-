@@ -1121,6 +1121,7 @@ class MessageLab:
         return pay
 
     def sample_of_every_message_type(self) -> list[Message]:
+        self.settled_payment("SIM-CLI-BRIGHTWELL", "100.00", "USD")  # so a camt.054 exists
         pay = self.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "250.00", "USD")
         pacs008 = self.send(pay)
         return [
