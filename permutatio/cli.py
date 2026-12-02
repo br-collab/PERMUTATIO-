@@ -12,6 +12,9 @@
                                       the rail gate: which rail carries the payment, or
                                       why none can, with every alternative and why it lost
 
+    uv run permutatio sweep            a day of sweeps: excess invested in a government
+                                      money market fund, then redeemed back for payments
+
 SIMULATOR, NO REAL MONEY, NOT A BANK.
 """
 
@@ -25,6 +28,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from permutatio import SIMULATOR_MARKER, __version__
+from permutatio.clock import Clock as Clock_
 from permutatio.ledger import PositionState
 from permutatio.messages import Party, PostalAddress, parse
 from permutatio.messages.lab import CB_ACCOUNT, CLEARER_NAME, MessageLab, Payment
@@ -314,6 +318,71 @@ def run_route(
     return {"disposition": d.disposition.value, "rail": d.rail, "healthy": True}
 
 
+def run_sweep() -> dict[str, object]:
+    """ORDER PERMUTATIO-4 narrated: invest the excess, then redeem when payments need cash."""
+    from datetime import UTC, date, datetime, timedelta
+
+    from permutatio.ledger import Account, AccountType, EventStore, Ledger, Posting
+    from permutatio.money import Currency
+    from permutatio.rails import funding
+    from permutatio.refdata import load_reference_data
+    from permutatio.sweeps import Forecast, FundRegister, SweepAgreement, SweepBook, plan, position
+
+    say = print
+    now = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
+    funds, ledger = FundRegister.load(), Ledger(EventStore(), load_reference_data())
+    cb, sus, dda = "SIM-CB-NA-USD", "SIM-SUS-NA-USD", ACCOUNT
+    for acct in (
+        Account(cb, "TB-NA", AccountType.CENTRAL_BANK_SETTLEMENT, Currency.USD, "TB-NA"),
+        Account(sus, "TB-NA", AccountType.SUSPENSE, Currency.USD, "TB-NA"),
+        Account(dda, "TB-NA", AccountType.CLIENT_DDA, Currency.USD, "SIM-CLI-BRIGHTWELL"),
+    ):
+        ledger.open_account(acct, f"open:{acct.id}")
+    five = Decimal("5000000.00")
+    ledger.post(
+        [Posting(cb, PositionState.SETTLED_CASH, five),
+         Posting(dda, PositionState.SETTLED_CASH, -five)], "fund", "synthetic opening deposit",
+    )  # fmt: skip
+    book = SweepBook(ledger, funds, {"TB-NA": cb}, {"TB-NA": sus})
+    a = SweepAgreement(
+        "SIM-SWP-BRIGHTWELL-USD", "v1", "SIM-CLI-BRIGHTWELL", "COMMERCIAL", dda, "TB-NA", "USD",
+        Decimal("1000000.00"), ("SIM-FUND-TGMF",), Decimal("10000000.00"),
+        "client.treasurer", "bank.coverage",
+    )  # fmt: skip
+    f = Forecast(now - timedelta(minutes=5), Decimal("300000"), Decimal("200000"),
+                 Decimal("500000"), Decimal("0.90"))  # fmt: skip
+    say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: a day of sweeps\n")
+    say(f"09:00  Brightwell holds {_usd(five)}. Target {_usd(a.target)}; forecast outflows "
+        f"{_usd(f.low or Decimal(0))} to {_usd(f.high or Decimal(0))} (90% interval).")  # fmt: skip
+    d = plan(a, funds, five, {}, f, now, Clock_())
+    book.execute(d, a, now, "inv")
+    kept = d.required_balance or Decimal(0)
+    say(f"       Invest {_usd(d.total)} in {funds.funds[d.legs[0].fund].name}: "
+        f"cash kept at target plus the forecast's high end, {_usd(kept)}.")  # fmt: skip
+    spend = Decimal("1300000.00")
+    ledger.post(
+        [Posting(dda, PositionState.SETTLED_CASH, spend),
+         Posting(cb, PositionState.SETTLED_CASH, -spend)], "spend", "payments out",
+    )  # fmt: skip
+    cash = ledger.balance(dda, PositionState.SETTLED_CASH)
+    say(f"12:00  Payments take {_usd(spend)}; cash is now {_usd(cash)}.")
+    r = plan(a, funds, cash, book.holdings(a), f, now, Clock_())
+    book.execute(r, a, now, "red")
+    say(f"       Redeem {_usd(r.total)}, settling {r.legs[0].settles_on} (before the fund's "
+        "17:00 dealing cut-off).")  # fmt: skip
+    pay = Decimal("1000000.00")
+    ans, why = funding(position(ledger, dda, date(2027, 3, 3)), pay)
+    say(f"       A {_usd(pay)} payment asks the funding check: {ans.value} ({why}).")
+    say("       The redemption is not cash yet, so the payment waits; it is never resent.")
+    book.settle_redemption(a, "red", 0, now, funds)
+    ans2, _ = funding(position(ledger, dda, date(2027, 3, 3)), pay)
+    say(f"15:00  The fund pays. Available {_usd(ledger.available(dda, as_of=date(2027, 3, 3)))}; "
+        f"the payment is {ans2.value}.")  # fmt: skip
+    ok = all(ledger.entity_trial_balance(e, Currency.USD) == 0 for e in ("TB-NA", "TFS"))
+    say(f"\nBank books and the share register both balance: {ok}")
+    return {"before": ans.value, "after": ans2.value, "healthy": ok}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="permutatio", description=SIMULATOR_MARKER)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -339,7 +408,10 @@ def main(argv: list[str] | None = None) -> int:
     route.add_argument("--at", default=None, help="the time to decide at, ISO 8601 with zone")
     route.add_argument("--rail", default=None, help="a rail the client names; never swapped")
     route.add_argument("--on-us", action="store_true", help="the beneficiary banks with Talvane")
+    sub.add_parser("sweep", help="a day of sweeps into a money market fund and back")
     args = parser.parse_args(argv)
+    if args.command == "sweep":
+        return 0 if run_sweep()["healthy"] else 1
     if args.command == "route":
         run_route(
             args.currency, args.amount, args.value_date, args.need, args.at, args.rail, args.on_us
