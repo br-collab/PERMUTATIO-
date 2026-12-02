@@ -1,5 +1,7 @@
 # PERMUTATIO
 
+[![ci](https://github.com/br-collab/PERMUTATIO-/actions/workflows/ci.yml/badge.svg)](https://github.com/br-collab/PERMUTATIO-/actions/workflows/ci.yml)
+
 > **SIMULATOR, NO REAL MONEY, NOT A BANK.**
 > Every entity, client, account and identifier in this repository is fictional. Nothing here connects to a payment system, a bank, a fund or a market data source.
 
@@ -45,6 +47,7 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 | **PERMUTATIO-UX-0** | ATRIUM (client portal) and PRAETORIUM (bank operating picture) | **Phase A built**: screens on engine data, no live actions. Phase B not built |
 | **PERMUTATIO-1** | The messages: ISO 20022 `pain`, `pacs`, `camt`, the payment lifecycle, settlement postings, statements; plus value dates and settlement cycles (ADR-002) | **Built**. Every message type validates against its official ISO 20022 schema (decision M1) |
 | **PERMUTATIO-1H** | Hardening from two external reviews: beneficiary integrity, return caps, late rejection, restart from the store, explanations from recorded numbers, the linked-payment window, payment identity, the client disclosure boundary | **Built** |
+| **PERMUTATIO-2** | Where did it stop: hops through a USD clearer and Fedwire; the Fed's reference (IMAD and OMAD) decides whether to chase the clearer or the beneficiary's bank, and which controls apply | **Built** |
 | Later | Rails and the rail gate, sanctions and fraud screening, FX execution, sweeps and the forecasting model, agents and the release engine, the correspondent platform | Not built |
 
 ### Built in PERMUTATIO-0
@@ -278,12 +281,18 @@ The platform is designed to be ready for T+0 settlement while complying with tod
 
 Open charter decisions (D15 to D18: first retail demo, first multinational flow, public access, biometrics) are decided before the orders that need them.
 
+## Use it, fork it, contribute
+
+- **Run your own copy:** fork the repository, enable Actions in your fork, and run **demo-day** or **live-demo** from your Actions tab.
+- **Contribute:** read [CONTRIBUTING.md](CONTRIBUTING.md). Every change runs the same five checks as CI.
+- **Report a problem with real data or a way around a control:** follow [SECURITY.md](SECURITY.md), privately.
+
 ## Data and security
 
 - **Synthetic only.** Every name, account and identifier is fictional; identifiers use the `SIM-` namespace and banks use test BICs.
 - **No network.** Nothing connects to a payment system, bank, fund or market data source, and the code holds no credential fields.
 - **Marked.** Every output, screen and message carries "SIMULATOR, NO REAL MONEY, NOT A BANK."
-- If you find real data, a real identifier or a way to reach a real system in this repository, treat it as a defect and report it to the owner privately.
+- If you find real data, a real identifier or a way to reach a real system in this repository, treat it as a defect and report it privately as described in [SECURITY.md](SECURITY.md).
 
 ## Academic context
 
