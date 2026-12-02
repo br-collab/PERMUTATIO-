@@ -25,7 +25,14 @@ from permutatio import SIMULATOR_MARKER, __version__
 from permutatio.clock import Clock, Leg
 from permutatio.decisions import DecisionRecord, DecisionRegister, Kind
 from permutatio.ledger import Account, AccountType, EventStore, Ledger, PositionState, Posting
-from permutatio.messages.lab import HOPS, SECOND_SUPPLIER, STREET_PARTY, MessageLab, NotReleased
+from permutatio.messages.lab import (
+    CLIENTS,
+    HOPS,
+    SECOND_SUPPLIER,
+    STREET_PARTY,
+    MessageLab,
+    NotReleased,
+)
 from permutatio.messages.model import Party, PostalAddress
 from permutatio.money import Currency, Money
 from permutatio.rails import Position
@@ -402,7 +409,8 @@ def release_morning() -> dict[str, Any]:
         p = e.payload
         pay = pays[p["order_id"]]
         rows.append({
-            "order_id": p["order_id"], "client": pay.client, "beneficiary": pay.creditor.name,
+            "order_id": p["order_id"], "client": pay.client, "client_name": CLIENTS[pay.client][0],
+            "beneficiary": pay.creditor.name,
             "amount": str(pay.amount), "currency": pay.currency.value,
             "disposition": p["disposition"], "code": p["code"], "reason": p["reason"],
             "actor": p["actor"], "rail": p["rail"],

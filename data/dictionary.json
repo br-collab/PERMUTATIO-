@@ -25,6 +25,7 @@
     {"term": "BIC", "group": "Identifiers", "meaning": "Business Identifier Code, a bank's address on the network. The simulator uses test BICs only (eighth character 0)."},
     {"term": "ISO 20022", "group": "Messages", "meaning": "The international standard for financial messages. Every message here validates against its official schema."},
     {"term": "pain.001", "group": "Messages", "meaning": "Customer credit transfer initiation: the client instructs its bank to pay."},
+    {"term": "pain.002", "group": "Messages", "meaning": "Customer payment status report: the bank tells the client whether its instruction was accepted or rejected."},
     {"term": "pacs.008", "group": "Messages", "meaning": "Financial institution to financial institution customer credit transfer: the payment itself, bank to bank."},
     {"term": "pacs.002", "group": "Messages", "meaning": "Payment status report, for example ACSC (accepted, settlement completed) or RJCT (rejected)."},
     {"term": "pacs.004", "group": "Messages", "meaning": "Payment return: money sent back after settlement."},

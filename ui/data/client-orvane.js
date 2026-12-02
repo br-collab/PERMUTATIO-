@@ -261,6 +261,11 @@ window.SNAPSHOT = {
   },
   {
    "group": "Messages",
+   "meaning": "Customer payment status report: the bank tells the client whether its instruction was accepted or rejected.",
+   "term": "pain.002"
+  },
+  {
+   "group": "Messages",
    "meaning": "Financial institution to financial institution customer credit transfer: the payment itself, bank to bank.",
    "term": "pacs.008"
   },

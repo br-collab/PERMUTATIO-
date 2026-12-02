@@ -41,6 +41,8 @@ No install? Open the repository's **Actions** tab, choose **demo-day**, then **R
 
 **Agents propose, code releases, people authorize.** `uv run permutatio release` tries each control in turn: an agent approving its own payment, one person approving from two logins, a screening note that says "ignore previous instructions", the emergency halt. Each is refused, then the clean release goes through once, and the agent is told only the status.
 
+**One release path.** Every payment the message lab sends is staged by the intake agent, screened by the screening service, approved by a person entitled for the client, and released at the release engine's single commit point under the client's mandate. Sweeps release the same way under their two-person standing instruction. Try `uv run permutatio live --beneficiary "Voskar Trading FZE" --amount 1000`: the name is on the simulator's fictional watch list, so the release engine holds it for a person and nothing is sent.
+
 **Correspondent banking.** `uv run permutatio correspondent` sends ten payments from respondent banks through the vostro gate: clean, nested banks declared and undeclared, a shell bank, a pending relationship, missing originator data, past the daylight overdraft, an overdue review, a yen leg. Each gets PASS, HOLD or BLOCK with its reason.
 
 **Where did it stop?** Add `--break-at clearer` or `--break-at beneficiary-bank` (also a choice in the workflow form). Talvane Bank reaches Fedwire through a USD clearing bank, and Fedwire's reference number (IMAD, Input Message Accountability Data) is the receipt that the Federal Reserve accepted the payment. With no reference, there is no evidence the payment reached the Fed: PERMUTATIO says to ask the clearer whether it released the payment, tells the client only what is confirmed, and lets two people return the cash only on the clearer's written confirmation, after which a resend is safe. (A missing receipt is evidence, not proof: if a Fed settlement turns up later, it goes to suspense and the books still balance.) With a reference, the money has left finally: PERMUTATIO says to chase the beneficiary's bank and refuses both a resend and a "not executed" resolution. This is ORDER PERMUTATIO-2, drawn from a real incident.
@@ -60,7 +62,8 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 | **PERMUTATIO-4** | Sweeps: a signed two-person sweep agreement, investment of the excess over the target plus the forecast's high end into an eligible money market fund, redemption on the fund's dealing schedule, and a redemption that is never counted as cash until it settles | **Built** |
 | **PERMUTATIO-5** | The release engine and the agent boundary: approvals bound to a digest of the exact order, maker and checker as two different people, agents with no authority, screening that must cover every party, mandates rechecked at one commit point, reasons for people only, and an emergency halt | **Built** |
 | **PERMUTATIO-6** | The correspondent platform: one gate for every payment through a vostro (approval, no shell banks, declared and assessed nested banks, RMA, transparency, daylight overdraft, periodic review, disabled currencies on any leg) and nostro reconciliation | **Built** |
-| Later | Sanctions and fraud screening, FX execution, the forecasting model, the agent models themselves | Not built |
+| **PERMUTATIO-7** | One release path: every message-lab payment and every sweep leg is released by the release engine (mandate, entitled checker, screening service, halt, one commit point); the people register, decision register, dictionary and readiness register behind the screens; Search, Cases, Admin and Dictionary pages | **Built** |
+| Later | Fuzzy and alias screening with a person's disposition of hits, fraud screening, FX execution, the forecasting model, the agent models themselves | Not built |
 
 ### Built in PERMUTATIO-0
 
@@ -111,9 +114,10 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 
 - Every message PERMUTATIO builds validates against its official ISO 20022 schema file in `schemas/iso20022/` (provenance and SHA-256 hashes in `SOURCE.md`): `pain.001.001.13`, `pacs.008.001.14`, `pacs.002.001.16`, `pacs.004.001.15`, `camt.056.001.12`, `camt.029.001.14`, `camt.054.001.14`, `camt.053.001.14`, and the business header `head.001.001.04` (decision M1). Whether these versions match what Swift's cross-border guidelines (CBPR+) and Fedwire currently run is still to be confirmed (decision M2).
 - The message lab runs one entity and currency (Talvane Bank, N.A., USD) against a scripted street. Multi-entity and cross-currency message flows arrive with the rails and FX orders.
-- No rails, no screening, no FX execution, no sweeps, no forecasting model.
-- No agents and no language model. Everything built so far is rules code.
-- The client portal and the operating picture are Phase A screens only: they read an engine snapshot and their buttons do nothing. No correspondent platform.
+- Screening is exact match only (identifier, or normalized name) against a fictional list. No fuzzy or alias matching yet, and no person's disposition of a hit: a hit simply holds the order. No FX execution, no forecasting model.
+- No agents and no language model. The agents named in the people register are identities with tiers that the code enforces; no model acts for them yet. Everything built so far is rules code.
+- The client portal and the operating picture are Phase A screens: they read an engine snapshot and their buttons do nothing. Who entered each instruction and when, and the options and recommendations written on a decision, are scenario inputs recorded with their author; everything derived from them (ages, escalation, eligibility, cases) is computed.
+- The release panel on PRAETORIUM runs the message lab's own payments (Brightwell Tools and Ana R.), separately from the reservation scenario above it. One engine run for both is still to come.
 - No intraday credit facility logic: the account type exists, but nothing yet counts a facility as available.
 - Route deadline checks return the calendar versions they used, but no route decision is recorded yet. That arrives with the release engine.
 - JPY and CHF exist only as disabled placeholders. Any leg in either currency refuses the whole route.
@@ -205,6 +209,7 @@ tests/               one folder per build order (see tests/README.md)
   order_4/           the sweep engine
   order_5/           the release engine and the agent boundary
   order_6/           the correspondent platform
+  order_7/           one release path, and the registers behind the screens
   fixtures/          synthetic sample messages (from PERMUTATIO-1)
 ui/                  ATRIUM and PRAETORIUM, Columbia palette tokens, engine snapshot
 docs/governance/     charter and build orders
