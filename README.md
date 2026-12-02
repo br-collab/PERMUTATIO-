@@ -33,6 +33,8 @@ No install? Open the repository's **Actions** tab, choose **demo-day**, then **R
 
 **Let the audience choose.** `uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000` (or the **live-demo** workflow, which asks for both in its Run form) sends a payment to whatever supplier and amount the room picks, lets it go silent past Fedwire's cut-off, refuses the resend, settles it late, and prints a trace of the supplier and amount at every stage. It ends by stating whether the chosen supplier, and only that supplier, was paid, and whether the books reconcile.
 
+**Where did it stop?** Add `--break-at clearer` or `--break-at beneficiary-bank` (also a choice in the workflow form). Talvane Bank reaches Fedwire through a USD clearing bank, and Fedwire's reference number (IMAD, Input Message Accountability Data) is the receipt that the Federal Reserve accepted the payment. With no reference, the payment never reached the Fed: PERMUTATIO says to chase the clearer, and only the clearer's written confirmation lets two people return the cash, after which a resend is safe. With a reference, the money has left finally: PERMUTATIO says to chase the beneficiary's bank and refuses both a resend and a "not executed" resolution. This is ORDER PERMUTATIO-2, drawn from a real incident.
+
 ## Status
 
 Built in orders, each with must-fail tests. This README is the authoritative list of what exists.
@@ -183,6 +185,7 @@ tests/               one folder per build order (see tests/README.md)
   ux_0/              screen rules: marker, palette, contrast, snapshot drift
   order_1/           messages, settlement cycles and the demo day
   order_1h/          hardening: the reviewers' acceptance tests
+  order_2/           where did it stop: the clearer, the Fed's reference, the beneficiary's bank
   fixtures/          synthetic sample messages (from PERMUTATIO-1)
 ui/                  ATRIUM and PRAETORIUM, Columbia palette tokens, engine snapshot
 docs/governance/     charter and build orders

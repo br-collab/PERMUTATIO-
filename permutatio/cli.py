@@ -2,10 +2,11 @@
 
     uv run permutatio demo            narrate the day in the terminal
     uv run permutatio demo --out out  also write every message as XML, and a summary
-    uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000
+    uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 [--break-at clearer]
                                       the audience picks the supplier and the amount;
-                                      the payment goes silent, then settles late, and
-                                      the trace proves that supplier was paid
+                                      the payment goes silent, the system says where it
+                                      stopped, and the trace proves that supplier was
+                                      paid exactly once
 
 SIMULATOR, NO REAL MONEY, NOT A BANK.
 """
@@ -15,13 +16,14 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from permutatio import SIMULATOR_MARKER, __version__
 from permutatio.ledger import PositionState
 from permutatio.messages import Party, PostalAddress, parse
-from permutatio.messages.lab import CB_ACCOUNT, MessageLab, Payment
+from permutatio.messages.lab import CB_ACCOUNT, CLEARER_NAME, MessageLab, Payment
 from permutatio.messages.model import MessageError
 
 ACCOUNT = "SIM-DDA-BRIGHTWELL-USD"
@@ -137,13 +139,24 @@ def _party(name: str) -> Party:
     return Party(name, address, f"SIM-EXT-{slug}")
 
 
-def run_live(beneficiary: str, amount: str, out: Path | None = None) -> dict[str, object]:
-    """The audience's own payment: their supplier, their amount, then a late answer.
+BREAK_POINTS = ("beneficiary-bank", "clearer")
+"""Where the live demo's payment goes silent (ORDER PERMUTATIO-2)."""
 
-    Proves the reviewer's test live: whatever the room chooses, the outbound message,
-    the books and the client's explanation all follow those choices.
+
+def run_live(
+    beneficiary: str, amount: str, out: Path | None = None, break_at: str = "beneficiary-bank"
+) -> dict[str, object]:
+    """The audience's own payment: their supplier, their amount, and where it goes silent.
+
+    ``beneficiary-bank``: the Fed settles it, then the receiving bank goes quiet.
+    ``clearer``: it never reaches the Fed; only the clearer's written confirmation lets two
+    people return the cash, and only then is a resend safe. Either way the supplier is
+    paid exactly once, and the system says where the payment stopped.
     """
     say = print
+    if break_at not in BREAK_POINTS:
+        say(f"Refused before anything moved: break point must be one of {', '.join(BREAK_POINTS)}")
+        return {"refused": break_at, "healthy": True}
     lab = MessageLab.fresh(seed=11)
     try:
         supplier = _party(beneficiary)
@@ -161,41 +174,94 @@ def run_live(beneficiary: str, amount: str, out: Path | None = None) -> dict[str
         say("       Nothing moved and nothing was sent. Try an amount under USD 500,000.")
         return {"outcome": pay.outcome, "healthy": True}
     say(f"       Reserved. Available now {_usd(lab.available(ACCOUNT))}.")
+    day = lab.clock.now
+    lab.clock.advance_to(day + timedelta(minutes=15))
     lab.send(pay)
-    say("09:15  Sent to the receiving bank (pacs.008).")
+    say(f"09:15  Sent (pacs.008) to our US dollar clearing bank, {CLEARER_NAME}.")
+    lab.clock.advance_to(day + timedelta(minutes=20))
+    if break_at == "beneficiary-bank":
+        fed = lab.clearer.settle_at_fed(pay)
+        say("09:20  Fedwire accepts and settles it. The money has left, and that is final.")
+        say(f"       Fed reference IMAD {fed.imad}, OMAD {fed.omad}.")
+    else:
+        lab.clearer.accept(pay)
+        say(f"09:20  {CLEARER_NAME} acknowledges receipt. No Fed reference yet.")
     lab.clock.advance_past_deadline(pay)
-    owner, action = lab.next_action(pay)
-    say("19:01  No answer by Fedwire's cut-off. Status: outcome unknown.")
-    say("       What the client sees: money held, not lost.")
-    say(f"       Next step: {owner}. {action}.")
+    here = lab.where(pay)
+    say("19:01  Fedwire's cut-off passes and the line goes quiet. Where did it stop?")
+    say(f"       Stopped: {here.place}.")
+    say(f"       The client is told: {here.client_text}")
+    say(f"       Next step, owned by {here.owner}: {here.action}.")
     retry = lab.instruct_and_reserve(
         "SIM-CLI-BRIGHTWELL", amount, "USD", replaces=pay, creditor=supplier
     )
     say(f"       The client tries to resend: refused ({retry.outcome}). It could pay twice.")
-    lab.street.reply(pay, "ACSC")
-    say("Later  The late answer arrives: settled (pacs.002 ACSC). Paid exactly once.\n")
+    final = pay
+    if break_at == "beneficiary-bank":
+        try:
+            lab.resolve_not_executed(pay, authorized_by="ops.a", approved_by="risk.b")
+        except lab.errors.TransitionRefused:
+            say(
+                "       Calling it 'not executed' is refused too: the Fed's receipt proves it went."
+            )
+        lab.clock.advance_to(day + timedelta(days=1))
+        lab.street.reply(pay, "ACSC")
+        say("Next morning  The receiving bank confirms the credit (pacs.002 ACSC).\n")
+    else:
+        lab.clearer.confirm_not_released(pay)
+        say(f"       {CLEARER_NAME} confirms in writing it never released the payment.")
+        try:
+            lab.resolve_not_executed(pay, authorized_by="ops.a", approved_by="ops.a")
+        except lab.errors.TransitionRefused:
+            say("       One person alone cannot return the money: refused.")
+        lab.resolve_not_executed(pay, authorized_by="ops.a", approved_by="risk.b")
+        lab.release_resolved(pay)
+        say("       Two different people confirm it, and the cash returns to Brightwell.")
+        lab.clock.advance_to(day + timedelta(days=1))
+        final = lab.instruct_and_reserve(
+            "SIM-CLI-BRIGHTWELL", amount, "USD", replaces=pay, creditor=supplier,
+            remittance="Live demo invoice",
+        )  # fmt: skip
+        say(f"Next morning  Now, and only now, a resend is safe: {final.outcome}.")
+        lab.send(final)
+        fed = lab.clearer.settle_at_fed(final)
+        lab.street.reply(final, "ACSC")
+        say(f"       Fedwire settles it (IMAD {fed.imad}) and the receiving bank confirms.\n")
     say("Trace: the supplier and amount at every stage")
-    trace = lab.trace(pay)
+    trace = lab.trace(final)
     for stage, values in trace.items():
         if stage != "returned":
             say(f"  {stage:<12} {values['creditor']:<28} {_usd(Decimal(values['amount']))}")
     paid = {v["creditor"] for k, v in trace.items() if k != "returned"} == {supplier.account}
+    settled = [
+        p
+        for p in lab.payments().values()
+        if p.outcome == "RESERVED"
+        and p.creditor.account == supplier.account
+        and lab.status(p) == "SETTLED"
+    ]
+    once = paid and len(settled) == 1
     statement = lab.camt053(ACCOUNT)
     clean = not lab.reconcile(statement).breaks and lab.all_entity_trial_balances_zero()
-    say(f"\nThe supplier you chose was paid, and only them: {paid}")
+    say(f"\nThe supplier you chose was paid, exactly once: {once}")
     say(f"Books balanced and the statement reconciles: {clean}")
+    fed_ref = lab.fed_reference(final)
     summary: dict[str, object] = {
         "beneficiary": supplier.name,
         "account": supplier.account,
-        "amount": str(pay.amount),
-        "status": lab.status(pay),
-        "paid_chosen_supplier": paid,
+        "amount": str(final.amount),
+        "break_at": break_at,
+        "stopped_at": here.place,
+        "fed_imad": fed_ref.imad if fed_ref else None,
+        "status": lab.status(final),
+        "settled_count": len(settled),
+        "paid_chosen_supplier": once,
         "clean": clean,
-        "healthy": paid and clean,
+        "healthy": once and clean,
     }
     if out is not None:
         out.mkdir(parents=True, exist_ok=True)
-        (out / "live_pacs008.xml").write_text(lab.sent()[pay.uetr].render(), encoding="utf-8")
+        (out / "live_pacs008.xml").write_text(lab.sent()[final.uetr].render(), encoding="utf-8")
         (out / "live_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
 
@@ -209,9 +275,17 @@ def main(argv: list[str] | None = None) -> int:
     live.add_argument("--beneficiary", required=True, help="supplier name, letters and digits")
     live.add_argument("--amount", required=True, help="USD amount, for example 75000 or 1250.50")
     live.add_argument("--out", type=Path, default=None, help="folder for the message and summary")
+    live.add_argument(
+        "--break-at",
+        choices=BREAK_POINTS,
+        default="beneficiary-bank",
+        help="where it goes silent: after the Fed settles it, or before it reaches the Fed",
+    )
     args = parser.parse_args(argv)
     if args.command == "live":
-        return 0 if run_live(args.beneficiary, args.amount, args.out)["healthy"] else 1
+        return (
+            0 if run_live(args.beneficiary, args.amount, args.out, args.break_at)["healthy"] else 1
+        )
     if args.command == "demo":
         summary = run_demo(args.out)
         healthy = (

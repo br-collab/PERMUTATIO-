@@ -14,6 +14,13 @@ on:
         description: "Amount in USD, for example 75000 or 1250.50"
         required: true
         default: "75000"
+      break_at:
+        description: "Where it goes silent (ORDER PERMUTATIO-2)"
+        type: choice
+        options:
+          - beneficiary-bank
+          - clearer
+        default: beneficiary-bank
 permissions:
   contents: read
 defaults:
@@ -34,9 +41,10 @@ jobs:
         env:
           BENEFICIARY: ${{ inputs.beneficiary }}
           AMOUNT: ${{ inputs.amount }}
+          BREAK_AT: ${{ inputs.break_at }}
         run: |
           set -o pipefail
-          uv run permutatio live --beneficiary "$BENEFICIARY" --amount "$AMOUNT" --out live-out | tee live.txt
+          uv run permutatio live --beneficiary "$BENEFICIARY" --amount "$AMOUNT" --break-at "$BREAK_AT" --out live-out | tee live.txt
           {
             echo '## PERMUTATIO live demo'
             echo

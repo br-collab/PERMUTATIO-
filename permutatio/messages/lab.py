@@ -22,6 +22,18 @@ Rules:
   UNRESOLVED, is evidence, never authority: two different people still resolve (H3).
 * Returns are capped at the amount still returnable; any excess goes to suspense for
   investigation (H2).
+
+ORDER PERMUTATIO-2 (where did it stop). Talvane Bank reaches Fedwire through a USD
+clearing bank, so a payment passes four hops: Talvane, the clearer, Fedwire, the
+beneficiary's bank. Fedwire's reference (IMAD and OMAD) is the receipt that the Fed
+accepted, and Fedwire settlement is final. So:
+
+* No Fed reference means the payment never reached the Fed: chase the clearer. Only the
+  clearer's confirmation that it never released the payment lets two people resolve it.
+* A Fed reference means the money left Talvane, finally: chase the beneficiary's bank.
+  Resend and a not-executed resolution are refused; recovery is a return.
+* A Fed settlement arriving after the client's cash was released is never lost: it goes
+  to suspense as a named investigation, and the books still balance.
 """
 
 from __future__ import annotations
@@ -31,6 +43,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from permutatio.clock import Clock, Leg, LegStatus
 from permutatio.errors import PermutatioError
@@ -67,6 +80,12 @@ START = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
 
 BANK_BIC = "TALVUS30"
 STREET_BIC = "STRTUS30"
+CLEARER_BIC = "KSTRUS30"
+CLEARER_NAME = "Kestrel Clearing Bank"
+BENEFICIARY_BANK_NAME = "the beneficiary's bank"
+NEW_YORK = ZoneInfo("America/New_York")
+HOPS = ("SENT", "CLEARER_ACCEPTED", "FED_SETTLED", "BENEFICIARY_CREDITED")
+"""The four hops of a Fedwire payment sent through a USD clearer (ORDER PERMUTATIO-2)."""
 CB_ACCOUNT = "SIM-CB-NA-USD"
 SUSPENSE = "SIM-SUS-NA-USD"
 RAIL_WINDOW = "FEDWIRE_FUNDS"
@@ -132,6 +151,27 @@ class ExceptionItem:
     detail: str
     owner: str = OPERATIONS
     uetr: str | None = None
+
+
+@dataclass(frozen=True)
+class FedReference:
+    """Fedwire's receipt. Synthetic identifiers; the real layout is pinned in ORDER 2, P6."""
+
+    imad: str
+    omad: str
+    at: datetime
+
+
+@dataclass(frozen=True)
+class Location:
+    """Where a payment is, who acts next, and what the client is told (ORDER PERMUTATIO-2)."""
+
+    last_hop: str | None
+    place: str
+    fed: FedReference | None
+    owner: str
+    action: str
+    client_text: str
 
 
 @dataclass(frozen=True)
@@ -224,6 +264,51 @@ class Street:
 
 
 @dataclass
+class UsdClearer:
+    """Talvane's USD clearing bank: the hop between Talvane and Fedwire (ORDER 2, P1).
+
+    Its acknowledgements are recorded as actions so a replay reproduces them exactly.
+    """
+
+    lab: MessageLab
+
+    def _sent(self, pay: Payment) -> None:
+        if pay.uetr not in self.lab.sent():
+            raise TransitionRefused(f"{pay.payment_id} was never sent; no hop can see it")
+
+    def accept(self, pay: Payment) -> None:
+        """The clearer acknowledges receipt; it has not yet released to Fedwire."""
+        self._sent(pay)
+        self.lab._action({"type": "clearer_accept", "uetr": pay.uetr})
+
+    def settle_at_fed(self, pay: Payment) -> FedReference:
+        """The clearer releases to Fedwire and the Fed accepts: settled, final."""
+        self._sent(pay)
+        existing = self.lab.fed_reference(pay)
+        if existing is not None:
+            return existing
+        n = len([e for e in self.lab.store.events("HOP") if e.payload["hop"] == "FED_SETTLED"])
+        stamp = f"{self.lab.clock.today:%Y%m%d}"
+        self.lab._action(
+            {
+                "type": "fed_settled",
+                "uetr": pay.uetr,
+                "imad": f"SIM-IMAD-{stamp}-{CLEARER_BIC}-{n + 1:06d}",
+                "omad": f"SIM-OMAD-{stamp}-{STREET_BIC}-{n + 1:06d}",
+                "at": self.lab.clock.now.isoformat(),
+            }
+        )
+        found = self.lab.fed_reference(pay)
+        assert found is not None
+        return found
+
+    def confirm_not_released(self, pay: Payment) -> None:
+        """The clearer confirms in writing it never released the payment to Fedwire."""
+        self._sent(pay)
+        self.lab._action({"type": "clearer_not_released", "uetr": pay.uetr})
+
+
+@dataclass
 class MessageLab:
     seed: int
     refdata: ReferenceData
@@ -233,12 +318,14 @@ class MessageLab:
     rail_clock: Clock
     clock: SimClock = field(init=False)
     street: Street = field(init=False)
+    clearer: UsdClearer = field(init=False)
     errors: type[Errors] = Errors
     _counter: int = 0
 
     def __post_init__(self) -> None:
         self.clock = SimClock(self)
         self.street = Street(self)
+        self.clearer = UsdClearer(self)
 
     # ---- construction -------------------------------------------------------------------------
     @classmethod
@@ -376,6 +463,25 @@ class MessageLab:
             )
             for e in self.store.events("EXCEPTION")
         ]
+
+    def hops(self, pay: Payment) -> list[str]:
+        """The hops this payment is proven to have reached, in order."""
+        reached = {
+            e.payload["hop"] for e in self.store.events("HOP") if e.payload["uetr"] == pay.uetr
+        }
+        if pay.uetr in self.sent():
+            reached.add("SENT")
+        return [h for h in HOPS if h in reached]
+
+    def fed_reference(self, pay: Payment) -> FedReference | None:
+        for e in self.store.events("HOP"):
+            p = e.payload
+            if p["uetr"] == pay.uetr and p["hop"] == "FED_SETTLED":
+                return FedReference(p["imad"], p["omad"], datetime.fromisoformat(p["at"]))
+        return None
+
+    def _hop(self, uetr: str, hop: str, **values: Any) -> None:
+        self.store.append(f"hop:{uetr}:{hop}", "HOP", {"uetr": uetr, "hop": hop, **values})
 
     def orphans(self) -> list[str]:
         return [msg.msg_id for msg in self.held().values()]
@@ -554,6 +660,18 @@ class MessageLab:
     def _apply_status(self, msg: Pacs002) -> None:
         pay = self.payment(msg.uetr)
         current = ReservationStatus(self.status(pay))
+        if msg.status == "ACSC":
+            self._hop(pay.uetr, "BENEFICIARY_CREDITED", msg_id=msg.msg_id)
+        if msg.status == "RJCT" and self.fed_reference(pay) is not None:
+            # After Fedwire settled, a rejection cannot undo the payment: only a return can.
+            self._exception(
+                msg.msg_id,
+                "REJECTED_AFTER_FED_SETTLEMENT",
+                f"{pay.payment_id}: rejected ({msg.reason}) after Fedwire settled it; "
+                "the money left Talvane finally, so recovery is a return (pacs.004)",
+                pay.uetr,
+            )
+            return
         if msg.status == "ACSC" and current in (
             ReservationStatus.IN_FLIGHT,
             ReservationStatus.UNRESOLVED,
@@ -653,11 +771,74 @@ class MessageLab:
                 authorized_by=payload["authorized_by"],
                 approved_by=payload["approved_by"],
             )
+        elif payload["type"] == "clearer_accept":
+            self._hop(payload["uetr"], "CLEARER_ACCEPTED")
+        elif payload["type"] == "clearer_not_released":
+            self._apply_not_released(payload["uetr"])
+        elif payload["type"] == "fed_settled":
+            self._apply_fed_settled(payload)
         elif payload["type"] == "release_resolved":
             pay = self.payment(payload["uetr"])
             self.engine.transition(
                 pay.reservation_id, ReservationStatus.RELEASED, f"resolved-release:{pay.uetr}"
             )
+
+    def _apply_not_released(self, uetr: str) -> None:
+        pay = self.payment(uetr)
+        if self.fed_reference(pay) is not None:
+            self._exception(
+                f"contradiction:{uetr}",
+                "CONTRADICTORY_EVIDENCE",
+                f"{pay.payment_id}: the clearer says it never released the payment, but "
+                "Fedwire's reference shows it settled; the Fed's receipt stands",
+                uetr,
+            )
+            return
+        self._evidence(uetr, f"{CLEARER_NAME} confirms not released to Fedwire")
+
+    def _apply_fed_settled(self, payload: dict[str, Any]) -> None:
+        pay = self.payment(payload["uetr"])
+        at = datetime.fromisoformat(payload["at"])
+        with self.store.transaction():
+            self._hop(pay.uetr, "CLEARER_ACCEPTED")
+            self._hop(
+                pay.uetr,
+                "FED_SETTLED",
+                imad=payload["imad"],
+                omad=payload["omad"],
+                at=payload["at"],
+            )
+            current = ReservationStatus(self.status(pay))
+            if current in (ReservationStatus.IN_FLIGHT, ReservationStatus.UNRESOLVED):
+                self.engine.transition(
+                    pay.reservation_id,
+                    ReservationStatus.SETTLED,
+                    f"fed:{pay.uetr}",
+                    settlement_account=CB_ACCOUNT,
+                    value_date=at.astimezone(NEW_YORK).date(),
+                )
+            elif current in (
+                ReservationStatus.RELEASED,
+                ReservationStatus.RESOLVED_NOT_EXECUTED,
+            ):
+                # The client already has the cash back; the Fed debited Talvane anyway.
+                # Talvane carries it in suspense, named, until it is recovered.
+                self.ledger.post(
+                    [
+                        Posting(CB_ACCOUNT, PositionState.SETTLED_CASH, -pay.amount),
+                        Posting(SUSPENSE, PositionState.SETTLED_CASH, pay.amount),
+                    ],
+                    f"fed-after-release:{pay.uetr}",
+                    f"Fedwire settled {pay.payment_id} after its cash was released",
+                    value_date=at.astimezone(NEW_YORK).date(),
+                )
+                self._exception(
+                    f"fed-after-release:{pay.uetr}",
+                    "FED_SETTLED_AFTER_RESOLUTION",
+                    f"{pay.payment_id}: Fedwire settled it (IMAD {payload['imad']}) after the "
+                    "client's cash was released; held in suspense, recover from the beneficiary",
+                    pay.uetr,
+                )
 
     def _sweep_deadlines(self) -> None:
         """Every payment still in flight after its rail's deadline becomes UNRESOLVED."""
@@ -674,6 +855,12 @@ class MessageLab:
 
     def resolve_not_executed(self, pay: Payment, authorized_by: str, approved_by: str) -> None:
         """Two different people resolve an UNRESOLVED payment, on the street's evidence only."""
+        fed = self.fed_reference(pay)
+        if fed is not None:
+            raise TransitionRefused(
+                f"Fedwire settled this payment (IMAD {fed.imad}); it executed and is final. "
+                "Recover with a return, never a not-executed resolution"
+            )
         evidence = self.evidence(pay.uetr)
         if evidence is None:
             raise TransitionRefused(
@@ -705,16 +892,74 @@ class MessageLab:
 
     def next_action(self, pay: Payment) -> tuple[str, str]:
         """Who owns the next step, and what it is, in words a treasurer can use."""
+        here = self.where(pay)
+        return (here.owner, here.action)
+
+    def where(self, pay: Payment) -> Location:
+        """Where the payment stopped, read from the hops it is proven to have reached.
+
+        The Fed's reference decides which side of Fedwire the payment is on (ORDER 2).
+        """
         status = self.status(pay)
+        hops = self.hops(pay)
+        last = hops[-1] if hops else None
+        fed = self.fed_reference(pay)
+        supplier = pay.creditor.name
+        if status in (ReservationStatus.RELEASED.value,) and fed is None:
+            return Location(
+                last, "Returned to the client", None, "No one", "Complete",
+                "This payment did not go. Your money is back in your account.",
+            )  # fmt: skip
+        if status == ReservationStatus.RESOLVED_NOT_EXECUTED.value:
+            return Location(
+                last, "Proven not executed", None, OPERATIONS,
+                "Release the held cash to the client",
+                "We have proof this payment never went. Your money is being returned.",
+            )  # fmt: skip
+        if fed is not None and status == ReservationStatus.RELEASED.value:
+            return Location(
+                last, "Settled at the Fed after the cash was returned", fed, OPERATIONS,
+                f"Recover from the beneficiary's bank (IMAD {fed.imad}); held in suspense",
+                "This payment was returned to you. Nothing more is needed from you.",
+            )  # fmt: skip
+        if "BENEFICIARY_CREDITED" in hops:
+            return Location(
+                last, "Credited to the supplier", fed, "No one", "Complete",
+                f"Paid. {supplier} has been credited.",
+            )  # fmt: skip
+        if fed is not None:
+            when = fed.at.astimezone(NEW_YORK).strftime("%H:%M")
+            return Location(
+                last, BENEFICIARY_BANK_NAME.capitalize(), fed, OPERATIONS,
+                f"Settled at the Fed (IMAD {fed.imad}); chase the beneficiary's bank with the "
+                "IMAD and OMAD; do not resend, the money has already left",
+                f"Your payment settled at the Federal Reserve at {when} New York time "
+                f"(reference {fed.imad}). The receiving bank has not yet confirmed the credit "
+                f"to {supplier}. Nothing will be sent twice.",
+            )  # fmt: skip
         if status == ReservationStatus.UNRESOLVED.value:
             if self.evidence(pay.uetr):
-                return (OPERATIONS, "Two approvers resolve on the street's evidence; do not resend")
-            return (OPERATIONS, "Investigate with the receiving bank; do not resend")
-        if status == ReservationStatus.RESOLVED_NOT_EXECUTED.value:
-            return (OPERATIONS, "Release the held cash to the client")
+                return Location(
+                    last, f"Not at the Fed ({CLEARER_NAME})", None, OPERATIONS,
+                    "Two approvers resolve on the evidence that it never executed; do not resend",
+                    "We have evidence this payment never reached the Federal Reserve. Two "
+                    "people are confirming it before your money is returned.",
+                )  # fmt: skip
+            return Location(
+                last, f"Before the Fed, at our USD clearer ({CLEARER_NAME})", None, OPERATIONS,
+                f"No Fed reference (IMAD) exists, so it never reached the Fed; chase "
+                f"{CLEARER_NAME}; do not resend",
+                "Your payment has not reached the Federal Reserve. We are working with our "
+                "US dollar clearing bank. Your money is held, not lost, and will not be "
+                "sent twice.",
+            )  # fmt: skip
         if status in (ReservationStatus.RESERVED.value, ReservationStatus.IN_FLIGHT.value):
-            return ("Talvane Bank", "Awaiting the receiving bank")
-        return ("No one", "Complete")
+            place = "At Talvane Bank" if last is None else f"With {CLEARER_NAME}"
+            return Location(
+                last, place, None, "Talvane Bank", "Awaiting the Fed reference",
+                "Your payment is on its way.",
+            )  # fmt: skip
+        return Location(last, status.title(), fed, "No one", "Complete", "Complete.")
 
     def trace(self, pay: Payment) -> dict[str, dict[str, str]]:
         """The creditor and amount at every stage of one payment (H1)."""
