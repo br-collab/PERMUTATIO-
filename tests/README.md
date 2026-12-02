@@ -11,6 +11,8 @@ One folder per build order, so every test traces back to the order that required
 | `order_2/` | PERMUTATIO-2, where did it stop | Hops through the USD clearer and Fedwire; no Fed reference means chase the clearer, a Fed reference means the money left finally; refusals, suspense, restart and the live demo's two break points | Passing |
 | `order_3/` | PERMUTATIO-3, rails and the rail gate | The register traces to its sources; rail choice by value date and finality, then cost, then speed; fail closed; named rails never swapped; six funding answers; replay; finality transitions; a 300-example property test | Passing |
 | `order_4/` | PERMUTATIO-4, the sweep engine | Investment with evidence; forecast gates; two-person authority and agent changes; fund eligibility by segment, election and limits; redemption timing; pending redemptions are not cash; a 200-example property test | Passing |
+| `order_5/` | PERMUTATIO-5, the release engine and the agent boundary | Approval bound to the exact order; people not accounts; agents without authority; mandates at the commit point; screening coverage; disclosure by audience; halt; crash at the commit point; a 150-example property test | Passing |
+| `order_6/` | PERMUTATIO-6, the correspondent platform | Approval by senior management; no shell banks; nested banks; payable-through; RMA; transparency; daylight overdraft; periodic review; disabled legs; nostro reconciliation | Passing |
 | `reference/` | Reference data | Every operating window traces to a sourced, policy or labelled row in RAIL-HOURS, with matching cut-offs | Passing |
 | `fixtures/messages/` | PERMUTATIO-1 | Synthetic ISO 20022 sample messages | Generated on demand by `uv run permutatio demo --out` |
 
