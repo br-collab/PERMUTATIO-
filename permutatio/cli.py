@@ -517,6 +517,113 @@ def run_correspondent() -> dict[str, object]:
     return {"results": results, "healthy": results[0] == "PASS"}
 
 
+def run_fx() -> dict[str, object]:
+    """ORDER PERMUTATIO-8 narrated: a group treasury's currency risk, from exposure to report."""
+    from datetime import UTC, datetime, timedelta
+
+    from permutatio.fx import FxBook, FxDesk, FxError, exposures, forecast_accuracy, options
+    from permutatio.ledger import EventStore
+    from permutatio.release import AuthorityError, Directory
+
+    say = print
+    book = FxBook.load()
+    desk = FxDesk(EventStore(), Directory.load(), book)
+    now = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
+    say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: Orvane group treasury, currency risk\n")
+    say("1. Exposure by entity and currency (amounts in the foreign currency; USD for scale)")
+    for e in exposures(book):
+        flag = "" if e.enabled else "  DISABLED PRODUCT, cannot be hedged"
+        when = e.month or "balance sheet"
+        say(f"   {book.entities[e.entity]['name']:<10} {e.currency} vs {e.functional}  "
+            f"{when:<13} {e.amount:>15,.0f}  USD {e.usd:>13,.0f}{flag}")  # fmt: skip
+    say("\n2. How good is the forecast? (mean absolute error, last three months)")
+    for a in forecast_accuracy(book).values():
+        verdict = "reliable" if a.reliable else "UNRELIABLE: hedge capped"
+        say(f"   {book.entities[a.entity]['name']:<10} {a.currency}  {a.mean_abs_error:.1%}  "
+            f"{verdict}")  # fmt: skip
+    top = next(e for e in exposures(book) if e.exposure_id == "FC:SIM-CLI-ORVANE-US:EUR:2027-04")
+    say(f"\n3. Options for {book.entities[top.entity]['name']}'s April euro sales")
+    for o in options(book, top, []):
+        say(f"   {o.kind:<6} cost USD {o.cost_usd:>8,.0f}  risk at a 10% adverse move: USD "
+            f"{o.risk_before_usd:,.0f} -> {o.risk_after_usd:,.0f}  ({o.note})")  # fmt: skip
+    say("\n4. The FX agent proposes; people decide")
+    props = desk.propose_all("agent.fx")
+    for p in props:
+        tag = f"  BELOW BAND: {p.below_band_reason}" if p.below_band_reason else ""
+        say(
+            f"   {p.proposal_id} {p.direction.value} {p.notional:>12,.0f} {p.currency} "
+            f"{book.entities[p.entity]['name']:<10} {p.kind.value:<13} via {p.counterparty}{tag}"
+        )
+    p = next(x for x in props if x.exposure_id == top.exposure_id)
+    results: list[str] = []
+
+    def tried(label: str, fn: object) -> None:
+        try:
+            fn()  # type: ignore[operator]
+            say(f"   allowed: {label}")
+            results.append("allowed")
+        except (AuthorityError, FxError) as refused:
+            say(f"   REFUSED: {label}: {refused}")
+            results.append("refused")
+
+    say(f"\n5. Controls on {p.proposal_id}")
+    tried(
+        "the FX agent approves its own proposal",
+        lambda: desk.approve("agent.fx", p.proposal_id, p.digest()),
+    )
+    tried("the trader approves it", lambda: desk.approve("orvane.trader", p.proposal_id,
+                                                          p.digest()))  # fmt: skip
+    tried("the treasurer approves it", lambda: desk.approve("orvane.moreau", p.proposal_id,
+                                                             p.digest()))  # fmt: skip
+    for who, label in (
+        ("orvane.moreau", "the treasurer also executes it"),
+        ("orvane.trader", "the trader executes before designation"),
+    ):
+        r = desk.execute(who, p.proposal_id, book.market, now)
+        say(f"   {r.disposition.value}: {label}: {r.reason}")
+    desk.designate("orvane.controller", p.proposal_id, p.digest(), now)
+    say("   recorded: technical accounting designates it as a cash flow hedge, at inception")
+    stale = desk.execute("orvane.trader", p.proposal_id, book.market, now + timedelta(hours=1))
+    say(
+        f"   {stale.disposition.value}: the trader executes an hour later on old rates: "
+        f"{stale.reason}"
+    )
+    r = desk.execute("orvane.trader", p.proposal_id, book.market, now)
+    say(f"   {r.disposition.value}: the trader executes: {r.reason}")
+    trade = desk.trades()[-1]
+    wrong = {**trade, "rate": "1.0811"}
+    c1 = desk.confirm("orvane.ops", trade["trade_id"], wrong, now)
+    say(f"   {c1.disposition.value}: operations matches the bank's confirmation: {c1.reason}")
+    c2 = desk.confirm("orvane.ops", trade["trade_id"], dict(trade), now)
+    say(f"   {c2.disposition.value}: the corrected confirmation: {c2.reason}")
+    below = next((x for x in props if x.below_band_reason), None)
+    if below:
+        tried(
+            f"{below.proposal_id} approved below the band without an exception",
+            lambda: desk.approve("orvane.moreau", below.proposal_id, below.digest()),
+        )
+    month_end = book.market.moved({"EUR": Decimal("-0.03")}, 60 * 24 * 28)
+    rep = desk.report(month_end)
+    say("\n6. Month-end report (euro 3% weaker)")
+    for t in rep["trades"]:
+        say(
+            f"   {t['trade_id']} marked to market: {t['functional']} "
+            f"{Decimal(t['mtm_functional']):,.0f}"
+            f" (USD {Decimal(t['mtm_usd']):,.0f}), confirmed: {t['confirmed']}"
+        )
+    counts: dict[str, int] = {}
+    for x in rep["exposures"]:
+        counts[x["status"]] = counts.get(x["status"], 0) + 1
+    say(f"   exposures by status: {counts}")
+    say(
+        f"   gross exposure USD {Decimal(rep['gross_usd']):,.0f}, of which USD "
+        f"{Decimal(rep['unhedgeable_usd']):,.0f} cannot be hedged (disabled products)"
+    )
+    healthy = r.disposition.value == "PASS" and c2.disposition.value == "PASS" and results[:2] == [
+        "refused", "refused"]  # fmt: skip
+    return {"healthy": healthy, "proposals": len(props), "report": rep}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="permutatio", description=SIMULATOR_MARKER)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -545,7 +652,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("sweep", help="a day of sweeps into a money market fund and back")
     sub.add_parser("release", help="the release engine's controls, tried one by one")
     sub.add_parser("correspondent", help="respondent banks through the correspondent gate")
+    sub.add_parser("fx", help="a group treasury's currency risk, from exposure to report")
     args = parser.parse_args(argv)
+    if args.command == "fx":
+        return 0 if run_fx()["healthy"] else 1
     if args.command == "correspondent":
         return 0 if run_correspondent()["healthy"] else 1
     if args.command == "release":

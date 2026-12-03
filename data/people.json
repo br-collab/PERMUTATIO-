@@ -154,6 +154,36 @@
       "approve_for": [
         "SIM-CLI-QUILLFERN"
       ]
+    },
+    {
+      "id": "P-ORV-TRADER",
+      "name": "Marco Bellini",
+      "org": "Orvane Industries Group",
+      "role": "FX trader",
+      "logins": [
+        "orvane.trader"
+      ],
+      "approve_for": []
+    },
+    {
+      "id": "P-ORV-OPS",
+      "name": "Sun-hee Park",
+      "org": "Orvane Industries Group",
+      "role": "Treasury operations",
+      "logins": [
+        "orvane.ops"
+      ],
+      "approve_for": []
+    },
+    {
+      "id": "P-ORV-CONTROLLER",
+      "name": "Tomas Reyes",
+      "org": "Orvane Industries Group",
+      "role": "Technical accounting",
+      "logins": [
+        "orvane.controller"
+      ],
+      "approve_for": []
     }
   ],
   "agents": [
@@ -181,6 +211,11 @@
       "id": "agent.correspondent",
       "max_tier": "A2",
       "does": "Drafts correspondent due diligence refreshes"
+    },
+    {
+      "id": "agent.fx",
+      "max_tier": "A2",
+      "does": "Builds the exposure view and stages hedge proposals; never approves or trades"
     }
   ],
   "screeners": [

@@ -1,0 +1,89 @@
+{
+  "version": "FX-ORVANE-2027-03-03",
+  "effective_from": "2026-12-02",
+  "source_type": "synthetic",
+  "note": "A fictional group treasury's foreign exchange book (ORDER PERMUTATIO-8). Balances and intercompany positions stand in for an ERP extract; forecasts for a planning feed; rates and points are synthetic and are not market data. Accounting notes summarise ASC 830 and ASC 815 as commonly applied and are to be verified with technical accounting and current standards before any reliance.",
+  "group": "SIM-GRP-ORVANE",
+  "reporting_currency": "USD",
+  "entities": [
+    {"id": "SIM-CLI-ORVANE-US", "name": "Orvane US", "functional": "USD"},
+    {"id": "SIM-CLI-ORVANE-DE", "name": "Orvane DE", "functional": "EUR"},
+    {"id": "SIM-CLI-ORVANE-UK", "name": "Orvane UK", "functional": "GBP"},
+    {"id": "SIM-CLI-ORVANE-JP", "name": "Orvane JP", "functional": "JPY"},
+    {"id": "SIM-CLI-ORVANE-CH", "name": "Orvane CH", "functional": "CHF"}
+  ],
+  "market": {
+    "as_of": "2027-03-03T13:55:00+00:00",
+    "source": "SYNTHETIC",
+    "spot_usd_per_unit": {"USD": "1", "EUR": "1.0850", "GBP": "1.2700", "JPY": "0.006700", "CHF": "1.1300"},
+    "forward_points_usd_per_unit": {
+      "USD": {"1": "0", "3": "0", "6": "0", "12": "0"},
+      "EUR": {"1": "0.0011", "3": "0.0033", "6": "0.0064", "12": "0.0122"},
+      "GBP": {"1": "-0.0002", "3": "-0.0006", "6": "-0.0011", "12": "-0.0020"},
+      "JPY": {"1": "0.000020", "3": "0.000060", "6": "0.000120", "12": "0.000240"},
+      "CHF": {"1": "0.0024", "3": "0.0072", "6": "0.0143", "12": "0.0280"}
+    }
+  },
+  "balances": [
+    {"entity": "SIM-CLI-ORVANE-US", "currency": "EUR", "amount": "8000000.00", "item": "Trade receivables from euro customers"},
+    {"entity": "SIM-CLI-ORVANE-US", "currency": "EUR", "amount": "-3000000.00", "item": "Payable to a German supplier, due April"},
+    {"entity": "SIM-CLI-ORVANE-DE", "currency": "USD", "amount": "-5000000.00", "item": "Payables for US components"},
+    {"entity": "SIM-CLI-ORVANE-UK", "currency": "EUR", "amount": "400000.00", "item": "Euro cash at a local bank"}
+  ],
+  "intercompany": [
+    {"lender": "SIM-CLI-ORVANE-US", "borrower": "SIM-CLI-ORVANE-UK", "currency": "GBP", "amount": "10000000.00", "matures": "2027-09-30", "item": "Intercompany loan to fund the UK expansion"}
+  ],
+  "forecasts": [
+    {"entity": "SIM-CLI-ORVANE-US", "currency": "EUR", "month": "2027-04", "amount": "6000000.00", "item": "Euro sales"},
+    {"entity": "SIM-CLI-ORVANE-US", "currency": "EUR", "month": "2027-05", "amount": "6200000.00", "item": "Euro sales"},
+    {"entity": "SIM-CLI-ORVANE-US", "currency": "EUR", "month": "2027-06", "amount": "6400000.00", "item": "Euro sales"},
+    {"entity": "SIM-CLI-ORVANE-US", "currency": "EUR", "month": "2027-08", "amount": "7000000.00", "item": "Euro sales"},
+    {"entity": "SIM-CLI-ORVANE-DE", "currency": "USD", "month": "2027-04", "amount": "-4000000.00", "item": "US component purchases"},
+    {"entity": "SIM-CLI-ORVANE-DE", "currency": "USD", "month": "2027-05", "amount": "-4000000.00", "item": "US component purchases"},
+    {"entity": "SIM-CLI-ORVANE-UK", "currency": "EUR", "month": "2027-04", "amount": "1500000.00", "item": "Euro sales"},
+    {"entity": "SIM-CLI-ORVANE-UK", "currency": "EUR", "month": "2027-04", "amount": "-900000.00", "item": "Euro supplier payments"},
+    {"entity": "SIM-CLI-ORVANE-UK", "currency": "EUR", "month": "2027-05", "amount": "300000.00", "item": "Euro sales"},
+    {"entity": "SIM-CLI-ORVANE-JP", "currency": "USD", "month": "2027-04", "amount": "-2500000.00", "item": "Dollar-priced imports"},
+    {"entity": "SIM-CLI-ORVANE-CH", "currency": "EUR", "month": "2027-04", "amount": "-1200000.00", "item": "Euro rent and services"}
+  ],
+  "forecast_history": [
+    {"entity": "SIM-CLI-ORVANE-US", "currency": "EUR", "month": "2026-12", "forecast": "5800000.00", "actual": "5650000.00"},
+    {"entity": "SIM-CLI-ORVANE-US", "currency": "EUR", "month": "2027-01", "forecast": "5900000.00", "actual": "6080000.00"},
+    {"entity": "SIM-CLI-ORVANE-US", "currency": "EUR", "month": "2027-02", "forecast": "6000000.00", "actual": "5870000.00"},
+    {"entity": "SIM-CLI-ORVANE-DE", "currency": "USD", "month": "2026-12", "forecast": "-4000000.00", "actual": "-2900000.00"},
+    {"entity": "SIM-CLI-ORVANE-DE", "currency": "USD", "month": "2027-01", "forecast": "-4000000.00", "actual": "-5300000.00"},
+    {"entity": "SIM-CLI-ORVANE-DE", "currency": "USD", "month": "2027-02", "forecast": "-4000000.00", "actual": "-3100000.00"},
+    {"entity": "SIM-CLI-ORVANE-UK", "currency": "EUR", "month": "2026-12", "forecast": "1400000.00", "actual": "1380000.00"},
+    {"entity": "SIM-CLI-ORVANE-UK", "currency": "EUR", "month": "2027-01", "forecast": "1450000.00", "actual": "1470000.00"},
+    {"entity": "SIM-CLI-ORVANE-UK", "currency": "EUR", "month": "2027-02", "forecast": "1500000.00", "actual": "1490000.00"}
+  ],
+  "counterparties": [
+    {"id": "TB-NA", "name": "Talvane Bank, N.A.", "isda": "EXECUTED", "csa": true, "limit_usd": "60000000.00", "spread_bps": "4"},
+    {"id": "SIM-BANK-NORDHAVEN", "name": "Nordhaven Bank (fictional)", "isda": "EXECUTED", "csa": false, "limit_usd": "15000000.00", "spread_bps": "2"},
+    {"id": "SIM-BANK-CALDER", "name": "Calder Trust (fictional)", "isda": "IN_NEGOTIATION", "csa": false, "limit_usd": "25000000.00", "spread_bps": "1"}
+  ],
+  "policy": {
+    "id": "SIM-FXP-ORVANE",
+    "version": 1,
+    "approved_by": "P-ORV-TREAS",
+    "materiality_usd": "500000.00",
+    "adverse_move": "0.10",
+    "max_tenor_months": 12,
+    "instruments": ["FORWARD", "SWAP"],
+    "bands": [
+      {"kind": "BALANCE_SHEET", "from_month": 0, "to_month": 12, "min": "0.80", "max": "1.00"},
+      {"kind": "FORECAST", "from_month": 1, "to_month": 3, "min": "0.50", "max": "0.80"},
+      {"kind": "FORECAST", "from_month": 4, "to_month": 6, "min": "0.25", "max": "0.60"},
+      {"kind": "FORECAST", "from_month": 7, "to_month": 12, "min": "0.00", "max": "0.40"}
+    ],
+    "forecast_error_tolerance": "0.10",
+    "unreliable_forecast_max_ratio": "0.25",
+    "csa_required_over_months": 6,
+    "market_data_max_age_minutes": 15,
+    "proposers": ["agent.fx"],
+    "approvers": ["P-ORV-TREAS"],
+    "traders": ["P-ORV-TRADER"],
+    "confirmers": ["P-ORV-OPS"],
+    "designators": ["P-ORV-CONTROLLER"]
+  }
+}
