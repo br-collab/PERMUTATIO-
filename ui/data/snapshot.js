@@ -688,6 +688,69 @@ window.SNAPSHOT = {
    "meaning": "Relationship Management Application: which message types a respondent bank may send us.",
    "operator_only": true,
    "term": "RMA"
+  },
+  {
+   "group": "FX risk",
+   "meaning": "The currency an entity keeps its books in. Anything in another currency is a foreign exchange exposure for that entity.",
+   "term": "Functional currency"
+  },
+  {
+   "group": "FX risk",
+   "meaning": "Receivables, payables, cash or intercompany loans in a foreign currency. They are remeasured at each period end and the gain or loss goes to earnings.",
+   "term": "Balance sheet exposure"
+  },
+  {
+   "group": "FX risk",
+   "meaning": "Forecast sales or purchases in a foreign currency. Hedging them depends on how good the forecast is.",
+   "term": "Cash flow exposure"
+  },
+  {
+   "group": "FX risk",
+   "meaning": "An agreement today to exchange currencies on a future date at a rate fixed now. The difference from today's rate (forward points) reflects the two currencies' interest rates.",
+   "term": "Forward"
+  },
+  {
+   "group": "FX risk",
+   "meaning": "The share of an exposure the treasury policy says to hedge, by exposure type and how far out it is. Below the minimum needs the treasurer's written exception.",
+   "term": "Hedge ratio band"
+  },
+  {
+   "group": "FX risk",
+   "meaning": "Technical accounting's documentation, made at inception before the trade, that a forward hedges a named forecast. Without it, hedge accounting does not apply. Verify the exact requirements with accounting.",
+   "operator_only": true,
+   "term": "Hedge designation"
+  },
+  {
+   "group": "FX risk",
+   "meaning": "The US accounting standard for derivatives and hedging, which governs cash flow hedge accounting. Summarised here as design guidance only.",
+   "operator_only": true,
+   "term": "ASC 815"
+  },
+  {
+   "group": "FX risk",
+   "meaning": "The US accounting standard for foreign currency matters, including remeasurement and translation. Summarised here as design guidance only.",
+   "operator_only": true,
+   "term": "ASC 830"
+  },
+  {
+   "group": "FX risk",
+   "meaning": "The International Swaps and Derivatives Association master agreement, the legal contract that must be in place with a bank before trading derivatives with it.",
+   "term": "ISDA"
+  },
+  {
+   "group": "FX risk",
+   "meaning": "Credit Support Annex to the ISDA master agreement: the terms for posting collateral. The policy requires one for trades longer than six months.",
+   "term": "CSA"
+  },
+  {
+   "group": "FX risk",
+   "meaning": "The value of a trade at today's rates: what closing it out would gain or lose.",
+   "term": "Mark to market"
+  },
+  {
+   "group": "FX risk",
+   "meaning": "The bank's confirmation of a trade disagrees with the trade as booked. Operations holds it until a matching confirmation arrives.",
+   "term": "Confirmation break"
   }
  ],
  "engine_version": "0.1.0",
@@ -864,6 +927,27 @@ window.SNAPSHOT = {
    "name": "Priya Nair",
    "org": "Quillfern Capital",
    "role": "Authorized officer"
+  },
+  {
+   "approve_for": [],
+   "id": "P-ORV-TRADER",
+   "name": "Marco Bellini",
+   "org": "Orvane Industries Group",
+   "role": "FX trader"
+  },
+  {
+   "approve_for": [],
+   "id": "P-ORV-OPS",
+   "name": "Sun-hee Park",
+   "org": "Orvane Industries Group",
+   "role": "Treasury operations"
+  },
+  {
+   "approve_for": [],
+   "id": "P-ORV-CONTROLLER",
+   "name": "Tomas Reyes",
+   "org": "Orvane Industries Group",
+   "role": "Technical accounting"
   }
  ],
  "queue": [
