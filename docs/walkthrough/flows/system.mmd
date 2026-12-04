@@ -1,0 +1,20 @@
+flowchart TB
+  PEOPLE["<b>People: the authority</b><br/>client approvers, bank operations and risk,<br/>senior management, treasury roles<br/>approve exact orders, sign standing instructions, halt"]
+  AGENTS["<b>Agents: the work, tiers A0 to A2</b> (Why 3)<br/>intake, sweep, fx, correspondent, liquidity, service<br/>stage and propose only"]
+  REG["<b>Registers: one source per fact</b><br/>people.json, mandates, standing instructions,<br/>watch list, reference data, rails, FX policy"]
+  ENGINE["<b>Deterministic engines: the release</b> (Why 2, Why 3)<br/>reservations, rail gate and clock, screening service,<br/>release engine with one commit point,<br/>sweeps, FX desk, correspondent gate"]
+  DEC["<b>Decision register</b><br/>every HOLD becomes a record<br/>with an owner and a clock"]
+  RECORD["<b>Record: the evidence</b><br/>double-entry ledger per legal entity,<br/>append-only event store, replay"]
+  STREET["<b>Simulated street</b> (Why 1)<br/>ISO 20022 messages, USD clearer,<br/>Fedwire, beneficiary bank"]
+  SCREENS["<b>Screens: transparency</b> (Why 5)<br/>ATRIUM for the client,<br/>PRAETORIUM for the bank"]
+
+  AGENTS -- "stage" --> ENGINE
+  REG -- "read at the point of action" --> ENGINE
+  PEOPLE -- "authorize" --> ENGINE
+  ENGINE -- "HOLD" --> DEC
+  DEC -- "a person decides" --> PEOPLE
+  ENGINE -- "post and record" --> RECORD
+  ENGINE -- "release" --> STREET
+  STREET -- "receipts decide the status" --> RECORD
+  RECORD -- "snapshot" --> SCREENS
+  SCREENS -- "what people see" --> PEOPLE

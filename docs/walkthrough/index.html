@@ -62,6 +62,16 @@ td:first-child{font-weight:600}
 details{margin-top:12px}
 summary{cursor:pointer;font-weight:600}
 .foot{font-size:13px;color:var(--ink2);border-top:1px solid var(--line)}
+.why5{display:grid;grid-template-columns:repeat(auto-fit,minmax(19em,1fr));gap:16px;margin-top:22px}
+.why5 div{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:8px;padding:12px 14px}
+.why5 h3{font-size:18px;margin-bottom:6px}
+.why5 p{margin:0 0 6px;font-size:15px}
+.why5 .built{color:var(--ink2);font-size:14px}
+blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font-style:italic}
+.paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(17em,1fr));gap:16px;margin-top:20px}
+.paths div{border-top:3px solid var(--brand);padding-top:8px}
+.paths ol{padding-left:20px;margin:6px 0 0;font-size:15px}
+.wideshot{margin-top:22px}
 @media(max-width:900px){.flow{grid-template-columns:minmax(0,1fr)}.flow .diagram{position:static}.flow .diagram .shot{max-height:none}}
 @media(max-width:640px){.gallery{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}.stack td::before{content:attr(data-l);display:block;font-size:12px;color:var(--ink2);font-weight:500}}
 </style>
@@ -70,17 +80,48 @@ summary{cursor:pointer;font-weight:600}
 
 <header class="band top"><div class="wrap">
   <h1>PERMUTATIO, the screens and the workflows behind them</h1>
-  <p class="lede"><b>Every payment, sweep and hedge passes a control a person owns, and each control is code with a test that fails if it stops working.</b> This page shows the two dashboards as they stand today, then the six workflows they display, each drawn from the code, with who does what and how to run it yourself.</p>
+  <p class="lede"><b>Every payment, sweep and hedge passes a control a person owns, and each control is code with a test that fails if it stops working.</b> This page starts with why PERMUTATIO exists and how it is built, then shows the two dashboards as they stand today and the six workflows they display, each drawn from the code, with who does what and how to run it yourself.</p>
   <div class="figs">
+    <div><b>5</b><span>reasons it exists, each traced to a source</span></div>
     <div><b>2</b><span>dashboards: the bank's and the client's</span></div>
     <div><b>6</b><span>workflows, drawn from the code</span></div>
     <div><b>327</b><span>tests passing on main</span></div>
     <div><b>5</b><span>separate roles on a single FX trade</span></div>
   </div>
   <nav class="toc" aria-label="Contents">
-    <a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
+    <a href="#why">Why it exists</a><a href="#architecture">Architecture</a><a href="#howto">How to view it</a><a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
   </nav>
 </div></header>
+
+<section class="band part" id="why"><div class="wrap">
+  <h2>Why it exists</h2>
+  <p>The hard part of moving money is not sending it. It is knowing what is truly available, who may commit it, and what evidence proves it arrived. As AI agents take over the work, those answers have to live in code an agent cannot talk its way around. Five reasons, each with its source in the repository.</p>
+  <div class="why5">
+    <div><h3>1. The network's receipt is the status</h3><blockquote>"We didn't get a FEDWIRE number and that is when we realized that the issue was with the USD clearer."</blockquote><p>Bill, on a payment he worked at Computershare.</p><p class="built">Built as: four hops modelled, the Fed receipt decides "did it go", a silent payment is never resent. ORDER-PERMUTATIO-2.</p></div>
+    <div><h3>2. The real question is authority</h3><p>From the Treasury-as-a-Service thesis, begun 23 July 2025: who decides what is available, who may commit it, and what evidence shows it arrived?</p><p class="built">Built as: only settled cash counts; one register of who may approve; receipts as evidence. TaaS history.</p></div>
+    <div><h3>3. A rule in a prompt is not a control</h3><p>Bill's own earlier agent build showed a rule living only in a prompt is not enforced, and the bank answers for every action an agent takes.</p><p class="built">Built as: agents propose, code releases, people authorize. Charter sections 1 and 8.</p></div>
+    <div><h3>4. The economics must be measured</h3><p>"AI can change what makes a cost necessary" (Columbia PS5128, Module 12): leakage, external spend, capital, and how work is assembled.</p><p class="built">Built as: a hypothesis the simulator measures, not a result it claims. Charter section 0.</p></div>
+    <div><h3>5. Control by design, plus transparency</h3><p>Bill's positioning, 1 December 2026: client, operator and examiner see price, status and the controls behind them.</p><p class="built">Built as: screens fed by the real engine, and every claim pointing to a test. Charter section 1A.</p></div>
+  </div>
+</div></section>
+
+<section class="band part" id="architecture"><div class="wrap">
+  <h2>The architecture on one page</h2>
+  <p>Three things feed the engine: agents bring work, registers bring facts, people bring authority. Only the engine releases. Agents have no path to the street, and the street's receipts, not anyone's opinion, set the status in the record. Each fact has one authoritative source, the lesson of the external controls review CTRL-1.</p>
+  <figure class="wideshot"><a class="shot" href="flows/system.png"><img src="flows/system.png" alt="Layered architecture: people, registers and agents feed the deterministic engines; the engines release to the simulated street and record to the ledger; holds go to the decision register; the record feeds the screens" loading="lazy"></a><figcaption><b>The system.</b> Source: <code>flows/system.mmd</code>. The full explanation, with the evidence behind each design rule, is <code>docs/ARCHITECTURE.md</code>.</figcaption></figure>
+  <figure class="wideshot"><a class="shot" href="flows/spine.png"><img src="flows/spine.png" alt="Sequence of one payment from instruction through reservation, staging, screening, approval, commit point, dispatch and the Fed receipt" loading="lazy"></a><figcaption><b>The spine: one payment, start to finish.</b> Every other workflow hangs off this path. Any failed check gives HOLD (a person decides, cash stays reserved) or BLOCK (nothing moves).</figcaption></figure>
+</div></section>
+
+<section class="band part" id="howto"><div class="wrap">
+  <h2>How to view it</h2>
+  <p>Pick the path that fits you. The first two need no code.</p>
+  <div class="paths">
+    <div><h3>10 minutes: executive or classmate</h3><ol><li>Read <a href="#why">why it exists</a>.</li><li>Look at the two dashboards, <a href="#praetorium">PRAETORIUM</a> then <a href="#atrium">ATRIUM</a>.</li><li>Follow the <a href="#release">payment release</a> diagram.</li><li>Finish on <a href="#duties">who does what</a>: where the agent stops and the person starts.</li></ol></div>
+    <div><h3>30 minutes: risk, compliance, operations</h3><ol><li>The 10-minute path.</li><li>The <a href="#investigation">silent payment</a> workflow: "not sent" versus "sent, not credited".</li><li>In the repository, the design rules table in <code>docs/ARCHITECTURE.md</code>; open two of the test files it names.</li><li><code>docs/reviews/</code>: what an outside reviewer found, and the test behind each fix.</li></ol></div>
+    <div><h3>60 minutes: engineer</h3><ol><li><code>docs/ARCHITECTURE.md</code>, Part 2.</li><li><code>uv run pytest -q</code>, then <code>uv run permutatio release</code> and <code>uv run permutatio fx</code>.</li><li>Read <code>release.py</code> from the top to the commit point, then <code>_apply_send</code> in <code>messages/lab.py</code>.</li><li>Disable one check and rerun the tests. If nothing fails, that is a finding.</li></ol></div>
+  </div>
+  <p class="meta" style="margin-top:16px">Reading the diagrams: diamonds are checks; HOLD always lands on a person; BLOCK always means nothing moved. Every claim on this page names a file, a test or a command; anything that does not is an intention, not a fact.</p>
+</div></section>
 
 <section class="band part" id="praetorium"><div class="wrap">
   <h2>PRAETORIUM: the bank's operating picture</h2>
@@ -240,7 +281,7 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
 </div></section>
 
 <footer class="band foot"><div class="wrap">
-  Screens captured from the repository's <code>ui/</code> pages on 4 Dec 2026; diagrams from <code>docs/walkthrough/flows/*.mmd</code>. People, banks and clients are fictional; rates and amounts synthetic. Repository: <a href="https://github.com/br-collab/PERMUTATIO-">github.com/br-collab/PERMUTATIO-</a>. Not affiliated with or endorsed by Columbia University.
+  Screens captured from the repository's <code>ui/</code> pages on 4 Dec 2026; diagrams from <code>docs/walkthrough/flows/*.mmd</code>; architecture and reasons from <code>docs/ARCHITECTURE.md</code>. People, banks and clients are fictional; rates and amounts synthetic. Repository: <a href="https://github.com/br-collab/PERMUTATIO-">github.com/br-collab/PERMUTATIO-</a>. Not affiliated with or endorsed by Columbia University.
 </div></footer>
 
 <script>

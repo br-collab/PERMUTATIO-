@@ -53,7 +53,7 @@ No install? Open the repository's **Actions** tab, choose **demo-day**, then **R
 
 New here? Take it in this order. Each step builds on the last.
 
-1. **The idea (2 minutes).** Read the top of this page down to here. One sentence to keep: agents propose, a deterministic engine releases, people authorize.
+1. **The idea (2 minutes).** Read the top of this page down to here, and Part 1 of [ARCHITECTURE.md](docs/ARCHITECTURE.md) for why it was built. One sentence to keep: agents propose, a deterministic engine releases, people authorize.
 2. **A day of payments (5 minutes).** `uv run permutatio demo --out demo-out`. Watch one payment go silent past Fedwire's cut-off and see why the system refuses to resend it.
 3. **Your own payment (5 minutes).** `uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-at clearer`, then the same with `--break-at beneficiary-bank`. Same payment, two different places it can stop, two opposite correct actions. Then try a name on the simulator's fictional watch list: `--beneficiary "Voskar Trading FZE" --amount 1000`.
 4. **The controls, one by one (5 minutes).** `uv run permutatio release`. An agent tries to approve its own payment, one person tries two logins, a screening note tries to give an instruction. Each is refused.
@@ -142,6 +142,8 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 - Rail hours are traced in [RAIL-HOURS](docs/reference/RAIL-HOURS.md). Fedwire, FedNow, RTP, TIPS and CHAPS are sourced from their operators; T2, CHIPS, ACH, SEPA credit transfer, Bacs, Faster Payments and CLS are still labelled `SYNTHETIC` assumptions, and EURO1 is `UNVERIFIED` (so it resolves to UNRESOLVED). Only on-us transfers (book or tokenized) are open 24 hours at any value, by the bank's own policy.
 
 ## Architecture
+
+The full picture, with the reasons behind it, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The sketch below is the decision core that everything else builds on.
 
 ```
             reference data (versioned JSON in data/)
@@ -337,6 +339,8 @@ Open charter decisions (D15 to D18: first retail demo, first multinational flow,
 ## Academic context
 
 PERMUTATIO is built by Guillermo (Bill) Ravelo as independent work alongside his M.S. in Technology Management at Columbia University School of Professional Studies. It applies the program's themes (technology strategy, operating models, governance of AI and agentic systems) to transaction banking.
+
+**Why it exists, and how it fits together:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) gives the reasons behind the build, each traced to a source, the architecture with diagrams and the evidence for each design rule, and a reading path for executives, risk and compliance, and engineers.
 
 See it in one page: [the walkthrough](docs/walkthrough/index.html) shows both dashboards as they stand and the six workflows behind them, each drawn from the code, with who does what and how to run it. (Open the HTML file in a browser; GitHub shows its source.)
 

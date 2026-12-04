@@ -1,0 +1,20 @@
+sequenceDiagram
+  autonumber
+  participant C as Client approver
+  participant I as Intake agent
+  participant R as Reservations
+  participant S as Screening service
+  participant E as Release engine
+  participant L as Ledger and event store
+  participant N as Clearer, Fedwire, beneficiary bank
+
+  I->>R: Instruction (pain.001) asks to reserve settled cash
+  R-->>L: Decision, posting and reservation in one transaction
+  I->>E: Stage the order with a fingerprint of the instruction
+  S->>E: One authoritative result per party on the order
+  C->>E: Approve the exact order (digest bound), second channel above the threshold
+  E->>E: Commit point: halt, order version, screening, mandate, daily limit, rechecked together
+  E-->>L: RELEASE_INTENT recorded
+  E->>N: pacs.008, only if the UETR is unused, the intent exists and the halt is off
+  N-->>L: pacs.002 and the Fed receipt (IMAD, OMAD) decide the status
+  Note over N,L: No receipt past cut-off: chase the clearer, never resend
