@@ -1,0 +1,9 @@
+flowchart TD
+  A["Sweep agreement signed by the client<br/>and the bank: two different people"] --> C["Becomes a standing instruction<br/>account, eligible funds, maximum per fund"]
+  P["A person sets the sweep mandate"] --> D
+  C --> D{"Plan: cash against target plus forecast buffer<br/>stale, future-dated or impossible forecast holds"}
+  D -- invest or redeem --> E["Sweep agent stages each leg<br/>screening service screens"]
+  E --> F{"Release every leg against the standing instruction<br/>legs funded together from available cash"}
+  F -- "any leg not released" --> G["Whole sweep rolls back<br/>refusal recorded, nothing posted"]
+  F -- "all released" --> H["Postings in the same transaction<br/>bank books and the fund's share register"]
+  H --> I["A redemption is not cash<br/>until the fund settles it"]

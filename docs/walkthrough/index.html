@@ -1,0 +1,253 @@
+<title>PERMUTATIO Walkthrough</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a reference a classmate or reviewer reads once and comes back to
+   IDEA a bank's operating manual: each process drawn, with the screen where you see it
+   PICTURE the payment release flow, the spine every other workflow hangs from
+   COLOUR white ground, ink #0f1b2d, Columbia-style blue #1d4e89 leading, pass/hold/block as on the screens
+   TYPE Inter Tight headings + Inter text, as on ATRIUM and PRAETORIUM
+   LAYOUT laptop: title and finding across, then two columns (diagram, explanation); phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1522);--ink:light-dark(#0f1b2d,#e8edf5);--ink2:light-dark(#4a5a70,#a9b6c8);--line:light-dark(#d9e1ec,#26344a);--brand:#1d4e89;--brand-soft:light-dark(#eef3fb,#14233a);--pass:#1f8a4c;--hold:#c25e00;--block:#c62828;--card:light-dark(#f7f9fc,#121e30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+a{color:var(--brand)}
+:root[data-theme=dark] a{color:#8fb4e6}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.marker{background:var(--brand);color:#fff;font-size:13px;padding-block:6px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top h1{font-size:clamp(32px,5vw,50px);max-width:18ch}
+.top .lede{font-size:18px;max-width:62ch;margin:14px 0 0;color:var(--ink2)}
+.lede b{color:var(--ink)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin-top:24px}
+.figs div{border-top:3px solid var(--brand);padding-top:8px}
+.figs b{display:block;font:700 clamp(26px,3vw,34px)/1.1 "Inter Tight",sans-serif}
+.figs span{font-size:14px;color:var(--ink2)}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:22px;font-size:15px}
+.toc a{text-decoration:none;border-bottom:1px solid var(--line)}
+.part{border-top:1px solid var(--line)}
+.part>.wrap>h2{font-size:clamp(26px,3.2vw,36px)}
+.part>.wrap>p{max-width:70ch;color:var(--ink2);margin:10px 0 0}
+.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:24px}
+.gallery figure{margin:0}
+.gallery figure.wide{grid-column:1/-1}
+.shot{display:block;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.shot img{display:block;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--ink2);margin-top:8px}
+figcaption b{color:var(--ink)}
+.flow{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,3vw,44px);margin-top:28px;padding-top:28px;border-top:1px dashed var(--line)}
+.flow:first-of-type{border-top:0;padding-top:0}
+.flow .diagram{position:sticky;top:12px;align-self:start}
+.flow .diagram .shot{max-height:78vh;overflow:auto}
+.flow h3{font-size:24px}
+.flow .why{font-size:17px;margin:10px 0 14px}
+.flow ol{padding-left:20px;margin:0 0 14px}
+.flow li{margin-bottom:6px}
+.duties{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.duty{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--card)}
+.duty b{font-weight:600}
+.run{font:14px/1.5 ui-monospace,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre}
+.meta{font-size:14px;color:var(--ink2)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;border:1px solid;border-radius:999px;padding:1px 8px}
+.chip i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.c-pass{color:var(--pass)}.c-hold{color:var(--hold)}.c-block{color:var(--block)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:18px}
+th{text-align:left;font-size:13px;color:var(--ink2);font-weight:600;border-bottom:1px solid var(--line);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+td:first-child{font-weight:600}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:600}
+.foot{font-size:13px;color:var(--ink2);border-top:1px solid var(--line)}
+@media(max-width:900px){.flow{grid-template-columns:minmax(0,1fr)}.flow .diagram{position:static}.flow .diagram .shot{max-height:none}}
+@media(max-width:640px){.gallery{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}.stack td::before{content:attr(data-l);display:block;font-size:12px;color:var(--ink2);font-weight:500}}
+</style>
+
+<div class="marker"><b>SIMULATOR, NO REAL MONEY, NOT A BANK.</b> Fictional institutions and synthetic data throughout.</div>
+
+<header class="band top"><div class="wrap">
+  <h1>PERMUTATIO, the screens and the workflows behind them</h1>
+  <p class="lede"><b>Every payment, sweep and hedge passes a control a person owns, and each control is code with a test that fails if it stops working.</b> This page shows the two dashboards as they stand today, then the six workflows they display, each drawn from the code, with who does what and how to run it yourself.</p>
+  <div class="figs">
+    <div><b>2</b><span>dashboards: the bank's and the client's</span></div>
+    <div><b>6</b><span>workflows, drawn from the code</span></div>
+    <div><b>327</b><span>tests passing on main</span></div>
+    <div><b>5</b><span>separate roles on a single FX trade</span></div>
+  </div>
+  <nav class="toc" aria-label="Contents">
+    <a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
+  </nav>
+</div></header>
+
+<section class="band part" id="praetorium"><div class="wrap">
+  <h2>PRAETORIUM: the bank's operating picture</h2>
+  <p>For leadership and operations. Decisions that need a person come first; then the release engine, liquidity, client limits, exceptions, what the picture cannot see, and the dictionary.</p>
+  <div class="gallery">
+    <figure class="wide"><a class="shot" href="img/p-queue.jpg"><img src="img/p-queue.jpg" alt="Decision queue with owners, ages, evidence, due times and status" loading="lazy"></a><figcaption><b>Decision queue.</b> From the decision register: owners are registered people, ages and escalation are computed. Leads to the <a href="#decisions">decision register</a> workflow.</figcaption></figure>
+    <figure class="wide"><a class="shot" href="img/p-escalated.jpg"><img src="img/p-escalated.jpg" alt="The escalated decision in full: what the engine did, options, recommendation, cost of waiting" loading="lazy"></a><figcaption><b>The escalated decision, in full.</b> What the engine did, the options, the agent's recommendation (labelled as a recommendation) and the cost of waiting.</figcaption></figure>
+    <figure class="wide"><a class="shot" href="img/p-release.jpg"><img src="img/p-release.jpg" alt="Release engine panel: two released, three held, one blocked" loading="lazy"></a><figcaption><b>Release engine.</b> Every payment the message lab tried to send this morning: two released, three waiting for a person (approval, second channel, screening), one agent refused. See <a href="#release">payment release</a>.</figcaption></figure>
+    <figure><a class="shot" href="img/p-liquidity.jpg"><img src="img/p-liquidity.jpg" alt="Intraday liquidity and routes on the clock" loading="lazy"></a><figcaption><b>Liquidity and the clock.</b> Settled cash against the platform cap, and each route's cut-off, reachable or not.</figcaption></figure>
+    <figure><a class="shot" href="img/p-limits.jpg"><img src="img/p-limits.jpg" alt="Client group limits" loading="lazy"></a><figcaption><b>Client group limits.</b> Outstanding exposure against each group's limit and per-payment ceiling.</figcaption></figure>
+    <figure class="wide"><a class="shot" href="img/p-readiness.jpg"><img src="img/p-readiness.jpg" alt="What this picture cannot see, each gap with an owner" loading="lazy"></a><figcaption><b>Readiness.</b> What the picture cannot see, each gap with a named owner or "no owner assigned yet".</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band part" id="atrium"><div class="wrap">
+  <h2>ATRIUM: the client's treasury portal</h2>
+  <p>Shown for Orvane Industries Group, signed in as its group treasury approver. The client sees only its own data; Fed internals and operator terms stay out of its file.</p>
+  <div class="gallery">
+    <figure class="wide"><a class="shot" href="img/a-clock.jpg"><img src="img/a-clock.jpg" alt="Today's cut-offs as a runway per currency" loading="lazy"></a><figcaption><b>Today's runway.</b> Each currency's cut-off, and whether the route is still reachable.</figcaption></figure>
+    <figure><a class="shot" href="img/a-tasks.jpg"><img src="img/a-tasks.jpg" alt="Needs you: to approve, outcome unknown, ready to release" loading="lazy"></a><figcaption><b>Needs you.</b> What to approve, what is unresolved, and the group limit in use.</figcaption></figure>
+    <figure><a class="shot" href="img/a-accounts.jpg"><img src="img/a-accounts.jpg" alt="Accounts by position state" loading="lazy"></a><figcaption><b>Accounts.</b> Only settled cash counts as available; reserved, unresolved and pending redemptions are shown apart.</figcaption></figure>
+    <figure class="wide"><a class="shot" href="img/a-payments.jpg"><img src="img/a-payments.jpg" alt="Payments with disposition, reasons and eligibility" loading="lazy"></a><figcaption><b>Payments.</b> Each with its disposition and reason. Whether the signed-in person may approve is computed from their entitlements and who entered the payment.</figcaption></figure>
+    <figure class="wide"><a class="shot" href="img/a-cases.jpg"><img src="img/a-cases.jpg" alt="Open cases with owner and next step" loading="lazy"></a><figcaption><b>Cases.</b> A payment sent with no confirmation, its owner at the bank, and the rule that it is never resent. See <a href="#investigation">silent payment</a>.</figcaption></figure>
+    <figure><a class="shot" href="img/a-search.jpg"><img src="img/a-search.jpg" alt="Search across the client's own payments" loading="lazy"></a><figcaption><b>Search.</b> Across the client's own payments only.</figcaption></figure>
+    <figure><a class="shot" href="img/a-admin.jpg"><img src="img/a-admin.jpg" alt="Admin: people, roles and what each may approve" loading="lazy"></a><figcaption><b>Admin.</b> Orvane's people from the bank's register, including the treasury roles the FX workflow uses.</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band part" id="workflows"><div class="wrap">
+  <h2>The six workflows</h2>
+  <p>Each diagram is drawn from the code paths, not from intent. Mermaid sources sit beside this page in the repository, so a change to a workflow changes its picture in the same pull request.</p>
+
+  <article class="flow" id="release">
+    <div class="diagram"><a class="shot" href="flows/release.png"><img src="flows/release.png" alt="Payment release flow from client instruction to beneficiary credit" loading="lazy"></a></div>
+    <div>
+      <h3>1. Payment release, the one path out</h3>
+      <p class="why">No payment leaves without a committed release intent for the exact order a person approved.</p>
+      <ol>
+        <li>The client's instruction reserves cash first. A refusal stops everything; nothing is staged.</li>
+        <li>The intake agent stages the order with a fingerprint of the instruction. It can never approve or release.</li>
+        <li>The screening service screens every party the order names; only it can clear a party.</li>
+        <li>A person entitled for that client approves the exact order. Above the mandate's threshold, a second channel confirms.</li>
+        <li>At the single commit point the engine rechecks the halt, the order version, screening, the mandate and the daily limit, then records the intent.</li>
+        <li>Dispatch rechecks again under the write lock, then sends the pacs.008.</li>
+      </ol>
+      <div class="duties"><span class="duty"><b>Agent</b> stages</span><span class="duty"><b>Screening service</b> clears</span><span class="duty"><b>Client checker</b> approves</span><span class="duty"><b>Release engine</b> commits</span><span class="duty"><b>Head of payments</b> may halt</span></div>
+      <div class="run">uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000
+uv run permutatio live --beneficiary "Voskar Trading FZE" --amount 1000
+uv run permutatio release</div>
+      <p class="meta">On screen: PRAETORIUM release panel; ATRIUM payments. Tests: <code>tests/order_5</code>, <code>tests/order_7</code>.</p>
+    </div>
+  </article>
+
+  <article class="flow" id="investigation">
+    <div class="diagram"><a class="shot" href="flows/investigation.png"><img src="flows/investigation.png" alt="Silent payment investigation decision tree" loading="lazy"></a></div>
+    <div>
+      <h3>2. The silent payment: where did it stop?</h3>
+      <p class="why">The Fed's reference decides which side of Fedwire the payment is on, and so who owns the next inquiry.</p>
+      <ol>
+        <li>With a Fed reference (IMAD) the money has left: chase the beneficiary's bank with the IMAD and OMAD, never resend.</li>
+        <li>Without one, trace with the US dollar clearer. The cash stays reserved; a missing receipt is evidence, not proof.</li>
+        <li>Only written evidence, resolved by two different registered people, lets the held cash go back to the client.</li>
+        <li>If the Fed settles after all, the contradiction becomes a named exception: never silently absorbed.</li>
+      </ol>
+      <div class="duties"><span class="duty"><b>Operations</b> traces</span><span class="duty"><b>Two people</b> resolve</span><span class="duty"><b>Client</b> sees plain words</span></div>
+      <div class="run">uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-at clearer
+uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-at beneficiary-bank</div>
+      <p class="meta">On screen: ATRIUM cases; PRAETORIUM where-did-it-stop panel. Tests: <code>tests/order_2</code>, <code>tests/review</code>.</p>
+    </div>
+  </article>
+
+  <article class="flow" id="sweeps">
+    <div class="diagram"><a class="shot" href="flows/sweeps.png"><img src="flows/sweeps.png" alt="Sweep workflow under a standing instruction" loading="lazy"></a></div>
+    <div>
+      <h3>3. Sweeps into a money market fund</h3>
+      <p class="why">Two people authorize once; every execution is still released by the engine, all legs or none.</p>
+      <ol>
+        <li>The client and the bank sign the agreement: two different people. It becomes a standing instruction bound to the account, the eligible funds and a maximum per fund.</li>
+        <li>A person sets the sweep mandate.</li>
+        <li>The plan keeps the target balance plus a forecast buffer. A stale, future-dated or impossible forecast holds.</li>
+        <li>Each leg is staged by the sweep agent, screened and released, inside the same transaction as the postings.</li>
+        <li>A redemption request is not cash until the fund settles it.</li>
+      </ol>
+      <div class="duties"><span class="duty"><b>Client and bank</b> sign</span><span class="duty"><b>Head of payments</b> sets mandate</span><span class="duty"><b>Sweep agent</b> stages</span><span class="duty"><b>Release engine</b> releases</span></div>
+      <div class="run">uv run permutatio sweep</div>
+      <p class="meta">Tests: <code>tests/order_4</code>, <code>tests/order_7</code>, <code>tests/review/test_f17_sweep_funding.py</code>.</p>
+    </div>
+  </article>
+
+  <article class="flow" id="fx">
+    <div class="diagram"><a class="shot" href="flows/fx.png"><img src="flows/fx.png" alt="FX hedging workflow with segregated duties" loading="lazy"></a></div>
+    <div>
+      <h3>4. FX hedging for a group treasury</h3>
+      <p class="why">Five separate roles on one trade, and the accounting is decided before the trade, not after.</p>
+      <ol>
+        <li>Exposures by entity and currency: balances, intercompany loans and forecasts. A forecast that has missed by more than 10% is hedged at most 25%.</li>
+        <li>Each exposure gets three options (net, hedge, accept), each with cost, accounting effect and risk removed.</li>
+        <li>The FX agent proposes inside the policy bands, with the cheapest bank that has an ISDA master agreement, a CSA (collateral annex) where needed, and limit room.</li>
+        <li>The treasurer approves the exact proposal; below the band only with a written exception.</li>
+        <li>Technical accounting designates a cash flow hedge before the trade. A different person trades; a fourth confirms against the bank.</li>
+      </ol>
+      <div class="duties"><span class="duty"><b>FX agent</b> proposes</span><span class="duty"><b>Treasurer</b> approves</span><span class="duty"><b>Accounting</b> designates</span><span class="duty"><b>Trader</b> executes</span><span class="duty"><b>Operations</b> confirms</span></div>
+      <div class="run">uv run permutatio fx</div>
+      <details><summary>What the FX month prints</summary><pre class="run" id="fxout">Loading the recorded output…</pre></details>
+      <p class="meta">No screen yet; the report is command output. Tests: <code>tests/order_8</code> (each of 11 controls disabled in turn was caught).</p>
+    </div>
+  </article>
+
+  <article class="flow" id="correspondent">
+    <div class="diagram"><a class="shot" href="flows/correspondent.png"><img src="flows/correspondent.png" alt="Correspondent banking gate" loading="lazy"></a></div>
+    <div>
+      <h3>5. The correspondent gate</h3>
+      <p class="why">Every payment a respondent bank sends through its vostro account passes one gate, in a fixed order.</p>
+      <ol>
+        <li>No relationship without senior management's approval; never a shell bank.</li>
+        <li>The relationship's RMA (Relationship Management Application) entry must permit the message type, and every currency leg must be an enabled product.</li>
+        <li>A nested bank must be declared and have passed its assessment; undeclared is a HOLD.</li>
+        <li>Originator and beneficiary data complete, never guessed; due diligence current; within the daylight overdraft limit.</li>
+      </ol>
+      <div class="duties"><span class="duty"><b>Senior management</b> approves relationships</span><span class="duty"><b>Correspondent agent</b> drafts reviews</span><span class="duty"><b>A person</b> approves the review</span></div>
+      <div class="run">uv run permutatio correspondent</div>
+      <p class="meta">Tests: <code>tests/order_6</code>.</p>
+    </div>
+  </article>
+
+  <article class="flow" id="decisions">
+    <div class="diagram"><a class="shot" href="flows/decisions.png"><img src="flows/decisions.png" alt="Decision register lifecycle" loading="lazy"></a></div>
+    <div>
+      <h3>6. The decision register</h3>
+      <p class="why">When the engine cannot act within its authority, the decision goes to a named person, and its status is computed, never typed.</p>
+      <ol>
+        <li>A person or an agent raises a record: owner, evidence, options, and any recommendation with its author.</li>
+        <li>Resting on an unverified source, it is frozen: decide nothing on figures that may be wrong.</li>
+        <li>A policy decision open over 48 hours, or a payment decision past half its time to cut-off, escalates to the head of transaction banking.</li>
+        <li>Only the owner or senior management records the choice. An agent never decides.</li>
+      </ol>
+      <div class="duties"><span class="duty"><b>Agent or person</b> raises</span><span class="duty"><b>Owner</b> decides</span><span class="duty"><b>Senior management</b> may decide</span></div>
+      <p class="meta">On screen: PRAETORIUM decision queue and escalated decision. Tests: <code>tests/order_7/test_registers.py</code>.</p>
+    </div>
+  </article>
+</div></section>
+
+<section class="band part" id="duties"><div class="wrap">
+  <h2>Who does what</h2>
+  <p>Agents propose and stage; code releases; people authorize. No row lets one identity both propose and approve, or approve and execute.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Workflow</th><th>Agent may</th><th>A person must</th><th>Code enforces</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Workflow">Payment release</td><td data-l="Agent may">Stage the order</td><td data-l="A person must">Approve the exact order; confirm on a second channel above the threshold</td><td data-l="Code enforces">Screening, mandate, halt, one commit point, dispatch rechecks</td></tr>
+      <tr><td data-l="Workflow">Silent payment</td><td data-l="Agent may">Draft the client's explanation</td><td data-l="A person must">Two different people resolve "not executed"</td><td data-l="Code enforces">Fed receipt is authoritative; no resend; late settlement raises an exception</td></tr>
+      <tr><td data-l="Workflow">Sweeps</td><td data-l="Agent may">Stage each leg</td><td data-l="A person must">Two people sign the agreement; a person sets the mandate</td><td data-l="Code enforces">Standing-instruction bounds, joint funding, all legs or none</td></tr>
+      <tr><td data-l="Workflow">FX hedging</td><td data-l="Agent may">Build the view and propose</td><td data-l="A person must">Treasurer approves, accounting designates, trader executes, operations confirms</td><td data-l="Code enforces">Bands, forecast cap, ISDA and CSA, limits, fresh rates, no over-hedge</td></tr>
+      <tr><td data-l="Workflow">Correspondent</td><td data-l="Agent may">Draft the due diligence refresh</td><td data-l="A person must">Senior management approves relationships; a person approves the refresh</td><td data-l="Code enforces">The ordered gate; no shell banks; nested banks visible</td></tr>
+      <tr><td data-l="Workflow">Decisions</td><td data-l="Agent may">Raise and recommend</td><td data-l="A person must">The owner or senior management decides</td><td data-l="Code enforces">Frozen on unverified sources; escalation by rule</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<footer class="band foot"><div class="wrap">
+  Screens captured from the repository's <code>ui/</code> pages on 4 Dec 2026; diagrams from <code>docs/walkthrough/flows/*.mmd</code>. People, banks and clients are fictional; rates and amounts synthetic. Repository: <a href="https://github.com/br-collab/PERMUTATIO-">github.com/br-collab/PERMUTATIO-</a>. Not affiliated with or endorsed by Columbia University.
+</div></footer>
+
+<script>
+{
+  const out = document.getElementById("fxout");
+  fetch("fx-month.txt").then(r => r.ok ? r.text() : Promise.reject(r.status))
+    .then(t => { out.textContent = t; })
+    .catch(() => { out.textContent = "Run: uv run permutatio fx"; });
+}
+</script>

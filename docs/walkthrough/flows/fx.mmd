@@ -1,0 +1,13 @@
+flowchart TD
+  A["Exposure view by entity and currency<br/>balances, intercompany, forecasts"] --> B["Forecast accuracy from history<br/>unreliable forecast: hedge capped at 25%"]
+  B --> C["Options per exposure: net, hedge, accept<br/>with cost, accounting effect, risk removed"]
+  C --> D["FX agent proposes inside the policy bands<br/>cheapest bank with ISDA, CSA and limit room"]
+  D --> E["Treasurer approves the exact proposal<br/>written exception if below the band"]
+  E --> F{"Cash flow hedge?"}
+  F -- yes --> G["Technical accounting designates it<br/>before the trade, never after"]
+  F -- no --> T
+  G --> T{"Trader executes: not the approver,<br/>fresh rates, counterparty eligible,<br/>no over-hedge, halt off"}
+  T -- "held or refused" --> X["Recorded, nothing traded"]
+  T -- traded --> O{"Operations confirms against<br/>the bank's confirmation (not the trader)"}
+  O -- break --> BR["Confirmation break, held"]
+  O -- matched --> R["Month-end report: bands, mark to market,<br/>forecast accuracy, unhedgeable exposure"]

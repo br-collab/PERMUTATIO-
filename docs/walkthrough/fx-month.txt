@@ -1,0 +1,58 @@
+SIMULATOR, NO REAL MONEY, NOT A BANK
+PERMUTATIO 0.1.0: Orvane group treasury, currency risk
+
+1. Exposure by entity and currency (amounts in the foreign currency; USD for scale)
+   Orvane CH  EUR vs CHF  2027-04            -1,200,000  USD    -1,302,000  DISABLED PRODUCT, cannot be hedged
+   Orvane DE  USD vs EUR  balance sheet      -5,000,000  USD    -5,000,000
+   Orvane DE  USD vs EUR  2027-04            -4,000,000  USD    -4,000,000
+   Orvane DE  USD vs EUR  2027-05            -4,000,000  USD    -4,000,000
+   Orvane JP  USD vs JPY  2027-04            -2,500,000  USD    -2,500,000  DISABLED PRODUCT, cannot be hedged
+   Orvane UK  EUR vs GBP  balance sheet         400,000  USD       434,000
+   Orvane UK  EUR vs GBP  2027-04               600,000  USD       651,000
+   Orvane UK  EUR vs GBP  2027-05               300,000  USD       325,500
+   Orvane US  EUR vs USD  balance sheet       5,000,000  USD     5,425,000
+   Orvane US  EUR vs USD  2027-04             6,000,000  USD     6,510,000
+   Orvane US  EUR vs USD  2027-05             6,200,000  USD     6,727,000
+   Orvane US  EUR vs USD  2027-06             6,400,000  USD     6,944,000
+   Orvane US  EUR vs USD  2027-08             7,000,000  USD     7,595,000
+   Orvane US  GBP vs USD  balance sheet      10,000,000  USD    12,700,000
+
+2. How good is the forecast? (mean absolute error, last three months)
+   Orvane US  EUR  2.6%  reliable
+   Orvane DE  USD  27.5%  UNRELIABLE: hedge capped
+   Orvane UK  EUR  1.2%  reliable
+
+3. Options for Orvane US's April euro sales
+   NET    cost USD        0  risk at a 10% adverse move: USD 651,000 -> 651,000  (no offsetting flow in this entity and currency)
+   HEDGE  cost USD   -3,444  risk at a 10% adverse move: USD 651,000 -> 227,850  (hedge 65% inside the 50% to 80% band)
+   ACCEPT cost USD        0  risk at a 10% adverse move: USD 651,000 -> 651,000  (outside policy: the band minimum requires a hedge)
+
+4. The FX agent proposes; people decide
+   FXP-0001 BUY    4,500,000 USD Orvane DE  BALANCE_SHEET via SIM-BANK-NORDHAVEN
+   FXP-0002 BUY    1,000,000 USD Orvane DE  FORECAST      via SIM-BANK-NORDHAVEN  BELOW BAND: forecast error 27.5% over 3 months exceeds the 10% tolerance
+   FXP-0003 BUY    1,000,000 USD Orvane DE  FORECAST      via SIM-BANK-NORDHAVEN  BELOW BAND: forecast error 27.5% over 3 months exceeds the 10% tolerance
+   FXP-0004 SELL      300,000 EUR Orvane UK  FORECAST      via SIM-BANK-NORDHAVEN
+   FXP-0005 SELL    4,500,000 EUR Orvane US  BALANCE_SHEET via SIM-BANK-NORDHAVEN
+   FXP-0006 SELL    3,900,000 EUR Orvane US  FORECAST      via TB-NA
+   FXP-0007 SELL    4,000,000 EUR Orvane US  FORECAST      via TB-NA
+   FXP-0008 SELL    4,100,000 EUR Orvane US  FORECAST      via TB-NA
+   FXP-0009 SELL    2,900,000 EUR Orvane US  FORECAST      via SIM-BANK-NORDHAVEN
+   FXP-0010 SELL    9,000,000 GBP Orvane US  BALANCE_SHEET via TB-NA
+
+5. Controls on FXP-0006
+   REFUSED: the FX agent approves its own proposal: agent agent.fx cannot act as treasury approver; people only
+   REFUSED: the trader approves it: orvane.trader is not a treasury approver under policy SIM-FXP-ORVANE
+   allowed: the treasurer approves it
+   BLOCK: the treasurer also executes it: orvane.moreau is not a trader under policy SIM-FXP-ORVANE
+   HOLD: the trader executes before designation: a cash flow hedge must be designated by technical accounting before it is traded
+   recorded: technical accounting designates it as a cash flow hedge, at inception
+   HOLD: the trader executes an hour later on old rates: market data is 65 minutes old; the policy allows 15
+   PASS: the trader executes: SELL 3,900,000 EUR against USD at 1.085666 with Talvane Bank, N.A.
+   HOLD: operations matches the bank's confirmation: confirmation break: rate: ours 1.085666, theirs 1.0811
+   PASS: the corrected confirmation: confirmed against the counterparty
+   REFUSED: FXP-0002 approved below the band without an exception: this proposal is below the band minimum; approve only with a written exception
+
+6. Month-end report (euro 3% weaker)
+   FXT-0001 marked to market: USD 125,252 (USD 125,252), confirmed: True
+   exposures by status: {'UNHEDGEABLE': 2, 'BELOW_BAND': 9, 'BELOW_MATERIALITY': 2, 'WITHIN_BAND': 1}
+   gross exposure USD 63,036,095, of which USD 3,762,940 cannot be hedged (disabled products)

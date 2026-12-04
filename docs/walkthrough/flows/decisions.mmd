@@ -1,0 +1,9 @@
+flowchart TD
+  A["Engine HOLD, or a policy or routing change"] --> B["Decision record raised by a person or an agent<br/>owner, evidence, options, recommendation with its author"]
+  B --> C{"Status computed by code"}
+  C -- "rests on an unverified source" --> F["FROZEN: decide nothing"]
+  C -- "policy open over 48 hours, or half<br/>the time to cut-off gone" --> E["ESCALATED to the head of transaction banking"]
+  C -- otherwise --> O["OPEN"]
+  O --> D["Owner or senior management records the choice<br/>an agent never decides"]
+  E --> D
+  D --> R["DECIDED, with who, when and why"]

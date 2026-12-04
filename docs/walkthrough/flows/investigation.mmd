@@ -1,0 +1,11 @@
+flowchart TD
+  S["Payment sent, no confirmation of credit"] --> Q{"Fed reference (IMAD) on file?"}
+  Q -- yes --> R{"Supplier credited?"}
+  R -- yes --> DONE["Complete"]
+  R -- no --> BEN["Settled at Fedwire: operations chases the<br/>beneficiary's bank with IMAD and OMAD.<br/>Never resend; the money has left."]
+  Q -- no --> W{"Written evidence it did not execute?"}
+  W -- no --> CLR["Trace with the US dollar clearer, ask for the IMAD.<br/>Cash stays reserved. Never resend."]
+  W -- yes --> TWO["Two different registered people<br/>resolve it as not executed"]
+  TWO --> REL["Release the held cash to the client.<br/>A replacement may now be sent."]
+  TWO -. "Fed settles after all" .-> CON["Settled from the held cash<br/>exception RESOLUTION_CONTRADICTED"]
+  REL -. "Fed settles after all" .-> SUS["Held in suspense, recover from the beneficiary's bank<br/>exception POSSIBLE_DUPLICATE_PAYOUT<br/>(an unsent replacement is refused)"]
