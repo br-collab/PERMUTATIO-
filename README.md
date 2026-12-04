@@ -9,7 +9,7 @@ PERMUTATIO is a G5 payments, liquidity and correspondent banking simulator. It m
 
 The design principle is **control by design**. Agents will do the work, a deterministic release engine will execute, and humans hold the authority. The controls are written as code and tested as code, not written into prompts.
 
-**See the dashboards live:** [br-collab.github.io/PERMUTATIO-](https://br-collab.github.io/PERMUTATIO-/), with PRAETORIUM (the bank), ATRIUM (the client) and the walkthrough, published from this repository on every change.
+**See it live:** start with [why it exists](https://br-collab.github.io/PERMUTATIO-/walkthrough/#why), then the [dashboards](https://br-collab.github.io/PERMUTATIO-/): PRAETORIUM (the bank), ATRIUM (the client) and the walkthrough, published from this repository on every change.
 
 ## Why the name
 
