@@ -1,0 +1,14 @@
+flowchart TD
+  A["Client instruction (pain.001)"] --> B{"Reserve the cash<br/>settled funds, group limit, rate age"}
+  B -- refused --> X1["BLOCK: nothing staged, nothing sent"]
+  B -- reserved --> C["Intake agent stages the order<br/>with a fingerprint of the instruction"]
+  C --> D["Screening service screens<br/>every party the order names"]
+  D --> E["A person entitled for the client<br/>approves the exact order<br/>(second channel above the threshold)"]
+  E --> F{"Release engine checks<br/>halt, order version, approval,<br/>screening, mandate, rail, cut-off"}
+  F -- HOLD --> H["Waits for a person<br/>cash stays reserved"]
+  F -- BLOCK --> X2["Refused, nothing sent"]
+  F -- PASS --> G["Single commit point, one transaction<br/>rechecks halt, version, screening,<br/>mandate, daily limit; records the release intent"]
+  G --> I{"Dispatch, under the write lock<br/>UETR unused, intent present, halt off,<br/>original not settled, value date reachable"}
+  I -- refused --> H2["Not sent, recorded"]
+  I -- ok --> J["pacs.008 to the US dollar clearer"]
+  J --> K["Clearer accepts"] --> L["Fedwire settles<br/>IMAD and OMAD"] --> M["Beneficiary bank credits the supplier"]

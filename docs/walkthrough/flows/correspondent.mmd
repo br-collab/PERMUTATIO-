@@ -1,0 +1,14 @@
+flowchart TD
+  A["Inbound payment through a vostro"] --> B{"Valid amount, known respondent,<br/>not a shell bank, relationship approved<br/>by senior management?"}
+  B -- no --> BL["BLOCK"]
+  B -- yes --> C{"RMA permits the message type,<br/>every currency leg enabled,<br/>vostro exists in the currency?"}
+  C -- no --> BL
+  C -- yes --> N{"Ordered by a nested bank?"}
+  N -- undeclared --> HO["HOLD"]
+  N -- "declared, failed assessment" --> BL
+  N -- "own customer, or declared and assessed" --> P{"Payable-through use allowed?<br/>Originator and beneficiary complete?"}
+  P -- "payable-through off" --> BL
+  P -- incomplete --> HO
+  P -- yes --> E{"Enhanced due diligence current?<br/>Within the daylight overdraft limit?"}
+  E -- no --> HO
+  E -- yes --> OK["PASS"]
