@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PERMUTATIO Dashboards</title>
+<meta name="description" content="PERMUTATIO, a payments, liquidity, correspondent banking and FX simulator: the bank's and the client's dashboards, and the walkthrough. Fictional institutions and synthetic data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1522);--ink:light-dark(#0f1b2d,#e8edf5);--ink2:light-dark(#4a5a70,#a9b6c8);--line:light-dark(#d9e1ec,#26344a);--brand:#1d4e89;--card:light-dark(#f7f9fc,#121e30)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+.marker{background:var(--brand);color:#fff;font-size:13px;padding:6px max(5vw,16px)}
+main{max-width:1100px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,16px)}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(34px,5vw,52px);max-width:20ch}
+.lede{font-size:18px;color:var(--ink2);max-width:62ch;margin:14px 0 0}
+.lede b{color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(17em,1fr));gap:18px;margin-top:32px}
+.card{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:10px;padding:18px 18px 16px}
+.card:hover,.card:focus-visible{border-color:var(--brand)}
+.card h2{font-size:24px}
+.card .who{font-size:13px;font-weight:600;color:var(--brand);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+:root .card .who{color:light-dark(#1d4e89,#8fb4e6)}
+.card p{margin:8px 0 0;color:var(--ink2);font-size:15px}
+.card .go{margin-top:12px;font-weight:600;color:light-dark(#1d4e89,#8fb4e6)}
+.more{margin-top:32px;font-size:15px;color:var(--ink2)}
+.more a{color:light-dark(#1d4e89,#8fb4e6)}
+footer{font-size:13px;color:var(--ink2);border-top:1px solid var(--line);margin-top:40px;padding-top:14px}
+</style>
+</head>
+<body>
+<div class="marker"><b>SIMULATOR, NO REAL MONEY, NOT A BANK.</b> Fictional institutions, people and synthetic data throughout.</div>
+<main>
+  <h1>PERMUTATIO dashboards</h1>
+  <p class="lede"><b>Agents do the work, a deterministic release engine executes, and people hold the authority.</b> These are the two screens the simulator's engine feeds, one for the bank and one for its client, and the walkthrough that explains why it was built and how each workflow runs.</p>
+  <div class="cards">
+    <a class="card" href="praetorium.html"><div class="who">The bank</div><h2>PRAETORIUM</h2><p>Decisions waiting for a person, the release engine, liquidity against the clock, client limits, and what the picture cannot see.</p><div class="go">Open the bank's dashboard</div></a>
+    <a class="card" href="atrium.html"><div class="who">The client</div><h2>ATRIUM</h2><p>A group treasury's portal: today's cut-offs, what needs approval, accounts by position state, payments, cases and people.</p><div class="go">Open the client's dashboard</div></a>
+    <a class="card" href="walkthrough/"><div class="who">Start here if new</div><h2>Walkthrough</h2><p>Why it exists, the architecture on one page, how to view it, then both screens and the six workflows drawn from the code.</p><div class="go">Open the walkthrough</div></a>
+  </div>
+  <p class="more">The reasons, architecture and evidence in full: <a href="https://github.com/br-collab/PERMUTATIO-/blob/main/docs/ARCHITECTURE.md">ARCHITECTURE.md</a>. The code, tests and build orders: <a href="https://github.com/br-collab/PERMUTATIO-">the repository</a>.</p>
+  <footer>Published from the repository by GitHub Actions on every change to the screens or the walkthrough. Not affiliated with or endorsed by Columbia University or any bank.</footer>
+</main>
+</body>
+</html>

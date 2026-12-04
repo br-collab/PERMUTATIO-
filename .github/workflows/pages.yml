@@ -1,0 +1,52 @@
+name: pages
+
+# Publishes the two dashboards (ui/) and the walkthrough (docs/walkthrough/) to GitHub Pages.
+# One-time setup by the repository owner: Settings, Pages, Source: GitHub Actions.
+
+on:
+  push:
+    branches: [main]
+    paths: ["ui/**", "docs/walkthrough/**", "site/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Assemble the site
+        run: |
+          mkdir -p _site/walkthrough
+          cp -R ui/. _site/
+          cp site/index.html _site/index.html
+          cp -R docs/walkthrough/. _site/walkthrough/
+          rm -f _site/walkthrough/flows/*.mmd
+          touch _site/.nojekyll
+          # The screens are authored as page bodies for Claude artifacts; give them a standard head here.
+          for f in _site/praetorium.html _site/atrium.html _site/walkthrough/index.html; do
+            grep -qi '^<!doctype' "$f" || { printf '%s\n' '<!doctype html>' '<html lang="en">' '<meta charset="utf-8">' '<meta name="viewport" content="width=device-width, initial-scale=1">' | cat - "$f" > "$f.tmp" && mv "$f.tmp" "$f"; }
+          done
+          ls -R _site | head -50
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
