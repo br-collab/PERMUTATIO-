@@ -9,6 +9,8 @@ PERMUTATIO is a G5 payments, liquidity and correspondent banking simulator. It m
 
 The design principle is **control by design**. Agents will do the work, a deterministic release engine will execute, and humans hold the authority. The controls are written as code and tested as code, not written into prompts.
 
+**See the dashboards live:** [br-collab.github.io/PERMUTATIO-](https://br-collab.github.io/PERMUTATIO-/), with PRAETORIUM (the bank), ATRIUM (the client) and the walkthrough, published from this repository on every change.
+
 ## Why the name
 
 The Romans had a word for moving money without moving coins. As quoted by the Federal Reserve Bank of New York's *Liberty Street Economics*:
