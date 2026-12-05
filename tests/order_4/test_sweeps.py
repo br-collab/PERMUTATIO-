@@ -25,6 +25,7 @@ from permutatio.sweeps import (
     Forecast,
     FundListChange,
     FundRegister,
+    SettlementEvidence,
     SweepAgreement,
     SweepBook,
     SweepError,
@@ -38,6 +39,7 @@ LATE = datetime(2027, 3, 3, 22, 30, tzinfo=UTC)  # 17:30 New York, after the USD
 FUNDS = FundRegister.load()
 CLOCK = Clock()
 DDA = "SIM-DDA-BRIGHTWELL-USD"
+TA = SettlementEvidence("TRANSFER_AGENT", "SIM-TFS-CONF-0001")
 
 AGREEMENT = SweepAgreement(
     id="SIM-SWP-BRIGHTWELL-USD",
@@ -240,7 +242,7 @@ def test_s5_shortfall_triggers_a_redemption_that_is_not_cash_until_it_settles() 
     assert ledger.balance(DDA, PositionState.REDEMPTION_PENDING) == D("1300000.00")
     pos = position(ledger, DDA, date(2027, 3, 3))
     assert funding(pos, D("1000000.00"))[0] is Funding.SWEEP_PENDING  # test 17: not FUNDED
-    book.settle_redemption(AGREEMENT, "red", 0, NOW, FUNDS)
+    book.settle_redemption(AGREEMENT, "red", 0, NOW, FUNDS, TA)
     assert ledger.available(DDA, as_of=date(2027, 3, 3)) == D("1500000.00")
     assert ledger.balance(DDA, PositionState.REDEMPTION_PENDING) == 0
     assert funding(position(ledger, DDA, date(2027, 3, 3)), D("1000000.00"))[0] is Funding.FUNDED
@@ -253,7 +255,7 @@ def test_s5_a_suspended_funds_accepted_redemption_is_never_cash() -> None:
     book.execute(d, AGREEMENT, NOW, "red")
     with pytest.raises(SweepError, match="not cash"):
         book.settle_redemption(
-            AGREEMENT, "red", 0, NOW, FUNDS.with_status("SIM-FUND-TGMF", "SUSPENDED")
+            AGREEMENT, "red", 0, NOW, FUNDS.with_status("SIM-FUND-TGMF", "SUSPENDED"), TA
         )
     assert ledger.available(DDA, as_of=date(2027, 3, 3)) == D("200000.00")
 
@@ -266,7 +268,7 @@ def test_s5_after_the_dealing_cut_off_a_redemption_settles_next_business_day() -
     assert "cut-off has passed" in d.considered[0][1]
     book.execute(d, AGREEMENT, LATE, "red")
     with pytest.raises(SweepError, match="not before"):
-        book.settle_redemption(AGREEMENT, "red", 0, LATE, FUNDS)
+        book.settle_redemption(AGREEMENT, "red", 0, LATE, FUNDS, TA)
 
 
 def test_s5_eur_lmnc_sweeps_into_the_eur_fund() -> None:

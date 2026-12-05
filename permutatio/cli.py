@@ -351,7 +351,15 @@ def run_sweep() -> dict[str, object]:
     from permutatio.rails import funding
     from permutatio.refdata import load_reference_data
     from permutatio.release import Directory, ReleaseEngine
-    from permutatio.sweeps import Forecast, FundRegister, SweepAgreement, SweepBook, plan, position
+    from permutatio.sweeps import (
+        Forecast,
+        FundRegister,
+        SettlementEvidence,
+        SweepAgreement,
+        SweepBook,
+        plan,
+        position,
+    )
 
     say = print
     now = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
@@ -401,7 +409,9 @@ def run_sweep() -> dict[str, object]:
     ans, why = funding(position(ledger, dda, date(2027, 3, 3)), pay)
     say(f"       A {_usd(pay)} payment asks the funding check: {ans.value} ({why}).")
     say("       The redemption is not cash yet, so the payment waits; it is never resent.")
-    book.settle_redemption(a, "red", 0, now, funds)
+    book.settle_redemption(
+        a, "red", 0, now, funds, SettlementEvidence("TRANSFER_AGENT", "SIM-TFS-CONF-0001")
+    )
     ans2, _ = funding(position(ledger, dda, date(2027, 3, 3)), pay)
     say(f"15:00  The fund pays. Available {_usd(ledger.available(dda, as_of=date(2027, 3, 3)))}; "
         f"the payment is {ans2.value}.")  # fmt: skip
@@ -624,6 +634,87 @@ def run_fx() -> dict[str, object]:
     return {"healthy": healthy, "proposals": len(props), "report": rep}
 
 
+def run_token_sweep() -> dict[str, object]:
+    """ORDER PERMUTATIO-9 narrated: a Saturday sweep into a fund whose register is on a chain,
+    paid in deposit tokens, that becomes a holding only on final evidence from the chain."""
+    from datetime import UTC, datetime, timedelta
+
+    from permutatio.ledger import Account, AccountType, EventStore, Ledger, Posting
+    from permutatio.money import Currency
+    from permutatio.refdata import load_reference_data
+    from permutatio.release import Directory, ReleaseEngine
+    from permutatio.sweeps import (
+        Forecast,
+        FundRegister,
+        SettlementEvidence,
+        SweepAgreement,
+        SweepBook,
+        SweepError,
+        plan,
+    )
+
+    say = print
+    now = datetime(2027, 3, 6, 15, 0, tzinfo=UTC)  # Saturday, 10:00 New York
+    funds, ledger = FundRegister.load(), Ledger(EventStore(), load_reference_data())
+    cb, sus, dda = "SIM-CB-NA-USD", "SIM-SUS-NA-USD", ACCOUNT
+    for acct in (
+        Account(cb, "TB-NA", AccountType.CENTRAL_BANK_SETTLEMENT, Currency.USD, "TB-NA"),
+        Account(sus, "TB-NA", AccountType.SUSPENSE, Currency.USD, "TB-NA"),
+        Account(dda, "TB-NA", AccountType.CLIENT_DDA, Currency.USD, "SIM-CLI-BRIGHTWELL"),
+    ):
+        ledger.open_account(acct, f"open:{acct.id}")
+    five = Decimal("5000000.00")
+    ledger.post(
+        [Posting(cb, PositionState.SETTLED_CASH, five),
+         Posting(dda, PositionState.SETTLED_CASH, -five)], "fund", "synthetic opening deposit",
+    )  # fmt: skip
+    book = SweepBook(ledger, funds, {"TB-NA": cb}, {"TB-NA": sus},
+                     release=ReleaseEngine(ledger.store, Directory.load()))  # fmt: skip
+    fund = funds.funds["SIM-FUND-TOCF"]
+    a = SweepAgreement(
+        "SIM-SWP-BRIGHTWELL-TOKEN", "v1", "SIM-CLI-BRIGHTWELL", "COMMERCIAL", dda, "TB-NA",
+        "USD", Decimal("1000000.00"), (fund.id,), Decimal("10000000.00"),
+        "client.treasurer", "bank.coverage", tokenized_allowed=True,
+    )  # fmt: skip
+    book.register(a, "head.c")
+    f = Forecast(now - timedelta(minutes=5), Decimal("300000"), Decimal("200000"),
+                 Decimal("500000"), Decimal("0.90"))  # fmt: skip
+    say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: a Saturday sweep into a fund on a chain\n")
+    say(
+        f"Saturday 10:00  {fund.name}: register native on {fund.official_register}, settles in "
+        f"{', '.join(fund.settlement_assets).lower().replace('_', ' ')}s, "
+        f"{fund.settlement_hours.lower().replace('_', ' ') if fund.settlement_hours else ''}."
+    )
+    d = plan(a, funds, five, book.holdings(a), f, now, Clock_(), book.pending(a))
+    book.execute(d, a, now, "inv")
+    say(
+        f"                Invest {_usd(d.total)} paid in deposit tokens over the on-us token "
+        f"rail; settles {d.legs[0].settles_on}, a Saturday, under the fund's own terms."
+    )
+    say(f"                Holding now {_usd(book.holdings(a)[fund.id])}; awaiting the chain "
+        f"{_usd(book.pending(a)[fund.id])}.")  # fmt: skip
+    tries = [
+        ("a statement from the transfer agent", SettlementEvidence("TRANSFER_AGENT", "SIM-TA-1")),
+        ("the chain at 5 confirmations", SettlementEvidence("CHAIN", "SIM-CHAIN-1:0x01", 5)),
+    ]
+    results = []
+    for label, ev in tries:
+        try:
+            book.confirm_subscription(a, "inv", 0, now, ev)
+            results.append("accepted")
+        except SweepError as exc:
+            results.append("refused")
+            say(f"                Confirm on {label}: refused ({exc}).")
+    final = SettlementEvidence("CHAIN", "SIM-CHAIN-1:0x01", fund.finality_confirmations)
+    book.confirm_subscription(a, "inv", 0, now, final)
+    held = book.holdings(a)[fund.id]
+    say(f"                Confirm on the chain at {fund.finality_confirmations} confirmations: "
+        f"final. Holding now {_usd(held)}.")  # fmt: skip
+    ok = all(ledger.entity_trial_balance(e, Currency.USD) == 0 for e in ("TB-NA", "TFS"))
+    say(f"\nOnly the fund's official record settled the shares. Books balance: {ok}")
+    return {"healthy": ok and results == ["refused", "refused"] and held == d.total}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="permutatio", description=SIMULATOR_MARKER)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -653,9 +744,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("release", help="the release engine's controls, tried one by one")
     sub.add_parser("correspondent", help="respondent banks through the correspondent gate")
     sub.add_parser("fx", help="a group treasury's currency risk, from exposure to report")
+    sub.add_parser("token-sweep", help="a sweep into a fund whose register is on a chain")
     args = parser.parse_args(argv)
     if args.command == "fx":
         return 0 if run_fx()["healthy"] else 1
+    if args.command == "token-sweep":
+        return 0 if run_token_sweep()["healthy"] else 1
     if args.command == "correspondent":
         return 0 if run_correspondent()["healthy"] else 1
     if args.command == "release":

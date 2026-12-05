@@ -1,8 +1,8 @@
 {
-  "version": "FUNDS-2026-12-02",
-  "effective_from": "2026-12-02",
+  "version": "FUNDS-2026-12-05",
+  "effective_from": "2026-12-05",
   "source_type": "synthetic",
-  "note": "Fictional money market funds (charter Annex E1 and section 5). Fund types and the rules they trigger follow the charter; names, prices and terms are synthetic. JPY and CHF have no fund: the simulator shows 'no eligible fund' rather than invent one (section 5 rule 3). Rule references are to verify against current text before any reliance.",
+  "note": "Fictional money market funds (charter Annex E1 and section 5). Fund types and the rules they trigger follow the charter; names, prices and terms are synthetic. JPY and CHF have no fund: the simulator shows 'no eligible fund' rather than invent one (section 5 rule 3). Rule references are to verify against current text before any reliance. ORDER PERMUTATIO-9: each fund states which record is official for ownership and settlement (ownership_record), what it settles in (settlement_assets) and its settlement hours; a fund that does not state them is not eligible (unknown means no). SIM-FUND-TOCF is a fictional fund whose register is native on a fictional chain, modelled on the public structure of the Coutts and Franklin Templeton proof of concept (4 Dec 2026); its terms are synthetic.",
   "funds": [
     {
       "id": "SIM-FUND-TGMF",
@@ -18,7 +18,38 @@
       "liquidity_fee_possible": false,
       "investor_eligibility": "ALL",
       "retail_distributor": "TSEC",
-      "status": "ACTIVE"
+      "status": "ACTIVE",
+      "ownership_record": "MIRRORED_TOKEN",
+      "official_register": "TFS",
+      "settlement_assets": [
+        "CASH"
+      ],
+      "settlement_hours": "DEALING_WINDOW",
+      "finality_confirmations": 0
+    },
+    {
+      "id": "SIM-FUND-TOCF",
+      "name": "Talvane On-Chain Government Fund",
+      "currency": "USD",
+      "type": "GOVERNMENT_2A7",
+      "framework": "Rule 2a-7 (government fund), shares recorded natively on a chain; to verify against current SEC and transfer agent requirements",
+      "manager": "TAM-US",
+      "nav": "1.0000",
+      "dealing_window": "FUND_DEALING_USD_GOV",
+      "settlement_days": 0,
+      "tokenized_class": true,
+      "liquidity_fee_possible": false,
+      "investor_eligibility": "PROFESSIONAL_ONLY",
+      "retail_distributor": null,
+      "status": "ACTIVE",
+      "ownership_record": "NATIVE_ONCHAIN",
+      "official_register": "CHAIN:SIM-CHAIN-1",
+      "settlement_assets": [
+        "DEPOSIT_TOKEN"
+      ],
+      "settlement_hours": "CONTINUOUS",
+      "finality_confirmations": 12,
+      "terms_source": "Fictional fund terms, ORDER PERMUTATIO-9"
     },
     {
       "id": "SIM-FUND-TPIF",
@@ -34,7 +65,14 @@
       "liquidity_fee_possible": true,
       "investor_eligibility": "INSTITUTIONAL_ONLY",
       "retail_distributor": null,
-      "status": "ACTIVE"
+      "status": "ACTIVE",
+      "ownership_record": "TRANSFER_AGENT",
+      "official_register": "TFS",
+      "settlement_assets": [
+        "CASH"
+      ],
+      "settlement_hours": "DEALING_WINDOW",
+      "finality_confirmations": 0
     },
     {
       "id": "SIM-FUND-TECF",
@@ -50,7 +88,14 @@
       "liquidity_fee_possible": false,
       "investor_eligibility": "ACCREDITED_ONLY",
       "retail_distributor": null,
-      "status": "ACTIVE"
+      "status": "ACTIVE",
+      "ownership_record": "TRANSFER_AGENT",
+      "official_register": "TFS",
+      "settlement_assets": [
+        "CASH"
+      ],
+      "settlement_hours": "DEALING_WINDOW",
+      "finality_confirmations": 0
     },
     {
       "id": "SIM-FUND-TELF",
@@ -66,7 +111,14 @@
       "liquidity_fee_possible": false,
       "investor_eligibility": "PROFESSIONAL_ONLY",
       "retail_distributor": null,
-      "status": "ACTIVE"
+      "status": "ACTIVE",
+      "ownership_record": "TRANSFER_AGENT",
+      "official_register": "TFS",
+      "settlement_assets": [
+        "CASH"
+      ],
+      "settlement_hours": "DEALING_WINDOW",
+      "finality_confirmations": 0
     },
     {
       "id": "SIM-FUND-TGLF",
@@ -82,7 +134,14 @@
       "liquidity_fee_possible": false,
       "investor_eligibility": "PROFESSIONAL_ONLY",
       "retail_distributor": null,
-      "status": "ACTIVE"
+      "status": "ACTIVE",
+      "ownership_record": "TRANSFER_AGENT",
+      "official_register": "TFS",
+      "settlement_assets": [
+        "CASH"
+      ],
+      "settlement_hours": "DEALING_WINDOW",
+      "finality_confirmations": 0
     }
   ]
 }

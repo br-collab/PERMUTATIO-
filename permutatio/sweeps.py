@@ -19,6 +19,16 @@ eligible money market fund (MMF), and redeem back when payments need cash.
   redemption is never counted as cash (rule B4, Annex C tests 17 and 18).
 * **Every sweep produces evidence** (section 5 rule 7): agreement version, balance
   before and after, fund, shares, price, and the rule that allowed it.
+* **One official record per fund** (ORDER PERMUTATIO-9). Each fund states which record is
+  official for ownership and settlement: the transfer agent's register, a token that only
+  mirrors that register, or a register native on a chain. Settlement counts only on
+  evidence from that record. A fund that does not say is not eligible (unknown means no).
+* **A deposit token pays only where it is a verified deposit claim** (rule B28). A fund
+  that settles only in deposit tokens is reached over the on-us token rail, and only when
+  the role matrix enables the product for the segment with verified booking and redemption
+  terms, and the signed agreement allows tokenized funds.
+* **Round the clock only on stated terms.** A fund settles outside its dealing window
+  only if its own terms say it settles continuously.
 
 Bank books and the share register are separate legal entities (the bank and the
 fund's transfer agent), so each posts its own balanced lines inside one atomic
@@ -49,7 +59,7 @@ from permutatio.errors import PermutatioError
 from permutatio.ledger import Account, AccountType, Ledger, PositionState, Posting
 from permutatio.money import Currency
 from permutatio.rails import Disposition, Position
-from permutatio.refdata import DEFAULT_DATA_DIR
+from permutatio.refdata import DEFAULT_DATA_DIR, ReferenceData, load_reference_data
 from permutatio.release import (
     Directory,
     Mandate,
@@ -101,6 +111,25 @@ class Fund:
     investor_eligibility: str
     retail_distributor: str | None
     status: str
+    ownership_record: str | None = None
+    """TRANSFER_AGENT, MIRRORED_TOKEN or NATIVE_ONCHAIN: which record is official (ORDER 9)."""
+    official_register: str | None = None
+    settlement_assets: tuple[str, ...] = ()
+    """CASH, DEPOSIT_TOKEN, or both: what a subscription or redemption settles in."""
+    settlement_hours: str | None = None
+    """DEALING_WINDOW, or CONTINUOUS only where the fund's own terms say so."""
+    finality_confirmations: int = 0
+    """For a register native on a chain: confirmations before a transfer is treated as final."""
+
+
+OWNERSHIP_RECORDS = frozenset({"TRANSFER_AGENT", "MIRRORED_TOKEN", "NATIVE_ONCHAIN"})
+SETTLEMENT_HOURS = frozenset({"DEALING_WINDOW", "CONTINUOUS"})
+EVIDENCE_SOURCE = {
+    "TRANSFER_AGENT": "TRANSFER_AGENT",
+    "MIRRORED_TOKEN": "TRANSFER_AGENT",
+    "NATIVE_ONCHAIN": "CHAIN",
+}
+"""The one source whose evidence settles a fund's shares, by the fund's official record."""
 
 
 @dataclass(frozen=True)
@@ -126,6 +155,11 @@ class FundRegister:
                 f["investor_eligibility"],
                 f.get("retail_distributor"),
                 f["status"],
+                f.get("ownership_record"),
+                f.get("official_register"),
+                tuple(f.get("settlement_assets", ())),
+                f.get("settlement_hours"),
+                int(f.get("finality_confirmations", 0)),
             )  # fmt: skip
             for f in doc["funds"]
         }
@@ -136,6 +170,12 @@ class FundRegister:
         funds = dict(self.funds)
         old = funds[fund_id]
         funds[fund_id] = Fund(**{**asdict(old), "status": status})
+        return FundRegister(self.version, funds)
+
+    def with_terms(self, fund_id: str, **terms: Any) -> FundRegister:
+        """A copy with one fund's terms changed (for scenarios and tests)."""
+        funds = dict(self.funds)
+        funds[fund_id] = Fund(**{**asdict(funds[fund_id]), **terms})
         return FundRegister(self.version, funds)
 
 
@@ -203,6 +243,8 @@ class Leg_:
     shares: Decimal
     nav: Decimal
     settles_on: date | None
+    asset: str = "CASH"
+    """What the leg settles in: CASH over the on-us book, or DEPOSIT_TOKEN over the token rail."""
 
 
 @dataclass(frozen=True)
@@ -274,7 +316,53 @@ def _forecast_problem(
     return None
 
 
-def fund_check(fund: Fund | None, a: SweepAgreement, fund_id: str) -> str | None:
+_REF: ReferenceData | None = None
+
+
+def _reference(ref: ReferenceData | None) -> ReferenceData:
+    global _REF
+    if ref is not None:
+        return ref
+    if _REF is None:
+        _REF = load_reference_data()
+    return _REF
+
+
+def deposit_token_problem(a: SweepAgreement, ref: ReferenceData | None = None) -> str | None:
+    """Why this agreement's bank cannot pay in deposit tokens, or None (rule B28, ORDER 9).
+
+    The token must be a deposit claim on the entity that holds the account, with booking and
+    redemption terms on record. A missing row, a disabled row or missing terms all refuse."""
+    rows = [
+        r for r in _reference(ref).role_rows
+        if r["product"] == "TOKENIZED_DEPOSIT" and r["corridor"] == a.currency
+        and a.segment in r["segments"]
+    ]  # fmt: skip
+    if not rows:
+        return f"no tokenized deposit is enabled for {a.segment} clients in {a.currency} (B28)"
+    row = rows[0]
+    if row["status"] != "ENABLED":
+        return f"tokenized deposits in {a.currency} are disabled (B28)"
+    if row.get("roles", {}).get("deposit_debtor") != a.entity:
+        return f"the deposit token is not a claim on {a.entity}, which holds the account (B28)"
+    terms = row.get("verified_terms") or {}
+    if terms.get("claim") != "DEPOSIT" or not terms.get("booking") or not terms.get("redemption"):
+        return "the deposit token has no verified booking and redemption terms (B28)"
+    return None
+
+
+def settlement_asset(fund: Fund) -> str | None:
+    """Cash where the fund takes it; otherwise a deposit token where it takes that."""
+    if "CASH" in fund.settlement_assets:
+        return "CASH"
+    if "DEPOSIT_TOKEN" in fund.settlement_assets:
+        return "DEPOSIT_TOKEN"
+    return None
+
+
+def fund_check(
+    fund: Fund | None, a: SweepAgreement, fund_id: str, ref: ReferenceData | None = None
+) -> str | None:
     """Why a fund cannot take this agreement's sweep, or None if it can."""
     if fund is None:
         return "not in the fund register"
@@ -290,6 +378,21 @@ def fund_check(fund: Fund | None, a: SweepAgreement, fund_id: str) -> str | None
         return "a retail sweep needs a fund distributed through the modelled broker-dealer (B15)"
     if fund.liquidity_fee_possible and not a.prime_election:
         return "fund can charge a liquidity fee; the client has not elected it (section 5 rule 2)"
+    if fund.ownership_record not in OWNERSHIP_RECORDS:
+        return "the fund does not state which record is official; unknown means no (ORDER 9)"
+    if fund.settlement_hours not in SETTLEMENT_HOURS:
+        return "the fund does not state its settlement hours; unknown means no (ORDER 9)"
+    if fund.ownership_record == "NATIVE_ONCHAIN" and not a.tokenized_allowed:
+        return (
+            "its register is native on a chain; the signed agreement does not allow tokenized funds"
+        )
+    asset = settlement_asset(fund)
+    if asset is None:
+        return "the fund settles in neither cash nor a deposit token"
+    if asset == "DEPOSIT_TOKEN":
+        why = deposit_token_problem(a, ref)
+        if why is not None:
+            return f"settles only in deposit tokens, and {why}"
     return None
 
 
@@ -297,6 +400,12 @@ def dealing_settlement(fund: Fund, clock: Clock, now: datetime) -> tuple[date | 
     """The date a subscription or redemption placed now settles, from the dealing schedule."""
     window = clock.windows[fund.dealing_window]
     today = now.astimezone(_tz(window.tz)).date()
+    if fund.settlement_hours == "CONTINUOUS":
+        if fund.settlement_days != 0:
+            return None, "continuous settlement with a settlement lag is not a stated term"
+        return today, f"settles now, {today}, under the fund's own continuous settlement terms"
+    if fund.settlement_hours != "DEALING_WINDOW":
+        return None, "the fund does not state its settlement hours; unknown means no"
     status = clock.leg_status(Leg(fund.dealing_window, today), now)
     if status.status is LegStatus.REACHABLE:
         deal = today
@@ -335,8 +444,14 @@ def plan(
     forecast: Forecast | None,
     now: datetime,
     clock: Clock,
+    pending: dict[str, Decimal] | None = None,
+    ref: ReferenceData | None = None,
 ) -> SweepDecision:
-    """Decide today's sweep. Pure: the same inputs always give the same decision."""
+    """Decide today's sweep. Pure: the same inputs always give the same decision.
+
+    ``pending`` holds subscriptions not yet final on their official record. They are not
+    holdings (nothing can be redeemed from them) but they do use the per-fund limit."""
+    pending = pending or {}
 
     def out(
         action: Action,
@@ -370,7 +485,7 @@ def plan(
         excess = settled_cash - required
         if a.segment == "RETAIL":
             for fid in a.eligible_funds:
-                why = fund_check(funds.funds.get(fid), a, fid)
+                why = fund_check(funds.funds.get(fid), a, fid, ref)
                 if why is not None:
                     return out(
                         Action.NONE, Disposition.BLOCK,
@@ -381,12 +496,12 @@ def plan(
         left = excess
         for fid in a.eligible_funds:
             fund = funds.funds.get(fid)
-            why = fund_check(fund, a, fid)
+            why = fund_check(fund, a, fid, ref)
             if why is not None:
                 considered.append((fid, why))
                 continue
             assert fund is not None
-            headroom = a.max_per_fund - holdings.get(fid, Decimal(0))
+            headroom = a.max_per_fund - holdings.get(fid, Decimal(0)) - pending.get(fid, Decimal(0))
             if headroom <= 0:
                 considered.append((fid, f"at its per-fund limit {a.max_per_fund}"))
                 continue
@@ -395,8 +510,10 @@ def plan(
             if settles is None:
                 considered.append((fid, how))
                 continue
-            legs.append(Leg_(fid, take, _shares(take, fund.nav), fund.nav, settles))
-            considered.append((fid, f"invest {take}; {how}"))
+            asset = settlement_asset(fund) or "CASH"
+            legs.append(Leg_(fid, take, _shares(take, fund.nav), fund.nav, settles, asset))
+            paid = " in deposit tokens" if asset == "DEPOSIT_TOKEN" else ""
+            considered.append((fid, f"invest {take}{paid}; {how}"))
             left -= take
             if left == 0:
                 break
@@ -432,7 +549,8 @@ def plan(
             if settles is None:
                 considered.append((fid, how))
                 continue
-            legs.append(Leg_(fid, take, _shares(take, fund.nav), fund.nav, settles))
+            asset = settlement_asset(fund) or "CASH"
+            legs.append(Leg_(fid, take, _shares(take, fund.nav), fund.nav, settles, asset))
             considered.append((fid, f"redeem {take}; {how}"))
             left -= take
         if not legs:
@@ -451,6 +569,44 @@ def plan(
 
 
 # ---- execution on the books ---------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SettlementEvidence:
+    """What says shares moved: the source, its reference, and for a chain its confirmations."""
+
+    source: str
+    """TRANSFER_AGENT (a register statement or confirmation) or CHAIN (an on-chain transfer)."""
+    reference: str
+    confirmations: int = 0
+
+
+def evidence_problem(fund: Fund, ev: SettlementEvidence) -> str | None:
+    """Why this evidence does not settle this fund's shares, or None (ORDER PERMUTATIO-9).
+
+    Only the fund's official record settles. A token that mirrors the register is a copy,
+    so its movement proves nothing; a register native on a chain is the record, so a
+    statement from anyone else proves nothing. A chain transfer counts once final."""
+    wanted = EVIDENCE_SOURCE.get(fund.ownership_record or "")
+    if wanted is None:
+        return f"{fund.name} does not state which record is official; nothing can settle"
+    if not ev.reference.strip():
+        return "evidence without a reference is not evidence"
+    if ev.source != wanted:
+        if fund.ownership_record == "MIRRORED_TOKEN":
+            return (f"{fund.name}'s tokens mirror the transfer agent's register; only the "
+                    "register settles its shares, not a token movement")  # fmt: skip
+        said = {"TRANSFER_AGENT": "the transfer agent", "CHAIN": "a chain"}.get(
+            ev.source, ev.source
+        )
+        if fund.ownership_record == "NATIVE_ONCHAIN":
+            return (f"{fund.name}'s register is native on {fund.official_register}; a "
+                    f"statement from {said} is not settlement")  # fmt: skip
+        return f"{fund.name} settles on the transfer agent's register, not on {said}"
+    if wanted == "CHAIN" and ev.confirmations < fund.finality_confirmations:
+        return (f"{ev.confirmations} confirmations; {fund.name} treats a transfer as final at "
+                f"{fund.finality_confirmations}")  # fmt: skip
+    return None
 
 
 class _NotReleased(Exception):
@@ -519,14 +675,15 @@ class SweepBook:
                now: datetime) -> Order:  # fmt: skip
         invest = d.action is Action.INVEST
         fund = self.funds.funds.get(leg.fund)
+        rail = "ON_US_TOKEN" if leg.asset == "DEPOSIT_TOKEN" else "ON_US_BOOK"
         return Order(
             order_id=f"SWP-{a.id}-{key}-{i}", principal=a.client_id,
             debit_account=a.account_id if invest else shares_account(a.client_id, leg.fund),
             account_owner=a.client_id,
             beneficiary_name=(fund.name if fund else leg.fund) if invest else a.client_id,
             beneficiary_account=issued_account(leg.fund) if invest else a.account_id,
-            beneficiary_bank_rails=("ON_US_BOOK",), amount=leg.amount, currency=a.currency,
-            value_date=leg.settles_on or now.date(), finality="ANY", named_rail="ON_US_BOOK",
+            beneficiary_bank_rails=(rail,), amount=leg.amount, currency=a.currency,
+            value_date=leg.settles_on or now.date(), finality="ANY", named_rail=rail,
             beneficiary_on_us=True, standing_id=a.id,
         )  # fmt: skip
 
@@ -578,6 +735,68 @@ class SweepBook:
                 out[fid] = Decimal(0)
         return out
 
+    def pending(self, a: SweepAgreement) -> dict[str, Decimal]:
+        """Subscriptions not yet final on their official record: they use the per-fund limit
+        but cannot be redeemed (ORDER PERMUTATIO-9)."""
+        out: dict[str, Decimal] = {}
+        for fid in {*a.eligible_funds, *self._held_funds(a)}:
+            try:
+                amt = self.ledger.balance(shares_account(a.client_id, fid),
+                                          PositionState.TOKEN_TRANSFER)  # fmt: skip
+            except Exception:  # noqa: BLE001 - no account yet means nothing pending
+                amt = Decimal(0)
+            if amt:
+                out[fid] = amt
+        return out
+
+    def _record_evidence(self, kind: str, key: str, index: int, fund: Fund,
+                         ev: SettlementEvidence, now: datetime) -> None:  # fmt: skip
+        prior = self.ledger.store.find(f"evidence:{kind}:{key}:{index}")
+        if prior is not None:
+            if prior.payload["source"] == ev.source and prior.payload["reference"] == ev.reference:
+                return  # a retry of the same evidence changes nothing
+            raise SweepError(f"{kind} {key} leg {index} already settled on other evidence")
+        self.ledger.store.append(
+            f"evidence:{kind}:{key}:{index}", "SETTLEMENT_EVIDENCE",
+            {"kind": kind, "key": key, "leg": index, "fund": fund.id,
+             "official_record": fund.ownership_record, "register": fund.official_register,
+             "source": ev.source, "reference": ev.reference,
+             "confirmations": ev.confirmations, "at": now.isoformat()},
+        )  # fmt: skip
+
+    def confirm_subscription(self, a: SweepAgreement, key: str, index: int, now: datetime,
+                             evidence: SettlementEvidence) -> None:  # fmt: skip
+        """A subscription to a fund whose register is native on a chain becomes a holding only
+        on final evidence from that chain (ORDER PERMUTATIO-9)."""
+        ev = self.ledger.store.find(f"sweep-evidence:{key}")
+        if ev is None or ev.payload["action"] != Action.INVEST.value:
+            raise SweepError(f"no subscription {key}")
+        leg = ev.payload["legs"][index]
+        fund = self.funds.funds[leg["fund"]]
+        if fund.ownership_record != "NATIVE_ONCHAIN":
+            raise SweepError(f"{fund.name} settled on the transfer agent's register at execution")
+        problem = evidence_problem(fund, evidence)
+        if problem:
+            raise SweepError(f"subscription not confirmed: {problem}")
+        prior = self.ledger.store.find(f"evidence:subscription:{key}:{index}")
+        if prior is not None:
+            if prior.payload["reference"] == evidence.reference:
+                return  # already final; a retry changes nothing
+            raise SweepError(f"subscription {key} leg {index} already final on other evidence")
+        amount = Decimal(leg["amount"])
+        with self.ledger.store.transaction():
+            self.ledger.post(
+                [Posting(shares_account(a.client_id, fund.id), PositionState.TOKEN_TRANSFER,
+                         -amount),
+                 Posting(shares_account(a.client_id, fund.id), PositionState.SETTLED_CASH,
+                         amount),
+                 Posting(issued_account(fund.id), PositionState.TOKEN_TRANSFER, amount),
+                 Posting(issued_account(fund.id), PositionState.SETTLED_CASH, -amount)],
+                f"subscribe-final:{key}:{index}:register",
+                f"shares final on {fund.official_register} ({evidence.reference})",
+            )  # fmt: skip
+            self._record_evidence("subscription", key, index, fund, evidence, now)
+
     def _held_funds(self, a: SweepAgreement) -> set[str]:
         prefix = shares_account(a.client_id, "")
         return {
@@ -627,12 +846,18 @@ class SweepBook:
                          Posting(cash, PositionState.SETTLED_CASH, -leg.amount)],
                         f"{k}:bank", f"sweep {a.id} into {leg.fund}", value_date=leg.settles_on,
                     )  # fmt: skip
+                    # Shares on a register native on a chain are ours only once the chain
+                    # says so; until then they are a token transfer, not a holding (ORDER 9).
+                    fund = self.funds.funds[leg.fund]
+                    native = fund.ownership_record == "NATIVE_ONCHAIN"
+                    state = PositionState.TOKEN_TRANSFER if native else PositionState.SETTLED_CASH
+                    paid = " paid in deposit tokens" if leg.asset == "DEPOSIT_TOKEN" else ""
                     self.ledger.post(
-                        [Posting(shares_account(a.client_id, leg.fund),
-                                 PositionState.SETTLED_CASH, leg.amount),
-                         Posting(issued_account(leg.fund),
-                                 PositionState.SETTLED_CASH, -leg.amount)],
-                        f"{k}:register", f"subscription {leg.shares} shares at {leg.nav}",
+                        [Posting(shares_account(a.client_id, leg.fund), state, leg.amount),
+                         Posting(issued_account(leg.fund), state, -leg.amount)],
+                        f"{k}:register",
+                        f"subscription {leg.shares} shares at {leg.nav}{paid}"
+                        + (f", awaiting {fund.official_register}" if native else ""),
                         value_date=leg.settles_on,
                     )  # fmt: skip
                 else:
@@ -662,9 +887,16 @@ class SweepBook:
             )  # fmt: skip
 
     def settle_redemption(
-        self, a: SweepAgreement, key: str, index: int, now: datetime, funds: FundRegister
+        self,
+        a: SweepAgreement,
+        key: str,
+        index: int,
+        now: datetime,
+        funds: FundRegister,
+        evidence: SettlementEvidence,
     ) -> None:
-        """The fund pays the redemption. Refused for a suspended fund or before its date."""
+        """The fund pays the redemption. Refused for a suspended fund, before its date, or
+        without evidence from the fund's official record (ORDER PERMUTATIO-9)."""
         ev = self.ledger.store.find(f"sweep-evidence:{key}")
         if ev is None or ev.payload["action"] != Action.REDEEM.value:
             raise SweepError(f"no redemption {key}")
@@ -679,6 +911,9 @@ class SweepBook:
         tz = self.clock.windows[fund.dealing_window].tz
         if now.astimezone(_tz(tz)).date() < settles:
             raise SweepError(f"redemption settles on {settles}, not before")
+        problem = evidence_problem(fund, evidence)
+        if problem:
+            raise SweepError(f"redemption not settled: {problem}")
         amount = Decimal(leg["amount"])
         cash, sus = self.cash_account[a.entity], self.suspense_account[a.entity]
         with self.ledger.store.transaction():
@@ -697,6 +932,7 @@ class SweepBook:
                 f"redeem-settle:{key}:{index}:register", f"shares cancelled in {fund.id}",
                 value_date=settles,
             )  # fmt: skip
+            self._record_evidence("redemption", key, index, fund, evidence, now)
 
 
 def position(ledger: Ledger, account_id: str, as_of: date) -> Position:
