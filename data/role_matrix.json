@@ -1,5 +1,5 @@
 {
-  "version": "G1-2026-12-01",
+  "version": "G1-2026-12-05",
   "effective_from": "2026-12-01",
   "source_type": "internal_policy",
   "note": "Charter Annex G1 and rule B28. A product and corridor not listed, or listed with status DISABLED, is disabled. Any leg in a disabled currency disables the whole route.",
@@ -8,7 +8,8 @@
      "roles": {"contracting_entity": "TB-NA", "deposit_debtor": "TB-NA", "settlement_participant": "TB-NA", "ledger_operator": "TB-NA"}},
     {"product": "TOKENIZED_DEPOSIT", "corridor": "USD", "segments": ["COMMERCIAL", "LMNC", "INSTITUTIONAL"], "status": "ENABLED",
      "roles": {"contracting_entity": "TB-NA", "deposit_debtor": "TB-NA", "settlement_participant": "TB-NA", "ledger_operator": "TB-NA"},
-     "condition": "Only where the token is a verified deposit claim with booking and redemption terms (rule B28)"},
+     "condition": "Only where the token is a verified deposit claim with booking and redemption terms (rule B28)",
+     "verified_terms": {"claim": "DEPOSIT", "booking": "Booked by TB-NA on its own ledger as a demand deposit liability", "redemption": "At par, on demand, into the holder's TB-NA account", "source": "SYNTHETIC, ORDER PERMUTATIO-9"}},
     {"product": "ACCOUNT_AND_PAYMENTS", "corridor": "EUR", "segments": ["COMMERCIAL", "LMNC", "INSTITUTIONAL", "RETAIL"], "status": "ENABLED",
      "roles": {"contracting_entity": "TB-EU", "deposit_debtor": "TB-EU", "settlement_participant": "TB-EU", "ledger_operator": "TB-EU"}},
     {"product": "ACCOUNT_AND_PAYMENTS", "corridor": "GBP", "segments": ["COMMERCIAL", "LMNC", "INSTITUTIONAL", "RETAIL"], "status": "ENABLED",

@@ -751,6 +751,36 @@ window.SNAPSHOT = {
    "group": "FX risk",
    "meaning": "The bank's confirmation of a trade disagrees with the trade as booked. Operations holds it until a matching confirmation arrives.",
    "term": "Confirmation break"
+  },
+  {
+   "group": "Tokenized funds",
+   "meaning": "The one record that settles a fund's shares: the transfer agent's register, or a chain where the register is native on it. Evidence from anywhere else does not settle them.",
+   "term": "Official record"
+  },
+  {
+   "group": "Tokenized funds",
+   "meaning": "A token that copies a holding on a transfer agent's register. Its movement proves nothing; the register settles.",
+   "term": "Mirrored token"
+  },
+  {
+   "group": "Tokenized funds",
+   "meaning": "A fund whose official register of shares is kept on a chain. A transfer counts once the chain reaches the fund's finality threshold.",
+   "term": "Native on-chain register"
+  },
+  {
+   "group": "Tokenized funds",
+   "meaning": "A bank deposit in token form: a claim on the bank, at par, booked on its ledger. It can pay only where its booking and redemption terms are verified (rule B28).",
+   "term": "Deposit token"
+  },
+  {
+   "group": "Tokenized funds",
+   "meaning": "How many blocks a chain has added after a transfer. A fund names how many it needs before treating the transfer as final. Synthetic here.",
+   "term": "Confirmations"
+  },
+  {
+   "group": "Tokenized funds",
+   "meaning": "The firm that keeps a fund's official register of who owns its shares.",
+   "term": "Transfer agent"
   }
  ],
  "engine_version": "0.1.0",
@@ -1215,7 +1245,7 @@ window.SNAPSHOT = {
   "entities": "E1-G1-2026-12-01",
   "limits": "E3-G2-2026-12-01",
   "liquidity": "SYN-LIQ-2026-12-01",
-  "role_matrix": "G1-2026-12-01"
+  "role_matrix": "G1-2026-12-05"
  },
  "release": {
   "as_of_utc": "2027-03-03T14:00:00+00:00",
