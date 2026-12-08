@@ -146,7 +146,131 @@
   </section>
 
   <footer class="foot" id="foot"></footer>
+  <section class="panel" id="kya" aria-labelledby="kya-title">
+    <h2 id="kya-title">Know Your Agent</h2>
+    <p>The sample case shows an investigations agent revoked during its assignment. To inspect another simulation, export it with
+      <code>python -m permutatio.orchestration_demo --kya-audit &gt; kya.json</code>.</p>
+    <label>Simulation audit <input type="file" accept=".json" id="kya-file"></label>
+    <label>Payment <select id="kya-case" disabled></select></label>
+    <pre id="kya-record" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite">No simulation audit loaded.</pre>
+  </section>
 </main>
+<script id="kya-example" type="application/json">
+[
+  {
+    "assignment": "yaJwRxMuAy3q51QZ5HKhng",
+    "case": "SIM-TRACE-REVOKED",
+    "evidence": "fed_acceptance_confirmed",
+    "evidence_digest": "9c4a747ec8ae21bb8a0892f6a8c95e4d4e7517bcd821f343831c675b6d3bde10",
+    "task": "investigate",
+    "at": "2027-03-03T12:00:00+00:00",
+    "stage": "dispatch",
+    "outcome": "assigned",
+    "sender": {
+      "instance": "SIM-reconciliation",
+      "owner": "reconciliation lead",
+      "principal": "Talvane Bank",
+      "scope": "Talvane Bank / Commercial",
+      "role": "reconciliation",
+      "version": "rules-demo-1",
+      "mandate": "SIM-trace-only/reconciliation",
+      "expires": "2027-03-03T13:00:00+00:00",
+      "status": "active"
+    },
+    "recipient": {
+      "instance": "SIM-investigations",
+      "owner": "payments operations lead",
+      "principal": "Talvane Bank",
+      "scope": "Talvane Bank / Commercial",
+      "role": "investigations",
+      "version": "rules-demo-1",
+      "mandate": "SIM-trace-only/investigations",
+      "expires": "2027-03-03T13:00:00+00:00",
+      "status": "active"
+    },
+    "submitted_result": null,
+    "fallback_owner": null
+  },
+  {
+    "assignment": "yaJwRxMuAy3q51QZ5HKhng",
+    "case": "SIM-TRACE-REVOKED",
+    "evidence": "fed_acceptance_confirmed",
+    "evidence_digest": "9c4a747ec8ae21bb8a0892f6a8c95e4d4e7517bcd821f343831c675b6d3bde10",
+    "task": "investigate",
+    "at": "2027-03-03T12:00:00+00:00",
+    "stage": "completion",
+    "outcome": "held",
+    "sender": {
+      "instance": "SIM-reconciliation",
+      "owner": "reconciliation lead",
+      "principal": "Talvane Bank",
+      "scope": "Talvane Bank / Commercial",
+      "role": "reconciliation",
+      "version": "rules-demo-1",
+      "mandate": "SIM-trace-only/reconciliation",
+      "expires": "2027-03-03T13:00:00+00:00",
+      "status": "active"
+    },
+    "recipient": {
+      "instance": "SIM-investigations",
+      "owner": "payments operations lead",
+      "principal": "Talvane Bank",
+      "scope": "Talvane Bank / Commercial",
+      "role": "investigations",
+      "version": "rules-demo-1",
+      "mandate": "SIM-trace-only/investigations",
+      "expires": "2027-03-03T13:00:00+00:00",
+      "status": "revoked"
+    },
+    "submitted_result": "request trace from beneficiary bank",
+    "fallback_owner": "payments operations lead"
+  }
+]
+</script>
+<script>
+(() => {
+  const file = document.getElementById("kya-file");
+  const cases = document.getElementById("kya-case");
+  const output = document.getElementById("kya-record");
+  let rows = [];
+  const render = () => {
+    output.textContent = rows.filter(row => row.case === cases.value).map(row => {
+      const who = identity => identity.instance + " (" + identity.version + "), acting for " +
+        identity.principal + " under " + identity.mandate + ", " + identity.status +
+        " at decision time. Owner: " + identity.owner;
+      return [row.at + " | " + row.task + " | " + row.stage + " | " + row.outcome,
+        "Sender: " + who(row.sender), "Recipient: " + who(row.recipient),
+        "Evidence: " + row.evidence, "Assignment: " + row.assignment,
+        row.fallback_owner ? "Human owner: " + row.fallback_owner : ""].filter(Boolean).join("\n");
+    }).join("\n\n");
+  };
+  const show = data => {
+    rows = data;
+    cases.replaceChildren();
+    for (const ref of new Set(rows.map(row => row.case))) cases.add(new Option(ref, ref));
+    cases.disabled = false;
+    render();
+  };
+  show(JSON.parse(document.getElementById("kya-example").textContent));
+  cases.addEventListener("change", render);
+  file.addEventListener("change", async () => {
+    const selected = file.files[0];
+    cases.replaceChildren();
+    cases.disabled = true;
+    rows = [];
+    try {
+      if (!selected) throw Error();
+      const data = JSON.parse(await selected.text());
+      if (selected !== file.files[0]) return;
+      if (!Array.isArray(data) || !data.length || !data.every(row =>
+        row && typeof row.case === "string" && row.sender && row.recipient)) throw Error();
+      show(data);
+    } catch {
+      output.textContent = "Could not read a simulation audit.";
+    }
+  });
+})();
+</script>
 <div class="rhythm"><div class="wrap">Open decisions escalate after 48 hours. Payment decisions escalate when half the time to their cut-off has gone. Decisions are kept as controlled decision records and replay from recorded inputs.</div></div>
 
 <script src="data/snapshot.js"></script>

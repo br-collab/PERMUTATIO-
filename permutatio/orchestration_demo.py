@@ -1,0 +1,136 @@
+"""Offline orchestration experiment. Run with python -m permutatio.orchestration_demo."""
+
+import argparse
+import contextlib
+import json
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime, timedelta
+from enum import Enum
+
+from .kya import Handoff, Identity, Refused, Registry
+
+
+class Evidence(Enum):
+    CLEARER_RECEIPT_MISSING = "clearer_receipt_missing"
+    FED_ACCEPTANCE_CONFIRMED = "fed_acceptance_confirmed"
+    CONFLICTING = "conflicting"
+
+
+@dataclass(frozen=True)
+class Case:
+    reference: str
+    scope: str
+    evidence: Evidence
+    client: str = "Corbel Packaging"
+
+
+@dataclass(frozen=True)
+class Event:
+    sequence: int
+    case: str
+    agent: str
+    action: str
+    evidence: str
+    policy: str = "POL-001 v0.12 section 8.3"
+    worker_version: str = "rules-demo-1"
+
+
+def investigate(case: Case) -> str:
+    return {
+        Evidence.CLEARER_RECEIPT_MISSING: "request written evidence from clearer",
+        Evidence.FED_ACCEPTANCE_CONFIRMED: "request trace from beneficiary bank",
+        Evidence.CONFLICTING: "escalate conflicting evidence to payments operations",
+    }[case.evidence]
+
+
+class Desk:
+    """One simulated desk, one scope. No payment, approval or ledger interface."""
+
+    def __init__(self, scope: str, clock: Callable[[], datetime] | None = None) -> None:
+        clock = clock or (lambda: datetime(2027, 3, 3, 12, tzinfo=UTC))
+        self.registry = Registry()
+        self.control = Handoff(self.registry, clock, scope, "Talvane Bank")
+        self.workers = {}
+        for role, principal, owner in [
+            ("client treasury", "Corbel Packaging", "client treasurer"),
+            ("reconciliation", "Talvane Bank", "reconciliation lead"),
+            ("investigations", "Talvane Bank", "payments operations lead"),
+        ]:
+            identity = Identity(
+                "SIM-" + role,
+                owner,
+                principal,
+                scope,
+                role,
+                "rules-demo-1",
+                "SIM-trace-only/" + role,
+                clock() + timedelta(hours=1),
+            )
+            self.workers[role] = self.registry.enroll(identity)
+        self.scope = scope
+        self._history: dict[str, tuple[Event, ...]] = {}
+        self._cases: dict[str, Case] = {}
+
+    def run(self, case: Case) -> tuple[Event, ...]:
+        if case.scope != self.scope or not case.reference.strip():
+            raise ValueError("case outside desk scope or missing reference")
+        if case.reference in self._cases:
+            if self._cases[case.reference] != case:
+                raise ValueError("case reference reused with changed evidence")
+            return self._history[case.reference]
+        events: list[Event] = []
+
+        def record(agent: str, action: str) -> None:
+            events.append(
+                Event(len(events) + 1, case.reference, agent, action, case.evidence.value)
+            )
+
+        workers = self.workers
+        try:
+            observation = self.control.assign(
+                case, workers["client treasury"], workers["reconciliation"], "observe"
+            )
+            record("orchestrator", "assign observation to reconciliation")
+            referral = "refer unresolved payment for investigation"
+            self.control.complete(observation, workers["reconciliation"], referral)
+            record("reconciliation", referral)
+            investigation = self.control.assign(
+                case, workers["reconciliation"], workers["investigations"], "investigate"
+            )
+            record("orchestrator", "assign evidence review to investigations")
+            recommendation = investigate(case)
+            self.control.complete(investigation, workers["investigations"], recommendation)
+            record("investigations", recommendation)
+        except Refused:
+            record("orchestrator", "hold case for human review")
+        record("orchestrator", "assign case to human payments operations")
+        result = tuple(events)
+        self._cases[case.reference] = case
+        self._history[case.reference] = result
+        return result
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--kya-audit", action="store_true", help="emit synthetic operator records")
+    args = parser.parse_args()
+    desk = Desk("Talvane Bank / Commercial")
+    for number, evidence in enumerate(Evidence, start=1):
+        case = Case(f"SIM-TRACE-{number}", desk.scope, evidence)
+        events = desk.run(case)
+        if not args.kya_audit:
+            print(json.dumps([asdict(event) for event in events], indent=2))
+    if args.kya_audit:
+        case = Case("SIM-TRACE-REVOKED", desk.scope, Evidence.FED_ACCEPTANCE_CONFIRMED)
+        task = desk.control.assign(
+            case, desk.workers["reconciliation"], desk.workers["investigations"], "investigate"
+        )
+        desk.registry.disable(desk.workers["investigations"].instance)
+        with contextlib.suppress(Refused):
+            desk.control.complete(task, desk.workers["investigations"], investigate(case))
+        print(json.dumps(desk.control.audit, indent=2))
+
+
+if __name__ == "__main__":
+    main()

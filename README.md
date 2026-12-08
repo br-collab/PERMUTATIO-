@@ -11,6 +11,8 @@ The design principle is **control by design**. Agents will do the work, a determ
 
 **See it live:** start with [why it exists](https://br-collab.github.io/PERMUTATIO-/walkthrough/#why), then the [dashboards](https://br-collab.github.io/PERMUTATIO-/): PRAETORIUM (the bank), ATRIUM (the client) and the walkthrough, published from this repository on every change.
 
+**Know Your Agent (KYA).** Open the [revocation case in PRAETORIUM](https://br-collab.github.io/PERMUTATIO-/praetorium.html#kya) to see who requested the investigation, which agent accepted it, and why its completed work went to a human. The example comes from the standalone advisory orchestration simulator. Run `python -m permutatio.orchestration_demo --kya-audit` to generate all four synthetic cases.
+
 ## Why the name
 
 The Romans had a word for moving money without moving coins. As quoted by the Federal Reserve Bank of New York's *Liberty Street Economics*:
