@@ -146,7 +146,54 @@
   </section>
 
   <footer class="foot" id="foot"></footer>
+  <section class="panel" aria-labelledby="kya-title">
+    <h2 id="kya-title">Know Your Agent</h2>
+    <p>Inspect the synthetic authority record for a payment. Export it with
+      <code>python -m permutatio.orchestration_demo --kya-audit &gt; kya.json</code>.</p>
+    <label>Simulation audit <input type="file" accept=".json" id="kya-file"></label>
+    <label>Payment <select id="kya-case" disabled></select></label>
+    <pre id="kya-record" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite">No simulation audit loaded.</pre>
+  </section>
 </main>
+<script>
+(() => {
+  const file = document.getElementById("kya-file");
+  const cases = document.getElementById("kya-case");
+  const output = document.getElementById("kya-record");
+  let rows = [];
+  const render = () => {
+    output.textContent = rows.filter(row => row.case === cases.value).map(row => {
+      const who = identity => identity.instance + " (" + identity.version + "), acting for " +
+        identity.principal + " under " + identity.mandate + ", " + identity.status +
+        " at decision time. Owner: " + identity.owner;
+      return [row.at + " | " + row.task + " | " + row.stage + " | " + row.outcome,
+        "Sender: " + who(row.sender), "Recipient: " + who(row.recipient),
+        "Evidence: " + row.evidence, "Assignment: " + row.assignment,
+        row.fallback_owner ? "Human owner: " + row.fallback_owner : ""].filter(Boolean).join("\n");
+    }).join("\n\n");
+  };
+  cases.addEventListener("change", render);
+  file.addEventListener("change", async () => {
+    const selected = file.files[0];
+    cases.replaceChildren();
+    cases.disabled = true;
+    rows = [];
+    try {
+      if (!selected) throw Error();
+      const data = JSON.parse(await selected.text());
+      if (selected !== file.files[0]) return;
+      if (!Array.isArray(data) || !data.length || !data.every(row =>
+        row && typeof row.case === "string" && row.sender && row.recipient)) throw Error();
+      rows = data;
+      for (const ref of new Set(rows.map(row => row.case))) cases.add(new Option(ref, ref));
+      cases.disabled = false;
+      render();
+    } catch {
+      output.textContent = "Could not read a simulation audit.";
+    }
+  });
+})();
+</script>
 <div class="rhythm"><div class="wrap">Open decisions escalate after 48 hours. Payment decisions escalate when half the time to their cut-off has gone. Decisions are kept as controlled decision records and replay from recorded inputs.</div></div>
 
 <script src="data/snapshot.js"></script>

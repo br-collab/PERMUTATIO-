@@ -32,3 +32,8 @@ Extend the existing bank Common Operating Picture (COP). Join assignments, decis
 5. Introduce the investigations model in shadow against frozen cases. Retain the actual output, citations and version. Missing citations, fabricated evidence or an asserted release authority must fail evaluation. Human approval of promotion is recorded independently of the worker.
 
 Each numbered item is a future acceptance gate. Initial fixture tests exercise only scoped handoff, replay within a desk instance, changed-content refusal and three investigation outcomes.
+
+## Implemented follow-on increment: Know Your Agent
+The offline Desk now checks both identities before assigning work and again before accepting a result. The trusted host issues one synthetic credential per registered instance. An instance is bound to its version, scope, represented principal, owner, role, trace mandate and expiry. Revocation is terminal. A held completion preserves the submitted evidence and records the human fallback owner. A replacement instance cannot finish its predecessor's assignment.
+
+Generate a synthetic operator export with `python -m permutatio.orchestration_demo --kya-audit > kya.json`. Open PRAETORIUM, load the file under Know Your Agent, and select SIM-TRACE-REVOKED to compare authority at assignment and completion. This is a local file viewer for synthetic operator data. No server-side access control, durable queue, authenticated human administration or live ledger feed is implemented by this increment. The fixture host owns case data and clocks and the runtime is single-threaded.

@@ -1,7 +1,11 @@
 """Offline orchestration experiment. Run with python -m permutatio.orchestration_demo."""
 from dataclasses import asdict, dataclass
 from enum import Enum
+import argparse
+from datetime import datetime, timedelta, timezone
 import json
+
+from .kya import Handoff, Identity, Refused, Registry
 
 
 class Evidence(Enum):
@@ -15,6 +19,7 @@ class Case:
     reference: str
     scope: str
     evidence: Evidence
+    client: str = "Corbel Packaging"
 
 
 @dataclass(frozen=True)
@@ -39,7 +44,19 @@ def investigate(case):
 class Desk:
     """One simulated desk, one scope. No payment, approval or ledger interface."""
 
-    def __init__(self, scope):
+    def __init__(self, scope, clock=None):
+        clock = clock or (lambda: datetime(2027, 3, 3, 12, tzinfo=timezone.utc))
+        self.registry = Registry()
+        self.control = Handoff(self.registry, clock, scope, "Talvane Bank")
+        self.workers = {}
+        for role, principal, owner in [
+            ("client treasury", "Corbel Packaging", "client treasurer"),
+            ("reconciliation", "Talvane Bank", "reconciliation lead"),
+            ("investigations", "Talvane Bank", "payments operations lead"),
+        ]:
+            identity = Identity("SIM-" + role, owner, principal, scope, role, "rules-demo-1",
+                                "SIM-trace-only/" + role, clock() + timedelta(hours=1))
+            self.workers[role] = self.registry.enroll(identity)
         self.scope = scope
         self._history = {}
         self._cases = {}
@@ -57,10 +74,22 @@ class Desk:
             events.append(Event(len(events) + 1, case.reference, agent,
                                 action, case.evidence.value))
 
-        record("orchestrator", "assign observation to reconciliation")
-        record("reconciliation", "refer unresolved payment for investigation")
-        record("orchestrator", "assign evidence review to investigations")
-        record("investigations", investigate(case))
+        workers = self.workers
+        try:
+            observation = self.control.assign(case, workers["client treasury"],
+                                              workers["reconciliation"], "observe")
+            record("orchestrator", "assign observation to reconciliation")
+            referral = "refer unresolved payment for investigation"
+            self.control.complete(observation, workers["reconciliation"], referral)
+            record("reconciliation", referral)
+            investigation = self.control.assign(case, workers["reconciliation"],
+                                                workers["investigations"], "investigate")
+            record("orchestrator", "assign evidence review to investigations")
+            recommendation = investigate(case)
+            self.control.complete(investigation, workers["investigations"], recommendation)
+            record("investigations", recommendation)
+        except Refused:
+            record("orchestrator", "hold case for human review")
         record("orchestrator", "assign case to human payments operations")
         result = tuple(events)
         self._cases[case.reference] = case
@@ -69,10 +98,25 @@ class Desk:
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--kya-audit", action="store_true", help="emit synthetic operator records")
+    args = parser.parse_args()
     desk = Desk("Talvane Bank / Commercial")
     for number, evidence in enumerate(Evidence, start=1):
         case = Case(f"SIM-TRACE-{number}", desk.scope, evidence)
-        print(json.dumps([asdict(event) for event in desk.run(case)], indent=2))
+        events = desk.run(case)
+        if not args.kya_audit:
+            print(json.dumps([asdict(event) for event in events], indent=2))
+    if args.kya_audit:
+        case = Case("SIM-TRACE-REVOKED", desk.scope, Evidence.FED_ACCEPTANCE_CONFIRMED)
+        task = desk.control.assign(case, desk.workers["reconciliation"],
+                                   desk.workers["investigations"], "investigate")
+        desk.registry.disable(desk.workers["investigations"].instance)
+        try:
+            desk.control.complete(task, desk.workers["investigations"], investigate(case))
+        except Refused:
+            pass
+        print(json.dumps(desk.control.audit, indent=2))
 
 
 if __name__ == "__main__":
