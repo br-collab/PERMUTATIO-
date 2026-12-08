@@ -55,6 +55,7 @@ class OrchestrationTests(unittest.TestCase):
                     self.assertIsInstance(records, list)
                     self.assertTrue(records)
                     for record in records:
+                        self.assertEqual(record["policy"], "POL-001 v0.12 section 8.8 rule 5")
                         self.assertEqual(
                             record.get("simulator_marker"), "SIMULATOR, NO REAL MONEY, NOT A BANK."
                         )
