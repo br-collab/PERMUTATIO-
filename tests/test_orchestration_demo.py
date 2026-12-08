@@ -1,6 +1,11 @@
+import contextlib
+import io
+import json
+import sys
 import unittest
+from unittest.mock import patch
 
-from permutatio.orchestration_demo import Case, Desk, Evidence
+from permutatio.orchestration_demo import Case, Desk, Evidence, main
 
 
 class OrchestrationTests(unittest.TestCase):
@@ -37,3 +42,21 @@ class OrchestrationTests(unittest.TestCase):
             desk.run(Case(case.reference, "institutional", case.evidence))
         with self.assertRaises(ValueError):
             desk.run(Case(case.reference, desk.scope, Evidence.CONFLICTING))
+
+    def test_exported_records_identify_simulator(self):
+        for args, batches in [([], len(Evidence)), (["--kya-audit"], 1)]:
+            with self.subTest(args=args):
+                output = io.StringIO()
+                with patch.object(sys, "argv", ["demo", *args]), contextlib.redirect_stdout(output):
+                    main()
+                remaining = output.getvalue().strip()
+                for _ in range(batches):
+                    records, end = json.JSONDecoder().raw_decode(remaining)
+                    self.assertIsInstance(records, list)
+                    self.assertTrue(records)
+                    for record in records:
+                        self.assertEqual(
+                            record.get("simulator_marker"), "SIMULATOR, NO REAL MONEY, NOT A BANK."
+                        )
+                    remaining = remaining[end:].lstrip()
+                self.assertEqual(remaining, "")
