@@ -1,6 +1,6 @@
-from dataclasses import replace
-from datetime import datetime, timedelta, timezone
 import unittest
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 from permutatio.kya import Credential, Refused
 from permutatio.orchestration_demo import Case, Desk, Evidence, investigate
@@ -8,7 +8,7 @@ from permutatio.orchestration_demo import Case, Desk, Evidence, investigate
 
 class KyaTests(unittest.TestCase):
     def setUp(self):
-        self.now = datetime(2027, 1, 1, tzinfo=timezone.utc)
+        self.now = datetime(2027, 1, 1, tzinfo=UTC)
         self.desk = Desk("commercial", lambda: self.now)
         self.control = self.desk.control
         self.case = Case("SIM-1", "commercial", Evidence.FED_ACCEPTANCE_CONFIRMED)

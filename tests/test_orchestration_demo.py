@@ -15,10 +15,16 @@ class OrchestrationTests(unittest.TestCase):
                 desk = Desk("commercial")
                 case = Case("SIM-1", desk.scope, evidence)
                 events = desk.run(case)
-                self.assertEqual([event.agent for event in events], [
-                    "orchestrator", "reconciliation", "orchestrator",
-                    "investigations", "orchestrator",
-                ])
+                self.assertEqual(
+                    [event.agent for event in events],
+                    [
+                        "orchestrator",
+                        "reconciliation",
+                        "orchestrator",
+                        "investigations",
+                        "orchestrator",
+                    ],
+                )
                 self.assertEqual(events[3].action, recommendation)
                 self.assertEqual(events[-1].action, "assign case to human payments operations")
                 self.assertEqual(desk.run(case), events)
