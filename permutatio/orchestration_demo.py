@@ -3,11 +3,12 @@
 import argparse
 import contextlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from enum import Enum
 
+from . import SIMULATOR_MARKER
 from .kya import Handoff, Identity, Refused, Registry
 
 
@@ -111,6 +112,11 @@ class Desk:
         return result
 
 
+def print_records(records: Iterable[dict[str, object]]) -> None:
+    marked = [{**record, "simulator_marker": f"{SIMULATOR_MARKER}."} for record in records]
+    print(json.dumps(marked, indent=2))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--kya-audit", action="store_true", help="emit synthetic operator records")
@@ -120,7 +126,7 @@ def main() -> None:
         case = Case(f"SIM-TRACE-{number}", desk.scope, evidence)
         events = desk.run(case)
         if not args.kya_audit:
-            print(json.dumps([asdict(event) for event in events], indent=2))
+            print_records(asdict(event) for event in events)
     if args.kya_audit:
         case = Case("SIM-TRACE-REVOKED", desk.scope, Evidence.FED_ACCEPTANCE_CONFIRMED)
         task = desk.control.assign(
@@ -129,7 +135,7 @@ def main() -> None:
         desk.registry.disable(desk.workers["investigations"].instance)
         with contextlib.suppress(Refused):
             desk.control.complete(task, desk.workers["investigations"], investigate(case))
-        print(json.dumps(desk.control.audit, indent=2))
+        print_records(desk.control.audit)
 
 
 if __name__ == "__main__":
