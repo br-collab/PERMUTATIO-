@@ -1,7 +1,7 @@
 SIMULATOR, NO REAL MONEY, NOT A BANK
 PERMUTATIO 0.1.0: Orvane's dollar account, hour by hour
 
-1. The model record: SIM-MDL-IDY-001 v1.0.0 (sha256:1fad13ce391742f8)
+1. The model record: SIM-MDL-IDY-001 v1.0.1 (sha256:83b1261c8eedebef2235f99363cc4e2a96b36c14589a3758668c0d3210b29b76)
    The developer signs his own model: refused (bank.quant built SIM-MDL-IDY-001; the builder cannot be its validator)
 
 2. Backtest: each day forecast the evening before, from the daily model's total

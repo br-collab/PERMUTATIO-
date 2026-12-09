@@ -914,7 +914,7 @@ window.SNAPSHOT = {
   ],
   "model": {
    "developer": "Nadia Ferreira",
-   "digest": "sha256:d13fa638b0f8edfd",
+   "digest": "sha256:4b36c315260bc29e6c7640efa83f54fa6f9bcfeec930559dea655af7c529c525",
    "id": "SIM-MDL-FXF-001",
    "limits": [
     "Monthly granularity only; no intraday or daily cash forecasting",
@@ -925,12 +925,12 @@ window.SNAPSHOT = {
    "owner": "Juliette Moreau",
    "tolerance": "0.02",
    "validator": "Kwame Osei",
-   "version": "1.2.0"
+   "version": "1.2.1"
   },
   "published": {
    "as_of": "2027-03-03T14:00:00+00:00",
    "history": "FXH-ORVANE-36M-20270303",
-   "model": "SIM-MDL-FXF-001 v1.2.0 (sha256:d13fa638b0f8edfd)",
+   "model": "SIM-MDL-FXF-001 v1.2.1 (sha256:4b36c315260bc29e6c7640efa83f54fa6f9bcfeec930559dea655af7c529c525)",
    "separation": [
     {
      "horizon": 1,

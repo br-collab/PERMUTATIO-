@@ -1,5 +1,5 @@
 {
-  "version": "MODELS-2026-12-09-D",
+  "version": "MODELS-2026-12-09-E",
   "effective_from": "2026-12-09",
   "source_type": "internal_policy",
   "note": "The model inventory (charter 8.4 rule 6; SR 26-2 and OCC Bulletin 2026-13 as cited in the charter, to verify against current guidance before reliance). One record per model: purpose, owner, developer, independent validators, the exact version, its limits and its monitoring parameters. A model sizes nothing until a validator who did not build it has signed this exact version. Fictional people and organisations.",
@@ -7,8 +7,8 @@
     {
       "id": "SIM-MDL-FXF-001",
       "name": "Orvane FX flow forecaster",
-      "version": "1.2.0",
-      "spec_digest": "sha256:d13fa638b0f8edfd",
+      "version": "1.2.1",
+      "spec_digest": "sha256:4b36c315260bc29e6c7640efa83f54fa6f9bcfeec930559dea655af7c529c525",
       "purpose": "Forecast Orvane's monthly foreign currency flows and payroll by entity, currency and month, with a 90% interval, to size cash flow hedges inside policy SIM-FXP-ORVANE.",
       "owner": "P-ORV-TREAS",
       "developer": "P-ORV-ANALYST",
@@ -59,14 +59,18 @@
         {
           "version": "1.2.0",
           "what": "Promotion only on held-out stress cases (rule B16, ORDER PERMUTATIO-12). A selection-rule change, so the validator signature on 1.1.0 does not carry over."
+        },
+        {
+          "version": "1.2.1",
+          "what": "Validation now binds the model specification and implementation. Prior signatures do not carry over."
         }
       ]
     },
     {
       "id": "SIM-MDL-DLY-001",
       "name": "Daily cash forecaster for sweep buffers",
-      "version": "1.0.0",
-      "spec_digest": "sha256:2f07c686a77188fe",
+      "version": "1.0.1",
+      "spec_digest": "sha256:17e7df5e04a182ecc7318ca9797829b3e212a95ea582c94aeee78e3814b40f50",
       "purpose": "Forecast each business day's net outflow on a client operating account, with a one-sided upper bound, to size the sweep buffer under the sweep agreement.",
       "owner": "P-HTB",
       "developer": "P-BANK-QUANT",
@@ -92,6 +96,10 @@
         {
           "version": "1.0.0",
           "what": "First version (ORDER PERMUTATIO-12)."
+        },
+        {
+          "version": "1.0.1",
+          "what": "Validation now binds the model specification and implementation. Prior signatures do not carry over."
         }
       ],
       "monitoring": {
@@ -116,8 +124,8 @@
     {
       "id": "SIM-MDL-IDY-001",
       "name": "Hour-by-hour position forecaster for the operating account",
-      "version": "1.0.0",
-      "spec_digest": "sha256:1fad13ce391742f8",
+      "version": "1.0.1",
+      "spec_digest": "sha256:83b1261c8eedebef2235f99363cc4e2a96b36c14589a3758668c0d3210b29b76",
       "purpose": "Forecast the dollar operating account's position at each hour of the New York business day, with a one-sided 99% low path, to say whether the cash kept overnight covers the lowest point of the day and whether a same-day redemption lands in time.",
       "owner": "P-HTB",
       "developer": "P-BANK-QUANT",
@@ -143,6 +151,10 @@
         {
           "version": "1.0.0",
           "what": "First version (ORDER PERMUTATIO-13)."
+        },
+        {
+          "version": "1.0.1",
+          "what": "Validation now binds the model specification and implementation. Prior signatures do not carry over."
         }
       ],
       "monitoring": {

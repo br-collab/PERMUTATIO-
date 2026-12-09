@@ -42,7 +42,7 @@ BOOK = FxBook.load()
 HISTORY = History.load()
 PAYROLL = PayrollRegister.load()
 MODEL = "SIM-MDL-FXF-001"
-FRESH = {"erp_actuals": NOW - timedelta(hours=1)}
+FRESH = {"erp_actuals": NOW - timedelta(hours=1), "payroll_register": NOW}
 
 
 def risk() -> ModelRisk:
@@ -170,7 +170,7 @@ def test_s9_every_unit_publishes_its_measured_accuracy() -> None:
     for u in pub["units"]:
         assert u["deadlines"] > 0 and "coverage" in u and u["state"]
         assert D(u["over_hedge_rate"]) >= 0 and D(u["mape"]) >= 0
-    assert pub["model"].startswith("SIM-MDL-FXF-001 v1.2.0")
+    assert pub["model"].startswith("SIM-MDL-FXF-001 v1.2.1")
 
 
 # ---- the cash an interval releases, and where a rule of thumb holds too little --------------
@@ -208,8 +208,8 @@ def test_s11_the_uk_dollar_payroll_is_funded_from_the_sterling_sweep() -> None:
 def test_s12_version_1_1_0_is_a_new_version_and_an_old_signature_does_not_carry_over() -> None:
     doc = json.loads((ROOT / "data" / "model_inventory.json").read_text())
     rec = doc["models"][0]
-    assert rec["version"] == "1.2.0" and rec["spec_digest"] == model_digest()
-    assert [c["version"] for c in rec["changes"]] == ["1.0.0", "1.1.0", "1.2.0"]
+    assert rec["version"] == "1.2.1" and rec["spec_digest"] == model_digest()
+    assert [c["version"] for c in rec["changes"]] == ["1.0.0", "1.1.0", "1.2.0", "1.2.1"]
     r = ModelRisk(EventStore(), Directory.load(), ModelRecord.load(MODEL))
     with pytest.raises(ModelRiskError, match="different version"):
         r.validate("orvane.mrm", "sha256:fb7c7e4abcf4804f", "the 1.0.0 review", NOW)

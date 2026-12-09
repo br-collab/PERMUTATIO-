@@ -73,9 +73,15 @@ MODEL_SPEC = {
 """The model as specified. Its digest is the version a validator signs."""
 
 
+def implementation_digest(spec: dict[str, Any], *modules: str) -> str:
+    parts = [json.dumps(spec, sort_keys=True, separators=(",", ":"))]
+    for name in modules:
+        parts.extend((name, Path(__file__).with_name(name).read_text(encoding="utf-8")))
+    return "sha256:" + hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()
+
+
 def model_digest(spec: dict[str, Any] = MODEL_SPEC) -> str:
-    raw = json.dumps(spec, sort_keys=True, separators=(",", ":"))
-    return "sha256:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    return implementation_digest(spec, "forecast.py", "fx_forecast.py")
 
 
 # ---- data ---------------------------------------------------------------------------------------
@@ -465,6 +471,9 @@ class UnitScore:
     model: str
     points: tuple[BacktestPoint, ...]
 
+    spec_digest: str = ""
+    payroll_series: bool = True
+
     @property
     def sample(self) -> int:
         return len(self.points)
@@ -480,8 +489,7 @@ class UnitScore:
         return (D(sum(1 for p in pts if p.shortfall)) / len(pts)).quantize(D("0.0001"))
 
     def only(self, keep: Callable[[BacktestPoint], bool]) -> UnitScore:
-        return UnitScore(self.series, self.horizon, self.model,
-                         tuple(p for p in self.points if keep(p)))  # fmt: skip
+        return replace(self, points=tuple(p for p in self.points if keep(p)))
 
     @property
     def stress_points(self) -> tuple[BacktestPoint, ...]:
@@ -664,17 +672,29 @@ def run_series(
     in_use: dict[int, str] = {}
     promotion: dict[int, Promotion] = {}
     blended: dict[int, UnitScore] | None = {} if series.scheduled else None
+    digest = model_digest()
     for h in HORIZONS:
         ratio = hedge_ratio_at(max(h - 1, 1))
         for name in MODELS:
             scores[(name, h)] = UnitScore(
-                series.key, h, name, tuple(backtest(series, name, h, days, ratio))
+                series.key,
+                h,
+                name,
+                tuple(backtest(series, name, h, days, ratio)),
+                digest,
+                series.kind == "PAYROLL",
             )
         promotion[h] = promote(scores[("champion", h)], scores[("challenger", h)], choose)
         in_use[h] = promotion[h].decision
         if blended is not None:
-            blended[h] = UnitScore(series.key, h, in_use[h], tuple(
-                backtest(series, in_use[h], h, days, ratio, separate=False)))  # fmt: skip
+            blended[h] = UnitScore(
+                series.key,
+                h,
+                in_use[h],
+                tuple(backtest(series, in_use[h], h, days, ratio, separate=False)),
+                digest,
+                series.kind == "PAYROLL",
+            )
     ov = overrides or {}
     fdays = {**days, **ov.get("business_days", {})}
     last = len(series.months) - 1

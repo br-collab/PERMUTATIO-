@@ -25,8 +25,6 @@ SIMULATOR, NO REAL MONEY, NOT A BANK.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import math
 import random
 from dataclasses import dataclass
@@ -35,7 +33,7 @@ from decimal import Decimal
 from typing import Any
 
 from permutatio import daily
-from permutatio.forecast import BacktestPoint, Promotion, UnitScore, promote
+from permutatio.forecast import BacktestPoint, Promotion, UnitScore, implementation_digest, promote
 
 D = Decimal
 SEED = 20270313
@@ -71,8 +69,7 @@ INTRADAY_SPEC = {
 
 
 def intraday_digest() -> str:
-    raw = json.dumps(INTRADAY_SPEC, sort_keys=True, separators=(",", ":"))
-    return "sha256:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    return implementation_digest(INTRADAY_SPEC, "forecast.py", "daily.py", "intraday.py")
 
 
 def _q(x: float) -> Decimal:
@@ -258,7 +255,9 @@ def run(ih: IntradayHistory | None = None, dr: daily.DailyRun | None = None) -> 
                     if trough_act < 0 <= opening - act[-1]:
                         overdraft += 1
             miss.append(hour_miss(pred, act))
-        scores[model] = UnitScore(f"{ih.daily.account}:intraday", 1, model, tuple(pts))
+        scores[model] = UnitScore(
+            f"{ih.daily.account}:intraday", 1, model, tuple(pts), intraday_digest()
+        )
         misses[model] = miss
 
     def select(c: UnitScore, b: UnitScore) -> str:

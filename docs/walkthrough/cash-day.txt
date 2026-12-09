@@ -1,7 +1,7 @@
 SIMULATOR, NO REAL MONEY, NOT A BANK
 PERMUTATIO 0.1.0: Orvane's daily cash and reconciliation
 
-1. The model record: SIM-MDL-DLY-001 v1.0.0 (sha256:2f07c686a77188fe), for the dollar operating account's sweep buffer
+1. The model record: SIM-MDL-DLY-001 v1.0.1 (sha256:17e7df5e04a182ecc7318ca9797829b3e212a95ea582c94aeee78e3814b40f50), for the dollar operating account's sweep buffer
    The developer signs his own model: refused (bank.quant built SIM-MDL-DLY-001; the builder cannot be its validator)
    The independent validator signs: validated = True
 

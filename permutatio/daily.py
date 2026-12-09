@@ -27,8 +27,6 @@ SIMULATOR, NO REAL MONEY, NOT A BANK. Rates and flows are synthetic.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import math
 import random
 from dataclasses import dataclass
@@ -36,7 +34,15 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from permutatio.forecast import HOLDOUT_STRESS, BacktestPoint, Promotion, UnitScore, _solve, promote
+from permutatio.forecast import (
+    HOLDOUT_STRESS,
+    BacktestPoint,
+    Promotion,
+    UnitScore,
+    _solve,
+    implementation_digest,
+    promote,
+)
 from permutatio.sweeps import Forecast
 
 D = Decimal
@@ -67,8 +73,7 @@ DAILY_SPEC = {
 
 
 def daily_digest() -> str:
-    raw = json.dumps(DAILY_SPEC, sort_keys=True, separators=(",", ":"))
-    return "sha256:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    return implementation_digest(DAILY_SPEC, "forecast.py", "daily.py")
 
 
 # ---- calendar and history ------------------------------------------------------------------------
@@ -232,7 +237,7 @@ def run(h: DailyHistory) -> DailyRun:
     scores, errors = {}, {}
     for model in ("champion", "challenger"):
         pts, errs = backtest(h, model)
-        scores[model] = UnitScore(f"{h.account}:d1", 1, model, tuple(pts))
+        scores[model] = UnitScore(f"{h.account}:d1", 1, model, tuple(pts), daily_digest())
         errors[model] = errs
     held = [p for p in scores["champion"].points if p.stress][-HOLDOUT_STRESS:]
     cut = (h.days.index(date.fromisoformat(held[0].target)) - MIN_TRAIN) if held else None

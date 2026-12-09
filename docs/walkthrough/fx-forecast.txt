@@ -1,7 +1,7 @@
 SIMULATOR, NO REAL MONEY, NOT A BANK
 PERMUTATIO 0.1.0: Orvane FX forecasting and payroll chain
 
-1. The model record: SIM-MDL-FXF-001 v1.2.0 (sha256:d13fa638b0f8edfd)
+1. The model record: SIM-MDL-FXF-001 v1.2.1 (sha256:4b36c315260bc29e6c7640efa83f54fa6f9bcfeec930559dea655af7c529c525)
    Owner Juliette Moreau; built by Nadia Ferreira; validated only by someone else.
    The developer tries to sign: refused (orvane.analyst built SIM-MDL-FXF-001; the builder cannot be its validator).
    Model validation signs this exact version: recorded.

@@ -112,7 +112,7 @@ def reconcile(
     seen: set[str] = set()
     lines: list[Item] = []
     for r in reported:
-        if r.ref in seen:
+        if r.ref and r.ref in seen:
             breaks.append(Break(BreakKind.DUPLICATE, r.ref, f"reported twice: {r.amount}", owner))
             continue
         seen.add(r.ref)
@@ -121,8 +121,13 @@ def reconcile(
     matched: list[Match] = []
     open_exp: list[Item] = []
     used: set[str] = set()
+    expected_refs: set[str] = set()
     for e in expected:
-        hit = by_ref.get(e.ref)
+        if e.ref and e.ref in expected_refs:
+            breaks.append(Break(BreakKind.DUPLICATE, e.ref, f"expected twice: {e.amount}", owner))
+            continue
+        expected_refs.add(e.ref)
+        hit = by_ref.get(e.ref) if e.ref else None
         if hit is None:
             open_exp.append(e)
             continue

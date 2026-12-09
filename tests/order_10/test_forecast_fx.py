@@ -28,6 +28,7 @@ from permutatio.forecast import (
     interval_ratios,
     min_errors_for_interval,
     model_digest,
+    month_add,
     run_series,
     top_drivers,
 )
@@ -92,7 +93,7 @@ def row(**kw: Any) -> dict[str, Any]:
     base = {"entity": "SIM-CLI-ORVANE-US", "currency": "EUR", "month": "2027-04",
             "amount": "6000000.00", "item": "Euro sales (forecast)", "basis": "MODEL",
             "low": "5400000.00", "high": "6500000.00", "level": "0.90", "model": MODEL,
-            "model_version": "SIM-MDL-FXF-001 v1.2.0", "model_in_use": "champion",
+            "model_version": "SIM-MDL-FXF-001 v1.2.1", "model_in_use": "champion",
             "unit": "US-EUR:h3", "unit_status": "ACTIVE", "unit_reason": "validated",
             "forecast_as_of": NOW.isoformat()}  # fmt: skip
     return {**base, **kw}
@@ -196,7 +197,7 @@ def test_f9_only_an_over_hedge_counts_as_a_shortfall() -> None:
 def test_f10_coverage_is_diagnostic_only_and_never_passes_or_fails_a_unit() -> None:
     pts = tuple(BacktestPoint("o", "t", 1, D("100"), D("130"), D("65"), D("95"), D("105"))
                 for _ in range(40))  # fmt: skip
-    score = UnitScore("US-EUR", 1, "champion", pts)
+    score = UnitScore("US-EUR", 1, "champion", pts, payroll_series=False)
     assert score.coverage == 0 and score.shortfalls == 0
     w = world()
     st = w.risk.status(score, {"erp_actuals": NOW - timedelta(hours=1)}, NOW)
@@ -340,23 +341,47 @@ def test_f22_a_breach_stops_the_unit_sends_it_to_a_person_and_the_stop_sticks() 
     assert de.state is UnitState.STOPPED and de.shortfall_rate > D("0.02")
     assert w.risk.raised and all(w.decisions.record(d).owner == "P-ORV-TREAS"
                                  for d in w.risk.raised)  # fmt: skip
-    clean = UnitScore(
-        "DE-USD",
-        1,
-        "champion",
-        tuple(
-            BacktestPoint("o", "t", 1, D("100"), D("100"), D("65"), None, None) for _ in range(40)
-        ),
+    later = NOW.replace(year=2031)
+    pts = tuple(
+        BacktestPoint(
+            month_add("2027-04", i),
+            month_add("2027-05", i),
+            1,
+            D("100"),
+            D("100"),
+            D("65"),
+            None,
+            None,
+        )
+        for i in range(40)
     )
-    srcs = {"erp_actuals": NOW - timedelta(hours=1)}
-    assert w.risk.status(clean, srcs, NOW).state is UnitState.STOPPED, "stopped stays stopped"
-    short = UnitScore("DE-USD", 1, "champion", clean.points[:19])
-    with pytest.raises(ModelRiskError, match="needs 20"):
-        w.risk.reinstate("orvane.mrm", "DE-USD:h1", short, NOW)
+    clean = UnitScore("DE-USD", 1, "champion", pts, model_digest(), payroll_series=False)
+    srcs = {"erp_actuals": later}
+    assert w.risk.status(clean, srcs, later).state is UnitState.STOPPED
+    for evidence in (
+        replace(clean, points=pts[:19]),
+        replace(clean, points=pts[:10] + pts[11:23]),
+        replace(
+            clean,
+            points=tuple(
+                replace(p, origin=month_add("2021-01", i), target=month_add("2021-02", i))
+                for i, p in enumerate(pts)
+            ),
+        ),
+        replace(clean, points=(pts[0],) * 40),
+        replace(clean, series="US-EUR"),
+        replace(clean, spec_digest="old"),
+        replace(clean, points=pts[:20] + (replace(pts[19], actual=D("1")),)),
+    ):
+        with pytest.raises(ModelRiskError, match="needs 20"):
+            w.risk.reinstate("orvane.mrm", "DE-USD:h1", evidence, later)
+    for at in (NOW, NOW.replace(year=2028)):
+        with pytest.raises(ModelRiskError, match="needs 20"):
+            w.risk.reinstate("orvane.mrm", "DE-USD:h1", clean, at)
     with pytest.raises(AuthorityError, match="builder"):
-        w.risk.reinstate("orvane.analyst", "DE-USD:h1", clean, NOW)
-    w.risk.reinstate("orvane.mrm", "DE-USD:h1", clean, NOW)
-    assert w.risk.status(clean, srcs, NOW).state is UnitState.ACTIVE
+        w.risk.reinstate("orvane.analyst", "DE-USD:h1", clean, later)
+    w.risk.reinstate("orvane.mrm", "DE-USD:h1", clean, later)
+    assert w.risk.status(clean, srcs, later).state is UnitState.ACTIVE
 
 
 def test_f23_a_stopped_unit_falls_back_to_the_capped_unreliable_mode() -> None:
@@ -374,7 +399,7 @@ def test_f24_every_proposal_records_the_model_and_policy_versions_it_was_decided
     w = world()
     props = w.desk.propose_all("agent.fx")
     model = [p for p in props if p.forecast_basis == "MODEL"]
-    assert model and all(p.model_version.startswith("SIM-MDL-FXF-001 v1.2.0") for p in model)
+    assert model and all(p.model_version.startswith("SIM-MDL-FXF-001 v1.2.1") for p in model)
     assert all(p.policy_version == "SIM-FXP-ORVANE v2" for p in props)
     p = model[0]
     changed = replace(p, model_version="SIM-MDL-FXF-001 v9")
