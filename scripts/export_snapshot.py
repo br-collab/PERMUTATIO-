@@ -579,7 +579,99 @@ def cash_day() -> dict[str, Any]:
                    "breaks": [{"kind": b.kind.value, "ref": b.ref, "detail": b.detail,
                                "owner": b.owner} for b in x.breaks]}
                   for x in (noon, eod)],
+        "recon_all": recon_all(),
+        "intraday": intraday_block(NOW),
     }  # fmt: skip
+
+
+def recon_all() -> dict[str, Any]:
+    """ORDER 13: every account reconciled, each against its own outside record."""
+    from permutatio import recon
+
+    rs = recon.reconcile_all()
+    rows = []
+    for r in rs:
+        a = r.account
+        rows.append(
+            {
+                "account": a.account,
+                "currency": a.currency,
+                "holder": a.holder,
+                "side": a.side,
+                "against": a.against,
+                "owner": a.owner,
+                "matched": len(r.eod.matched),
+                "rate": str(r.eod.match_rate),
+                "noon_rate": str(r.noon.match_rate),
+                "pending_noon": len(r.noon.pending),
+                "by_reference": str(r.eod.by_reference),
+                "schema_valid": r.schema_valid,
+                "breaks": [
+                    {"when": w, "kind": b.kind.value, "ref": b.ref, "detail": b.detail}
+                    for w, x in (("noon", r.noon), ("end of day", r.eod))
+                    for b in x.breaks
+                ],
+            }
+        )
+    return {
+        "day": rs[0].day.day.isoformat(),
+        "overall": str(recon.overall_rate(rs)),
+        "accounts": rows,
+    }
+
+
+def intraday_block(now: datetime) -> dict[str, Any]:
+    """ORDER 13: Orvane's dollar account hour by hour, under its own model record."""
+    from datetime import timedelta
+
+    from permutatio import intraday
+    from permutatio.decisions import DecisionRegister
+    from permutatio.model_risk import ModelRecord, ModelRisk
+
+    store, people_ = EventStore(":memory:"), Directory.load()
+    risk = ModelRisk(
+        store,
+        people_,
+        ModelRecord.load("SIM-MDL-IDY-001"),
+        DecisionRegister(store, people_),
+        code_digest=intraday.intraday_digest,
+        agent="agent.liquidity",
+    )
+    risk.validate("bank.mrm", risk.record.spec_digest, "Hourly bounds reviewed.", now)
+    r = intraday.run()
+    fresh = now - timedelta(hours=1)
+    srcs: dict[str, Any] = {k: fresh for k in ("payroll", "tax", "fx_funding", "erp_actuals")}
+    st = risk.status(r.scores[r.in_use], srcs, now)
+    pl = intraday.plan(r)
+    what, why = intraday.apply_plan(pl, st)
+    return {
+        "model": {"id": risk.record.id, "version": risk.record.version},
+        "unit": {**intraday.summary(r), "state": st.state.value},
+        "promotion": {"decision": r.promotion.decision, "why": r.promotion.reason},
+        "day": pl.day.isoformat(),
+        "opening": str(pl.opening),
+        "hours": [
+            {
+                "hour": h.hour,
+                "receipts": str(h.receipts),
+                "payments": str(h.payments),
+                "known": str(h.known),
+                "expected": str(h.expected),
+                "low": str(h.low),
+            }
+            for h in pl.hours
+        ],
+        "trough_hour": pl.trough_hour,
+        "trough_low": str(pl.trough_low),
+        "first_negative": pl.first_negative,
+        "needed": str(pl.needed),
+        "action": pl.action,
+        "redemption_hour": intraday.REDEMPTION_HOUR,
+        "keep_cost": str(pl.keep_cost),
+        "facility_cost": str(pl.facility_cost),
+        "applied": what,
+        "applied_why": why,
+    }
 
 
 def build() -> dict[str, Any]:

@@ -85,11 +85,11 @@ blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font
     <div><b>5</b><span>reasons it exists, each traced to a source</span></div>
     <div><b>2</b><span>dashboards: the bank's and the client's</span></div>
     <div><b>6</b><span>workflows, drawn from the code</span></div>
-    <div><b>413</b><span>tests passing on main</span></div>
+    <div><b>429</b><span>tests passing on main</span></div>
     <div><b>5</b><span>separate roles on a single FX trade</span></div>
   </div>
   <nav class="toc" aria-label="Contents">
-    <a href="#why">Why it exists</a><a href="#architecture">Architecture</a><a href="#howto">How to view it</a><a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#fxforecast">FX forecasting</a><a href="#cashday">Daily cash</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
+    <a href="#why">Why it exists</a><a href="#architecture">Architecture</a><a href="#howto">How to view it</a><a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#fxforecast">FX forecasting</a><a href="#cashday">Daily cash</a><a href="#intraday">Hour by hour</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
   </nav>
 </div></header>
 
@@ -133,6 +133,8 @@ blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font
     <figure><a class="shot" href="img/p-liquidity.jpg"><img src="img/p-liquidity.jpg" alt="Intraday liquidity and routes on the clock" loading="lazy"></a><figcaption><b>Liquidity and the clock.</b> Settled cash against the platform cap, and each route's cut-off, reachable or not.</figcaption></figure>
     <figure><a class="shot" href="img/p-limits.jpg"><img src="img/p-limits.jpg" alt="Client group limits" loading="lazy"></a><figcaption><b>Client group limits.</b> Outstanding exposure against each group's limit and per-payment ceiling.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-models.jpg"><img src="img/p-models.jpg" alt="Client models and reconciliation: each model unit's state, the model in use and why, published accuracy" loading="lazy"></a><figcaption><b>Client models and reconciliation.</b> Every client forecasting unit with its state, the model in use and the held-out stress test behind it, published accuracy, and the day's reconciliation breaks with their owner. See <a href="#cashday">daily cash</a>.</figcaption></figure>
+    <figure class="wide"><a class="shot" href="img/p-hours.jpg"><img src="img/p-hours.jpg" alt="Orvane's dollar account hour by hour: expected position and 99% low path" loading="lazy"></a><figcaption><b>Hour by hour.</b> The expected position and its 99% low path through the New York day, and what the plan does about the gap. See <a href="#intraday">hour by hour</a>.</figcaption></figure>
+    <figure class="wide"><a class="shot" href="img/p-recon.jpg"><img src="img/p-recon.jpg" alt="Reconciliation of every account with its match rate, breaks and owner" loading="lazy"></a><figcaption><b>Every account reconciled.</b> Client accounts against Talvane's statement, Talvane's own accounts against the central bank and the correspondent, each break with its owner.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-readiness.jpg"><img src="img/p-readiness.jpg" alt="What this picture cannot see, each gap with an owner" loading="lazy"></a><figcaption><b>Readiness.</b> What the picture cannot see, each gap with a named owner or "no owner assigned yet".</figcaption></figure>
   </div>
 </div></section>
@@ -273,6 +275,27 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
     </div>
   </article>
 
+  <article class="flow" id="intraday">
+    <div class="diagram"><a class="shot" href="flows/intraday.png"><img src="flows/intraday.png" alt="Hour-by-hour positions and reconciliation of every account" loading="lazy"></a></div>
+    <div>
+      <h3>4d. Hour by hour, and every account reconciled</h3>
+      <p class="why">A day can end in credit and still go into overdraft at noon. And reconciliation is not done until every account is reconciled, the bank's own included.</p>
+      <ol>
+        <li>Orvane's dollar account is forecast for every hour from 09:00 to 18:00 New York. The day's total comes from the daily model, so the two never disagree; receipts and payments are spread by their own hourly shares over the last 20 business days.</li>
+        <li>Payroll posts at 10:00, tax at 13:00 and FX funding at 09:00, in full. A known payment raises the cash kept; it does not move the gap.</li>
+        <li>Each hour has its own 99% low bound. At the close the daily model's bound decides, so both models give the same answer there.</li>
+        <li>In the backtest, 116 of 239 days ended with enough cash but went below zero during the day. The daily view alone cannot see them. The low path missed on 0.42% of days.</li>
+        <li>For 3 March the low path goes below zero from 11:00, lowest USD 634,000 at 13:00. A same-day fund redemption lands at 15:00, too late, so the plan keeps USD 634,000 more overnight. The intraday facility would cost less but needs a credit approval, so the plan never chooses it on its own.</li>
+        <li>Only an active, validated unit changes the sweep. Otherwise the plan goes to treasury operations as advice. A missing payroll file stops it.</li>
+        <li>Nine accounts are reconciled entry by entry: five client accounts against Talvane's statement, Talvane's three central bank accounts and its euro nostro against their outside records. Every planted break is found, and each goes to that account's own person. 99.3% of entries match across all nine.</li>
+      </ol>
+      <div class="duties"><span class="duty"><b>Bank quant</b> builds the model</span><span class="duty"><b>Model validation</b> signs</span><span class="duty"><b>Credit</b> approves any facility use</span><span class="duty"><b>Each account's owner</b> works its breaks</span></div>
+      <div class="run">uv run permutatio intraday<br>uv run permutatio recon</div>
+      <details><summary>What the commands print</summary><pre class="run" id="idout">Loading the recorded output…</pre></details>
+      <p class="meta">On screen: PRAETORIUM's Client models panel. Tests: <code>tests/order_13</code> (each of 11 controls disabled in turn was caught). Order: <code>docs/governance/ORDER-PERMUTATIO-13-v0_1.md</code>.</p>
+    </div>
+  </article>
+
   <article class="flow" id="correspondent">
     <div class="diagram"><a class="shot" href="flows/correspondent.png"><img src="flows/correspondent.png" alt="Correspondent banking gate" loading="lazy"></a></div>
     <div>
@@ -341,5 +364,9 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
   fetch("cash-day.txt").then(r => r.ok ? r.text() : Promise.reject(r.status))
     .then(t => { cd.textContent = t; })
     .catch(() => { cd.textContent = "Run: uv run permutatio cash-day"; });
+  const io = document.getElementById("idout");
+  Promise.all(["intraday.txt", "recon.txt"].map(f => fetch(f).then(r => r.ok ? r.text() : Promise.reject(r.status))))
+    .then(([a, b]) => { io.textContent = a + "\n" + b; })
+    .catch(() => { io.textContent = "Run: uv run permutatio intraday, then uv run permutatio recon"; });
 }
 </script>

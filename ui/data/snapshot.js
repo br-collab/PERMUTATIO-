@@ -144,6 +144,122 @@ window.SNAPSHOT = {
    "shortfall_days": 4,
    "yield": "15924"
   },
+  "intraday": {
+   "action": "KEEP_OVERNIGHT",
+   "applied": "APPLY",
+   "applied_why": "keep 634,000 more in the account overnight: a same-day redemption lands at 15:00, after the gap at 11:00",
+   "day": "2027-03-03",
+   "facility_cost": "22.01",
+   "first_negative": 11,
+   "hours": [
+    {
+     "expected": "618000.00",
+     "hour": 9,
+     "known": "0",
+     "low": "413000.00",
+     "payments": "82000.00",
+     "receipts": "390000.00"
+    },
+    {
+     "expected": "463000.00",
+     "hour": 10,
+     "known": "0",
+     "low": "62000.00",
+     "payments": "345000.00",
+     "receipts": "190000.00"
+    },
+    {
+     "expected": "154000.00",
+     "hour": 11,
+     "known": "0",
+     "low": "-329000.00",
+     "payments": "411000.00",
+     "receipts": "102000.00"
+    },
+    {
+     "expected": "-3000.00",
+     "hour": 12,
+     "known": "0",
+     "low": "-583000.00",
+     "payments": "257000.00",
+     "receipts": "100000.00"
+    },
+    {
+     "expected": "-47000.00",
+     "hour": 13,
+     "known": "0",
+     "low": "-634000.00",
+     "payments": "152000.00",
+     "receipts": "108000.00"
+    },
+    {
+     "expected": "319000.00",
+     "hour": 14,
+     "known": "0",
+     "low": "-606000.00",
+     "payments": "168000.00",
+     "receipts": "534000.00"
+    },
+    {
+     "expected": "553000.00",
+     "hour": 15,
+     "known": "0",
+     "low": "-79000.00",
+     "payments": "151000.00",
+     "receipts": "385000.00"
+    },
+    {
+     "expected": "664000.00",
+     "hour": 16,
+     "known": "0",
+     "low": "0.00",
+     "payments": "81000.00",
+     "receipts": "192000.00"
+    },
+    {
+     "expected": "664000.00",
+     "hour": 17,
+     "known": "0",
+     "low": "0.00",
+     "payments": "0",
+     "receipts": "0"
+    },
+    {
+     "expected": "664000.00",
+     "hour": 18,
+     "known": "0",
+     "low": "0.00",
+     "payments": "0",
+     "receipts": "0"
+    }
+   ],
+   "keep_cost": "70.44",
+   "model": {
+    "id": "SIM-MDL-IDY-001",
+    "version": "1.0.0"
+   },
+   "needed": "634000.00",
+   "opening": "310000.00",
+   "promotion": {
+    "decision": "champion",
+    "why": "not worse than the baseline on 6 held-out stress cases"
+   },
+   "redemption_hour": 15,
+   "trough_hour": 13,
+   "trough_low": "-634000.00",
+   "unit": {
+    "days": 239,
+    "days_tested": 239,
+    "model": "champion",
+    "overdraft_days": 116,
+    "shortfall_rate": "0.0000",
+    "shortfall_rate_all": "0.0042",
+    "state": "ACTIVE",
+    "stress_days": 36,
+    "stress_rate": "0.0000",
+    "unit": "SIM-DDA-ORVANE-US-USD:intraday"
+   }
+  },
   "model": {
    "digest": "sha256:2f07c686a77188fe",
    "id": "SIM-MDL-DLY-001",
@@ -184,13 +300,13 @@ window.SNAPSHOT = {
       "ref": "SIM-RCPT-0005"
      },
      {
-      "detail": "records 60961.00, bank 61061.00",
+      "detail": "records 60961.00, statement 61061.00",
       "kind": "AMOUNT",
       "owner": "P-ORV-OPS",
       "ref": "SIM-RCPT-0003"
      },
      {
-      "detail": "records 2027-03-02, bank 2027-03-03",
+      "detail": "records 2027-03-02, statement 2027-03-03",
       "kind": "VALUE_DATE",
       "owner": "P-ORV-OPS",
       "ref": "SIM-RCPT-0010"
@@ -206,13 +322,13 @@ window.SNAPSHOT = {
     "as_of": "2027-03-02 end of day",
     "breaks": [
      {
-      "detail": "records 60961.00, bank 61061.00",
+      "detail": "records 60961.00, statement 61061.00",
       "kind": "AMOUNT",
       "owner": "P-ORV-OPS",
       "ref": "SIM-RCPT-0003"
      },
      {
-      "detail": "records 2027-03-02, bank 2027-03-03",
+      "detail": "records 2027-03-02, statement 2027-03-03",
       "kind": "VALUE_DATE",
       "owner": "P-ORV-OPS",
       "ref": "SIM-RCPT-0010"
@@ -224,7 +340,7 @@ window.SNAPSHOT = {
       "ref": "SIM-RCPT-0020"
      },
      {
-      "detail": "account maintenance fee -45.00 on 2027-03-02",
+      "detail": "account charge -45.00 on 2027-03-02",
       "kind": "MISSING_IN_RECORDS",
       "owner": "P-ORV-OPS",
       "ref": "SIM-FEE-0001"
@@ -237,6 +353,255 @@ window.SNAPSHOT = {
     "rate": "0.9750"
    }
   ],
+  "recon_all": {
+   "accounts": [
+    {
+     "account": "SIM-DDA-ORVANE-US-USD",
+     "against": "Talvane's statement (camt.053) and notifications (camt.054)",
+     "breaks": [
+      {
+       "detail": "reported twice: 27161.00",
+       "kind": "DUPLICATE",
+       "ref": "SIM-RCPT-0005",
+       "when": "noon"
+      },
+      {
+       "detail": "records 60961.00, statement 61061.00",
+       "kind": "AMOUNT",
+       "ref": "SIM-RCPT-0003",
+       "when": "noon"
+      },
+      {
+       "detail": "records 2027-03-02, statement 2027-03-03",
+       "kind": "VALUE_DATE",
+       "ref": "SIM-RCPT-0010",
+       "when": "noon"
+      },
+      {
+       "detail": "records 60961.00, statement 61061.00",
+       "kind": "AMOUNT",
+       "ref": "SIM-RCPT-0003",
+       "when": "end of day"
+      },
+      {
+       "detail": "records 2027-03-02, statement 2027-03-03",
+       "kind": "VALUE_DATE",
+       "ref": "SIM-RCPT-0010",
+       "when": "end of day"
+      },
+      {
+       "detail": "customer receipt 38031.00 on 2027-03-02",
+       "kind": "MISSING_ON_STATEMENT",
+       "ref": "SIM-RCPT-0020",
+       "when": "end of day"
+      },
+      {
+       "detail": "account charge -45.00 on 2027-03-02",
+       "kind": "MISSING_IN_RECORDS",
+       "ref": "SIM-FEE-0001",
+       "when": "end of day"
+      }
+     ],
+     "by_reference": "0.9573",
+     "currency": "USD",
+     "holder": "Orvane Industries US",
+     "matched": 117,
+     "noon_rate": "0.9508",
+     "owner": "P-ORV-OPS",
+     "pending_noon": 60,
+     "rate": "0.9750",
+     "schema_valid": true,
+     "side": "CLIENT"
+    },
+    {
+     "account": "SIM-DDA-ORVANE-UK-GBP",
+     "against": "Talvane's statement (camt.053) and notifications (camt.054)",
+     "breaks": [],
+     "by_reference": "0.9412",
+     "currency": "GBP",
+     "holder": "Orvane Industries UK",
+     "matched": 85,
+     "noon_rate": "1.0000",
+     "owner": "P-ORV-OPS",
+     "pending_noon": 43,
+     "rate": "1.0000",
+     "schema_valid": true,
+     "side": "CLIENT"
+    },
+    {
+     "account": "SIM-DDA-ORVANE-DE-EUR",
+     "against": "Talvane's statement (camt.053) and notifications (camt.054)",
+     "breaks": [
+      {
+       "detail": "records 2027-03-02, statement 2027-03-03",
+       "kind": "VALUE_DATE",
+       "ref": "SIM-ODE-RCPT-0010",
+       "when": "noon"
+      },
+      {
+       "detail": "records 2027-03-02, statement 2027-03-03",
+       "kind": "VALUE_DATE",
+       "ref": "SIM-ODE-RCPT-0010",
+       "when": "end of day"
+      }
+     ],
+     "by_reference": "0.9468",
+     "currency": "EUR",
+     "holder": "Orvane Industries DE",
+     "matched": 94,
+     "noon_rate": "0.9787",
+     "owner": "P-ORV-OPS",
+     "pending_noon": 48,
+     "rate": "0.9895",
+     "schema_valid": true,
+     "side": "CLIENT"
+    },
+    {
+     "account": "SIM-DDA-BRIGHTWELL-USD",
+     "against": "Talvane's statement (camt.053) and notifications (camt.054)",
+     "breaks": [
+      {
+       "detail": "records 80215.00, statement 80315.00",
+       "kind": "AMOUNT",
+       "ref": "SIM-BWT-RCPT-0003",
+       "when": "noon"
+      },
+      {
+       "detail": "records 80215.00, statement 80315.00",
+       "kind": "AMOUNT",
+       "ref": "SIM-BWT-RCPT-0003",
+       "when": "end of day"
+      },
+      {
+       "detail": "account charge -45.00 on 2027-03-02",
+       "kind": "MISSING_IN_RECORDS",
+       "ref": "SIM-BWT-FEE-0001",
+       "when": "end of day"
+      }
+     ],
+     "by_reference": "0.9519",
+     "currency": "USD",
+     "holder": "Brightwell Tools",
+     "matched": 104,
+     "noon_rate": "0.9811",
+     "owner": "P-BW-AP",
+     "pending_noon": 52,
+     "rate": "0.9858",
+     "schema_valid": true,
+     "side": "CLIENT"
+    },
+    {
+     "account": "SIM-DDA-QUILLFERN-USD",
+     "against": "Talvane's statement (camt.053) and notifications (camt.054)",
+     "breaks": [
+      {
+       "detail": "reported twice: 9661.00",
+       "kind": "DUPLICATE",
+       "ref": "SIM-QFC-RCPT-0005",
+       "when": "noon"
+      }
+     ],
+     "by_reference": "0.9565",
+     "currency": "USD",
+     "holder": "Quillfern Capital",
+     "matched": 115,
+     "noon_rate": "0.9828",
+     "owner": "P-QF-OFFICER",
+     "pending_noon": 58,
+     "rate": "1.0000",
+     "schema_valid": true,
+     "side": "CLIENT"
+    },
+    {
+     "account": "SIM-CB-NA-USD",
+     "against": "the central bank's account statement (simulated, in camt.053 form)",
+     "breaks": [
+      {
+       "detail": "incoming payment 55901.00 on 2027-03-02",
+       "kind": "MISSING_ON_STATEMENT",
+       "ref": "SIM-CBNA-RCPT-0020",
+       "when": "end of day"
+      }
+     ],
+     "by_reference": "0.9597",
+     "currency": "USD",
+     "holder": "Talvane Bank NA",
+     "matched": 124,
+     "noon_rate": "1.0000",
+     "owner": "P-ALICE",
+     "pending_noon": 63,
+     "rate": "0.9960",
+     "schema_valid": true,
+     "side": "BANK"
+    },
+    {
+     "account": "SIM-CB-EU-EUR",
+     "against": "the central bank's account statement (simulated, in camt.053 form)",
+     "breaks": [],
+     "by_reference": "0.9630",
+     "currency": "EUR",
+     "holder": "Talvane Bank EU",
+     "matched": 135,
+     "noon_rate": "1.0000",
+     "owner": "P-ALICE",
+     "pending_noon": 68,
+     "rate": "1.0000",
+     "schema_valid": true,
+     "side": "BANK"
+    },
+    {
+     "account": "SIM-CB-UK-GBP",
+     "against": "the central bank's account statement (simulated, in camt.053 form)",
+     "breaks": [],
+     "by_reference": "0.9655",
+     "currency": "GBP",
+     "holder": "Talvane Bank UK",
+     "matched": 145,
+     "noon_rate": "1.0000",
+     "owner": "P-ALICE",
+     "pending_noon": 73,
+     "rate": "1.0000",
+     "schema_valid": true,
+     "side": "BANK"
+    },
+    {
+     "account": "SIM-NOS-EUR",
+     "against": "the correspondent's statement (camt.053)",
+     "breaks": [
+      {
+       "detail": "records 47787.00, statement 47887.00",
+       "kind": "AMOUNT",
+       "ref": "SIM-NOS-RCPT-0003",
+       "when": "noon"
+      },
+      {
+       "detail": "records 47787.00, statement 47887.00",
+       "kind": "AMOUNT",
+       "ref": "SIM-NOS-RCPT-0003",
+       "when": "end of day"
+      },
+      {
+       "detail": "account charge -45.00 on 2027-03-02",
+       "kind": "MISSING_IN_RECORDS",
+       "ref": "SIM-NOS-FEE-0001",
+       "when": "end of day"
+      }
+     ],
+     "by_reference": "0.9675",
+     "currency": "EUR",
+     "holder": "Talvane Bank NA, euro nostro",
+     "matched": 154,
+     "noon_rate": "0.9872",
+     "owner": "P-ALICE",
+     "pending_noon": 77,
+     "rate": "0.9904",
+     "schema_valid": true,
+     "side": "BANK"
+    }
+   ],
+   "day": "2027-03-02",
+   "overall": "0.9931"
+  },
   "unit": {
    "deadlines": 338,
    "model": "champion",
@@ -998,6 +1363,26 @@ window.SNAPSHOT = {
    "group": "Reconciliation",
    "meaning": "A difference between the client's records and the bank's lines: amount, value date, missing on the statement, missing in the records, or duplicate. Each has an owner; nothing is forced to match.",
    "term": "Break"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "The position at each hour if outflows run ahead of the forecast by that hour's 99% bound. Where it goes below zero, cash is needed before that hour.",
+   "term": "Low path"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "A day that ends with enough cash but goes below zero during the day, because payments leave before receipts arrive. The daily view cannot see it.",
+   "term": "Intraday gap"
+  },
+  {
+   "group": "Sweeps",
+   "meaning": "Selling money market fund shares for cash credited the same day. It only helps if the cash lands before the gap; in the simulator that is 15:00 New York.",
+   "term": "Same-day redemption"
+  },
+  {
+   "group": "Liquidity",
+   "meaning": "Credit the bank extends within the day to cover a temporary gap. Using it needs a credit approval; the forecasting plan never draws on it by itself.",
+   "term": "Intraday facility"
   }
  ],
  "engine_version": "0.1.0",

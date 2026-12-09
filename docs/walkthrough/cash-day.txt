@@ -26,12 +26,12 @@ PERMUTATIO 0.1.0: Orvane's daily cash and reconciliation
    Noon (camt.054 notifications): 58 matched, 60 not reported yet, match rate 95.08% of what is reported
    End of day (camt.053, schema valid): 117 matched of 120 expected and 120 reported; match rate 97.50%; by reference 95.73%
    Break at noon, DUPLICATE: SIM-RCPT-0005, reported twice: 27161.00; owner P-ORV-OPS
-   Break at noon, AMOUNT: SIM-RCPT-0003, records 60961.00, bank 61061.00; owner P-ORV-OPS
-   Break at noon, VALUE_DATE: SIM-RCPT-0010, records 2027-03-02, bank 2027-03-03; owner P-ORV-OPS
-   Break at end of day, AMOUNT: SIM-RCPT-0003, records 60961.00, bank 61061.00; owner P-ORV-OPS
-   Break at end of day, VALUE_DATE: SIM-RCPT-0010, records 2027-03-02, bank 2027-03-03; owner P-ORV-OPS
+   Break at noon, AMOUNT: SIM-RCPT-0003, records 60961.00, statement 61061.00; owner P-ORV-OPS
+   Break at noon, VALUE_DATE: SIM-RCPT-0010, records 2027-03-02, statement 2027-03-03; owner P-ORV-OPS
+   Break at end of day, AMOUNT: SIM-RCPT-0003, records 60961.00, statement 61061.00; owner P-ORV-OPS
+   Break at end of day, VALUE_DATE: SIM-RCPT-0010, records 2027-03-02, statement 2027-03-03; owner P-ORV-OPS
    Break at end of day, MISSING_ON_STATEMENT: SIM-RCPT-0020, customer receipt 38031.00 on 2027-03-02; owner P-ORV-OPS
-   Break at end of day, MISSING_IN_RECORDS: SIM-FEE-0001, account maintenance fee -45.00 on 2027-03-02; owner P-ORV-OPS
+   Break at end of day, MISSING_IN_RECORDS: SIM-FEE-0001, account charge -45.00 on 2027-03-02; owner P-ORV-OPS
    Nothing is posted, written off or forced to match.
 
 SIMULATOR, NO REAL MONEY, NOT A BANK

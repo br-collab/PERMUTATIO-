@@ -1,0 +1,14 @@
+flowchart TD
+  D["Daily model: the day's net flow<br/>and the cash kept overnight"] --> P["Hour by hour, 09:00 to 18:00 New York:<br/>receipts and payments by their hourly shares<br/>over the last 20 business days"]
+  K["Known amounts at their hour:<br/>FX funding 09:00, payroll 10:00, tax 13:00"] --> P
+  P --> L["Low path: each hour's own 99% bound;<br/>from the last posting hour,<br/>the daily model's bound"]
+  L --> Q{"Does the low path<br/>go below zero?"}
+  Q -- no --> N["Nothing to do"]
+  Q -- yes --> T{"Below zero before the same-day<br/>redemption lands at 15:00?"}
+  T -- "no, after" --> R["Redeem the same day"]
+  T -- "yes, before" --> O["Keep the gap in the account overnight,<br/>or ask credit for the intraday facility"]
+  R --> U{"Model unit active?<br/>validated, sources fresh"}
+  O --> U
+  U -- yes --> A["Applied to the sweep"]
+  U -- "no, or a file is missing" --> V["Advice to treasury operations,<br/>not applied"]
+  S["Every account, each against its own outside record:<br/>clients against Talvane's statement,<br/>Talvane against the central bank and the correspondent"] --> B["Breaks named and owned<br/>by that account's own person"]

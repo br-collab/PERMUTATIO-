@@ -1,5 +1,5 @@
 {
-  "version": "MODELS-2026-12-09-C",
+  "version": "MODELS-2026-12-09-D",
   "effective_from": "2026-12-09",
   "source_type": "internal_policy",
   "note": "The model inventory (charter 8.4 rule 6; SR 26-2 and OCC Bulletin 2026-13 as cited in the charter, to verify against current guidance before reliance). One record per model: purpose, owner, developer, independent validators, the exact version, its limits and its monitoring parameters. A model sizes nothing until a validator who did not build it has signed this exact version. Fictional people and organisations.",
@@ -111,6 +111,57 @@
         "stress": "Month ends, the day after a holiday, and days carrying scheduled payroll or tax",
         "stress_min_sample": 10,
         "source": "D13 and D14 (charter Annex G, approved 1 Dec 2026), applied as written: this is the daily sweep deadline D13 was drafted for. Stress subset minimum PROPOSED (D19)."
+      }
+    },
+    {
+      "id": "SIM-MDL-IDY-001",
+      "name": "Hour-by-hour position forecaster for the operating account",
+      "version": "1.0.0",
+      "spec_digest": "sha256:1fad13ce391742f8",
+      "purpose": "Forecast the dollar operating account's position at each hour of the New York business day, with a one-sided 99% low path, to say whether the cash kept overnight covers the lowest point of the day and whether a same-day redemption lands in time.",
+      "owner": "P-HTB",
+      "developer": "P-BANK-QUANT",
+      "validators": [
+        "P-BANK-MRM"
+      ],
+      "method": "The day's net routine flow from SIM-MDL-DLY-001. Gross receipts and payments spread over 09:00 to 16:00 by their average hourly shares over the last 20 business days (champion) or evenly (challenger). Payroll at 10:00, tax at 13:00 and FX funding at 09:00 in full. Low path: a one-sided 99% conformal bound per hour on how far the cumulative outflow ran ahead of the forecast; from the last posting hour, the daily model's own bound, so the two models agree at the close. The champion is used only if it is no worse than the baseline on the last 6 stress days, which selection never saw.",
+      "data": "Hourly receipts and payments generated for every day of the daily history, summing exactly to each day's routine flow (permutatio/intraday.py).",
+      "uses": [
+        "Saying how much cash Orvane US must keep overnight to cover the day's lowest hour, and whether a same-day fund redemption arrives before it"
+      ],
+      "not_for": [
+        "Any account without its own backtest",
+        "Minute-level or real-time positions",
+        "Pricing intraday credit"
+      ],
+      "limits": [
+        "Hourly checkpoints only",
+        "Synthetic receipt and payment timing; no bank posting schedule is claimed",
+        "The 15:00 redemption credit time is a synthetic fund term"
+      ],
+      "changes": [
+        {
+          "version": "1.0.0",
+          "what": "First version (ORDER PERMUTATIO-13)."
+        }
+      ],
+      "monitoring": {
+        "unit": "Account and business day: the day's lowest hourly position",
+        "metric": "Shortfall rate: share of days whose actual lowest hourly position fell below the low path's lowest point",
+        "tolerance": "0.02",
+        "min_sample": 30,
+        "window": 60,
+        "reinstatement_clean": 20,
+        "coverage": "diagnostic only",
+        "critical_sources": [
+          "payroll",
+          "tax",
+          "fx_funding"
+        ],
+        "source_max_age_hours": 24,
+        "stress": "Days carrying scheduled payroll or tax, and month ends",
+        "stress_min_sample": 10,
+        "source": "D13 applied to the day's lowest hour, the deadline that matters for intraday funding. Stress subset minimum PROPOSED (D19)."
       }
     }
   ]
