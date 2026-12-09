@@ -85,7 +85,7 @@ blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font
     <div><b>5</b><span>reasons it exists, each traced to a source</span></div>
     <div><b>2</b><span>dashboards: the bank's and the client's</span></div>
     <div><b>6</b><span>workflows, drawn from the code</span></div>
-    <div><b>380</b><span>tests passing on main</span></div>
+    <div><b>394</b><span>tests passing on main</span></div>
     <div><b>5</b><span>separate roles on a single FX trade</span></div>
   </div>
   <nav class="toc" aria-label="Contents">
@@ -146,6 +146,7 @@ blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font
     <figure class="wide"><a class="shot" href="img/a-payments.jpg"><img src="img/a-payments.jpg" alt="Payments with disposition, reasons and eligibility" loading="lazy"></a><figcaption><b>Payments.</b> Each with its disposition and reason. Whether the signed-in person may approve is computed from their entitlements and who entered the payment.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/a-cases.jpg"><img src="img/a-cases.jpg" alt="Open cases with owner and next step" loading="lazy"></a><figcaption><b>Cases.</b> A payment sent with no confirmation, its owner at the bank, and the rule that it is never resent. See <a href="#investigation">silent payment</a>.</figcaption></figure>
     <figure><a class="shot" href="img/a-search.jpg"><img src="img/a-search.jpg" alt="Search across the client's own payments" loading="lazy"></a><figcaption><b>Search.</b> Across the client's own payments only.</figcaption></figure>
+    <figure class="wide"><a class="shot" href="img/a-forecasts.jpg"><img src="img/a-forecasts.jpg" alt="Forecasts tab: next month with its range, published accuracy, scheduled amounts apart" loading="lazy"></a><figcaption><b>Forecasts.</b> Next month with its 90% range and drivers, accuracy as measured at each decision date, and the effect of keeping scheduled amounts apart. See <a href="#fxforecast">FX forecasting</a>.</figcaption></figure>
     <figure><a class="shot" href="img/a-admin.jpg"><img src="img/a-admin.jpg" alt="Admin: people, roles and what each may approve" loading="lazy"></a><figcaption><b>Admin.</b> Orvane's people from the bank's register, including the treasury roles the FX workflow uses.</figcaption></figure>
   </div>
 </div></section>
@@ -240,12 +241,14 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
         <li>Each horizon (1, 3, 6, 12 months) is backtested on its own, using only what was known at each decision deadline. Accuracy counts the side that hurts: the actual flow coming in below the hedge.</li>
         <li>Every forecast carries a 90% interval from its own errors. An active forecast never hedges more than the interval's low end, so a wide interval lowers the hedge by itself.</li>
         <li>A validator who did not build the model signs the exact version. Below 30 backtested deadlines it is advisory and hedges stay capped; a breach stops it and sends it to the treasurer. On today's 36 months no horizon has 30 deadlines yet, so every model hedge is capped (owner decision D19 proposed).</li>
-        <li>Foreign currency payroll in the approved register is a known amount: the top of the band, with the forward settling by the funding cut-off. The chain then checks funding through the sweep engine; a missing payroll file stops all of it.</li>
+        <li>Foreign currency payroll in the approved register is a known amount: the top of the band, with the forward settling by the funding cut-off. The chain then checks funding through the sweep engine (dollars for the US parent, sterling for the UK entity); a missing payroll file stops all of it.</li>
+        <li>The Amtrak lesson, measured (order 11): known amounts such as contract installments and a planned bonus are kept apart, and the models learn only the routine flow. Euro sales error falls from 20.0% to 1.8%. A second interval method (quantile regression) is checked against the first, and the hedge takes the more conservative.</li>
+        <li>Accuracy is published per unit on ATRIUM's Forecasts tab, with the cash an interval would release against a 20% rule of thumb, and where that rule holds too little.</li>
       </ol>
       <div class="duties"><span class="duty"><b>Analyst</b> builds the model</span><span class="duty"><b>Model validation</b> signs, reinstates</span><span class="duty"><b>Treasurer</b> owns a stopped model</span><span class="duty"><b>Order 8 roles</b> decide every trade</span></div>
       <div class="run">uv run permutatio fx-forecast</div>
       <details><summary>What the command prints</summary><pre class="run" id="fcout">Loading the recorded output…</pre></details>
-      <p class="meta">No screen yet. Tests: <code>tests/order_10</code> (each of 27 controls disabled in turn was caught). Order: <code>docs/governance/ORDER-PERMUTATIO-10-v0_1.md</code>.</p>
+      <p class="meta">On screen: ATRIUM's Forecasts tab. Tests: <code>tests/order_10</code> and <code>tests/order_11</code> (each of 38 controls disabled in turn was caught). Orders: <code>docs/governance/ORDER-PERMUTATIO-10-v0_1.md</code> and <code>ORDER-PERMUTATIO-11-v0_1.md</code>.</p>
     </div>
   </article>
 

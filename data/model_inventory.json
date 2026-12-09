@@ -1,5 +1,5 @@
 {
-  "version": "MODELS-2026-12-09",
+  "version": "MODELS-2026-12-09-B",
   "effective_from": "2026-12-09",
   "source_type": "internal_policy",
   "note": "The model inventory (charter 8.4 rule 6; SR 26-2 and OCC Bulletin 2026-13 as cited in the charter, to verify against current guidance before reliance). One record per model: purpose, owner, developer, independent validators, the exact version, its limits and its monitoring parameters. A model sizes nothing until a validator who did not build it has signed this exact version. Fictional people and organisations.",
@@ -7,15 +7,19 @@
     {
       "id": "SIM-MDL-FXF-001",
       "name": "Orvane FX flow forecaster",
-      "version": "1.0.0",
-      "spec_digest": "sha256:fb7c7e4abcf4804f",
+      "version": "1.1.0",
+      "spec_digest": "sha256:56308819049d1487",
       "purpose": "Forecast Orvane's monthly foreign currency flows and payroll by entity, currency and month, with a 90% interval, to size cash flow hedges inside policy SIM-FXP-ORVANE.",
       "owner": "P-ORV-TREAS",
       "developer": "P-ORV-ANALYST",
-      "validators": ["P-ORV-MRM"],
-      "method": "Champion: least squares on trend, annual season, business days and quarter end. Challenger: the same month last year. Champion used only where it beats the challenger at that horizon. Interval: split conformal on backtest errors at the horizon.",
-      "data": "36 months of synthetic monthly actuals (data/fx_history_orvane.json) and the payroll register (data/payroll_orvane.json).",
-      "uses": ["Sizing FX cash flow hedges for Orvane under SIM-FXP-ORVANE"],
+      "validators": [
+        "P-ORV-MRM"
+      ],
+      "method": "Champion: least squares on trend, annual season, business days and quarter end. Challenger: the same month last year. Champion used only where it beats the challenger at that horizon. Scheduled amounts (contract installments, an HR-plan bonus) are kept apart: the models learn the routine flow and the known amount is added back. Intervals: split conformal on backtest errors at the horizon, and linear quantile regression on the same drivers; the hedge uses the more conservative low end.",
+      "data": "36 months of synthetic monthly actuals with a schedule of known amounts (data/fx_history_orvane.json) and the payroll register (data/payroll_orvane.json).",
+      "uses": [
+        "Sizing FX cash flow hedges for Orvane under SIM-FXP-ORVANE"
+      ],
       "not_for": [
         "Payroll runs already in an approved payroll register: those amounts are known, not forecast",
         "Balance sheet exposures: those are booked amounts",
@@ -34,10 +38,25 @@
         "window": 60,
         "reinstatement_clean": 20,
         "coverage": "diagnostic only",
-        "critical_sources": ["erp_actuals", "payroll_register"],
+        "critical_sources": [
+          "erp_actuals",
+          "payroll_register"
+        ],
         "source_max_age_hours": 24,
-        "source": "Tolerance, minimum sample, reinstatement and coverage from D13 (charter Annex G, approved 1 Dec 2026). D13's window is 60 business days for daily sweep deadlines; for monthly FX decisions it is read as 60 deadline observations. PROPOSED, owner decision D19."
-      }
+        "source": "Tolerance, minimum sample, reinstatement and coverage from D13 (charter Annex G, approved 1 Dec 2026). D13's window is 60 business days for daily sweep deadlines; for monthly FX decisions it is read as 60 deadline observations. PROPOSED, owner decision D19. The stress subset's own minimum sample (10) is PROPOSED, owner decision D19.",
+        "stress": "Quarter-end months, December, and months with fewer than 20 business days, scored apart (rule B16)",
+        "stress_min_sample": 10
+      },
+      "changes": [
+        {
+          "version": "1.0.0",
+          "what": "First version (ORDER PERMUTATIO-10)."
+        },
+        {
+          "version": "1.1.0",
+          "what": "Scheduled amounts separated from routine flows; quantile regression as a second interval method; stress months scored apart (ORDER PERMUTATIO-11). A new version: it needs its own validation."
+        }
+      ]
     }
   ]
 }

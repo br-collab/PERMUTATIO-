@@ -167,6 +167,8 @@ class Policy:
     """ORDER 10: a proposal sized on a forecast older than this holds at the trade."""
     model_id: str = ""
     """ORDER 10: the forecasting model the policy allows to size hedges."""
+    naive_buffer_ratio: Decimal = D("0.20")
+    """ORDER 11: the rule of thumb an interval replaces when sizing a cash buffer (synthetic)."""
 
     @property
     def version_id(self) -> str:
@@ -213,6 +215,7 @@ class FxBook:
             frozenset(p["proposers"]), frozenset(p["approvers"]), frozenset(p["traders"]),
             frozenset(p["confirmers"]), frozenset(p["designators"]),
             int(p.get("forecast_max_age_hours", 24)), p.get("model", ""),
+            D(p.get("naive_buffer_ratio", "0.20")),
         )  # fmt: skip
         return cls(
             doc["version"], doc["group"], doc["reporting_currency"],

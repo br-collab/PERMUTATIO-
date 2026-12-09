@@ -343,6 +343,8 @@
     ],
     "model": "SIM-MDL-FXF-001",
     "forecast_max_age_hours": 24,
-    "note_v2": "Version 2 (ORDER PERMUTATIO-10): hedges may be sized from the forecasting model SIM-MDL-FXF-001 once it is independently validated and its monitoring unit is active; amounts in an approved payroll register are known and take the top of the band; a proposal sized on a forecast older than forecast_max_age_hours holds at the trade. Bands, roles and every order 8 control are unchanged."
+    "note_v2": "Version 2 (ORDER PERMUTATIO-10): hedges may be sized from the forecasting model SIM-MDL-FXF-001 once it is independently validated and its monitoring unit is active; amounts in an approved payroll register are known and take the top of the band; a proposal sized on a forecast older than forecast_max_age_hours holds at the trade. Bands, roles and every order 8 control are unchanged.",
+    "naive_buffer_ratio": "0.20",
+    "note_v2_buffer": "naive_buffer_ratio (ORDER PERMUTATIO-11): the rule of thumb a forecast interval replaces when sizing the cash held against forecast outflows, used only to measure the cash an interval releases. Synthetic."
   }
 }

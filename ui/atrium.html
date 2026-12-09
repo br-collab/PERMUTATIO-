@@ -61,6 +61,10 @@
 .hits li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
 .terms dt { font-weight: 700; margin-top: 8px; }
 .terms dd { margin: 2px 0 0; font-size: 14px; color: var(--ink-2); }
+#fc-sec h3 { font-size: 16px; margin: 18px 0 4px; }
+.steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.steps li { display: grid; grid-template-columns: 7.5em 7em minmax(0, 1fr); gap: 8px; align-items: baseline; }
+@media (max-width: 640px) { .steps li { grid-template-columns: minmax(0, 1fr); } }
 .ghost-link { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); text-decoration: none; font: 600 14px Inter, sans-serif; }
 details.help summary { cursor: pointer; font-weight: 600; margin-top: 12px; }
 @media (max-width: 860px) {
@@ -69,7 +73,8 @@ details.help summary { cursor: pointer; font-weight: 600; margin-top: 12px; }
   main.wrap { display: flex; flex-direction: column; }
   main.wrap > .head { order: 1; } main.wrap > #pay { order: 2; } main.wrap > .grid2 { order: 3; }
   main.wrap > #clock-sec { order: 4; } main.wrap > #cases-sec { order: 5; } main.wrap > #search-sec { order: 6; }
-  main.wrap > #admin-sec { order: 7; } main.wrap > .ask { order: 8; } main.wrap > .foot { order: 9; }
+  main.wrap > #fc-sec { order: 7; } main.wrap > #admin-sec { order: 8; } main.wrap > .ask { order: 9; }
+  main.wrap > .foot { order: 10; }
 }
 </style>
 
@@ -77,7 +82,7 @@ details.help summary { cursor: pointer; font-weight: 600; margin-top: 12px; }
 <header class="bar"><div class="wrap">
   <div class="mark">ATRIUM<small>Talvane Bank client portal</small></div>
   <nav class="nav" aria-label="Main">
-    <a href="#clock-sec" aria-current="page">Today</a><a href="#acct-sec">Accounts</a><a href="#pay">Pay</a><a href="#tasks-sec">Approve</a><a href="#search-sec">Search</a><a href="#cases-sec">Cases</a><a href="#admin-sec">Admin</a><a href="#ask">Ask</a>
+    <a href="#clock-sec" aria-current="page">Today</a><a href="#acct-sec">Accounts</a><a href="#pay">Pay</a><a href="#tasks-sec">Approve</a><a href="#search-sec">Search</a><a href="#cases-sec">Cases</a><a href="#fc-sec">Forecasts</a><a href="#admin-sec">Admin</a><a href="#ask">Ask</a>
   </nav>
 </div></header>
 
@@ -129,6 +134,31 @@ details.help summary { cursor: pointer; font-weight: 600; margin-top: 12px; }
     <div class="finder"><label for="q" class="sub">Payment, supplier, amount or reference</label><input id="q" type="search" placeholder="For example Kestrel, 2.4m, OR-003" autocomplete="off"></div>
     <p class="sub" id="q-count" aria-live="polite"></p>
     <ul class="hits" id="hits"></ul>
+  </section>
+
+  <section class="panel" id="fc-sec" style="margin-top:18px" aria-labelledby="fc-h">
+    <h2 id="fc-h">Forecasts and hedging</h2>
+    <p class="sub" id="fc-model"></p>
+    <h3>Next month, with its range</h3>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Entity and flow</th><th>Forecast</th><th>90% range</th><th>Known part</th><th>Top drivers</th><th>Model state</th></tr></thead>
+      <tbody id="fc-ahead"></tbody>
+    </table></div>
+    <h3>Accuracy, as measured and published</h3>
+    <p class="sub">Every figure is a backtest at a stated horizon, using only data that existed at each decision date. The over-hedge rate counts the months the actual flow came in below the hedge the forecast would have placed.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Flow</th><th>Horizon</th><th>Decision dates tested</th><th>Over-hedge rate</th><th>Average error</th><th>Range held the actual</th><th>State</th></tr></thead>
+      <tbody id="fc-acc"></tbody>
+    </table></div>
+    <h3>Scheduled amounts kept apart</h3>
+    <div id="fc-sep" class="note"></div>
+    <h3>Cash held for forecast payments: rule of thumb against the range</h3>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Flow and month</th><th>Forecast</th><th>Rule of thumb (20%)</th><th>From the range</th><th>Released</th><th>Rule too low by</th></tr></thead>
+      <tbody id="fc-res"></tbody>
+    </table></div>
+    <h3>Payroll, from file to funding</h3>
+    <div id="fc-chains"></div>
   </section>
 
   <section class="panel" id="admin-sec" style="margin-top:18px" aria-labelledby="admin-h">
@@ -297,6 +327,45 @@ details.help summary { cursor: pointer; font-weight: 600; margin-top: 12px; }
   find();
 
   // Admin: this organisation's people and entitlements, from the bank's register.
+
+  // ORDERS 10 and 11: forecasts, published accuracy, cash buffers and the payroll chains.
+  const F = S.forecasting;
+  if (F) {
+    const ENT = { US: "Orvane US", DE: "Orvane DE", UK: "Orvane UK", JP: "Orvane JP", CH: "Orvane CH" };
+    const ent = (id) => ENT[id.split("-").pop()] || id;
+    const ST = { ACTIVE: "pass", ADVISORY: "hold", HELD: "hold", STOPPED: "block", UNVALIDATED: "unknown", KNOWN: "pass" };
+    const n0 = (v) => v == null ? "" : Math.abs(Number(v)).toLocaleString("en-US", { maximumFractionDigits: 0 });
+    const pct = (v) => v == null ? "not yet" : `${(Number(v) * 100).toFixed(1)}%`;
+    const st = Object.entries(F.states).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(", ");
+    document.getElementById("fc-model").innerHTML = `Model ${esc(F.model.id)} v${esc(F.model.version)}: built by ${esc(F.model.developer)}, validated by ${esc(F.model.validator)}, owned by ${esc(F.model.owner)}. Units: ${esc(st)}. A unit sizes hedges from its range only after ${esc(F.model.min_sample)} tested decision dates with an over-hedge rate within ${pct(F.model.tolerance)}; until then hedges stay capped at 25%.`;
+    document.getElementById("fc-ahead").innerHTML = F.ahead.map(f => `<tr>
+      <td data-l="Entity and flow"><b>${esc(ent(f.entity))}</b> ${esc(f.currency)}<div class="sub">${esc(f.item)}, ${esc(f.month)}</div></td>
+      <td data-l="Forecast" class="num">${n0(f.point)}</td>
+      <td data-l="90% range" class="num">${f.low == null ? "not yet" : `${n0(f.low)} to ${n0(f.high)}`}</td>
+      <td data-l="Known part" class="num">${Number(f.scheduled) ? n0(f.scheduled) : ""}</td>
+      <td data-l="Top drivers" class="sub">${f.drivers.map(([k, v]) => `${esc(k)} ${Number(v) >= 0 ? "+" : "-"}${n0(v)}`).join("; ")}</td>
+      <td data-l="Model state">${chip(f.state, ST[f.state] || "unknown")}<div class="sub">${esc(f.model)}</div></td></tr>`).join("");
+    document.getElementById("fc-acc").innerHTML = F.published.units.map(u => `<tr>
+      <td data-l="Flow"><b>${esc(ent(u.entity))}</b> ${esc(u.currency)}<div class="sub">${esc(u.item)}</div></td>
+      <td data-l="Horizon">${esc(u.horizon)} month${u.horizon === 1 ? "" : "s"}<div class="sub">${esc(u.model)}</div></td>
+      <td data-l="Decision dates tested" class="num">${esc(u.deadlines)}</td>
+      <td data-l="Over-hedge rate" class="num">${pct(u.over_hedge_rate)}</td>
+      <td data-l="Average error" class="num">${pct(u.mape)}</td>
+      <td data-l="Range held the actual" class="num">${pct(u.coverage)}</td>
+      <td data-l="State">${chip(u.state, ST[u.state] || "unknown")}</td></tr>`).join("");
+    const sep = F.published.separation.filter(x => x.horizon === 3);
+    document.getElementById("fc-sep").innerHTML = sep.length ? sep.map(x => `<p><b>${esc(x.item)}</b>: ${esc(x.scheduled.join("; "))}. Forecasting the routine flow and adding the known amount back cuts the average error at 3 months from ${pct(x.mape_blended)} to ${pct(x.mape_separated)}.</p>`).join("") : "No scheduled amounts.";
+    document.getElementById("fc-res").innerHTML = F.reserves.map(r => `<tr>
+      <td data-l="Flow and month"><b>${esc(ent(r.entity))}</b> ${esc(r.currency)}<div class="sub">${esc(r.month)}, ${esc(r.basis)}</div></td>
+      <td data-l="Forecast" class="num">${n0(r.point)}</td>
+      <td data-l="Rule of thumb (20%)" class="num">${n0(r.naive_buffer)}</td>
+      <td data-l="From the range" class="num">${n0(r.interval_buffer)}</td>
+      <td data-l="Released" class="num">${Number(r.released) ? n0(r.released) : ""}${Number(r.released) && !r.may_release ? `<div class="sub">once the model is active</div>` : ""}</td>
+      <td data-l="Rule too low by" class="num">${Number(r.naive_short) ? n0(r.naive_short) : ""}</td></tr>`).join("");
+    document.getElementById("fc-chains").innerHTML = F.chains.map(c => `<div class="note"><b>${esc(c.run_id)}</b> ${chip(c.status, ST[c.status === "PASS" ? "ACTIVE" : c.status === "HOLD" ? "HELD" : "STOPPED"])}
+      <div class="sub">${n0(c.amount)} ${esc(c.currency)} paid ${esc(c.pay_date)}</div>
+      <ul class="steps">${c.steps.map(x => `<li><b>${esc(x.name)}</b>${chip(x.status, x.status === "PASS" ? "pass" : x.status === "HOLD" ? "hold" : "block")}<span class="sub">${esc(x.detail)}</span></li>`).join("")}</ul></div>`).join("");
+  }
   document.getElementById("users").innerHTML = S.people.map(p => `<tr>
       <td data-l="Person"><b>${esc(p.name)}</b>${p.id === S.viewer ? `<div class="why">You</div>` : ""}</td>
       <td data-l="Role">${esc(p.role)}</td>

@@ -476,6 +476,65 @@ def readiness(clock: Clock) -> list[dict[str, Any]]:
     return out
 
 
+def forecasting() -> dict[str, Any]:
+    """ORDERS 10 and 11: Orvane's FX forecasts, their published accuracy, the cash an
+    interval releases and the payroll chains, from the same engine the commands run."""
+    from permutatio.forecast import History, PayrollRegister, top_drivers
+    from permutatio.fx import FxBook, FxDesk
+    from permutatio.fx_forecast import apply, build_run, publication, reserves
+    from permutatio.model_risk import ModelRecord, ModelRisk
+    from permutatio.payroll_chain import orvane_fundings, payroll_chain
+
+    store, people_ = EventStore(":memory:"), Directory.load()
+    book = FxBook.load()
+    risk = ModelRisk(store, people_, ModelRecord.load(book.policy.model_id))
+    risk.validate(
+        "orvane.mrm",
+        risk.record.spec_digest,
+        "Backtests, both interval methods and the scheduled split reviewed.",
+        NOW,
+    )
+    payroll = PayrollRegister.load()
+    run = build_run(book, History.load(), payroll, risk, NOW)
+    desk = FxDesk(store, people_, apply(book, run))
+    desk.propose_all("agent.fx")
+    rec = risk.record
+    name = lambda pid: people_.names[pid]["name"]  # noqa: E731
+    states: dict[str, int] = {}
+    for u in run.status.values():
+        states[u.state.value] = states.get(u.state.value, 0) + 1
+    ahead = [
+        {"series": f.series, "entity": f.entity, "currency": f.currency, "item": f.item,
+         "month": f.month, "point": str(f.point), "low": None if f.low is None else str(f.low),
+         "high": None if f.high is None else str(f.high), "model": f.model,
+         "scheduled": str(f.scheduled), "state": run.unit(f).state.value,
+         "drivers": [[n, str(v)] for n, v in top_drivers(f)]}
+        for f in run.forecasts if f.months_out == 1
+    ]  # fmt: skip
+    chains = []
+    for r in payroll.runs if payroll else ():
+        if r.month > "2027-04":
+            continue
+        res = payroll_chain(desk, run, r.run_id, orvane_fundings(), NOW)
+        chains.append({"run_id": r.run_id, "entity": r.entity, "currency": r.currency,
+                       "amount": str(r.amount), "pay_date": r.pay_date.isoformat(),
+                       "status": res.status,
+                       "steps": [{"name": st.name, "status": st.status, "detail": st.detail}
+                                 for st in res.steps]})  # fmt: skip
+    return {
+        "model": {"id": rec.id, "version": rec.version, "digest": rec.spec_digest,
+                  "owner": name(rec.owner), "developer": name(rec.developer),
+                  "validator": name(sorted(rec.validators)[0]), "limits": list(rec.limits),
+                  "min_sample": rec.monitoring.min_sample,
+                  "tolerance": str(rec.monitoring.tolerance)},
+        "states": states,
+        "published": publication(run),
+        "ahead": ahead,
+        "reserves": reserves(run, book.policy.naive_buffer_ratio),
+        "chains": chains,
+    }  # fmt: skip
+
+
 def build() -> dict[str, Any]:
     refdata = load_reference_data()
     store = EventStore(":memory:")
@@ -677,6 +736,7 @@ def build() -> dict[str, Any]:
         "people": people(),
         "dictionary": dictionary(),
         "readiness": readiness(clock),
+        "forecasting": forecasting(),
     }
 
 
@@ -707,6 +767,7 @@ def client_view(snapshot: dict[str, Any], group: str = CLIENT_GROUP) -> dict[str
         "people": [p for p in snapshot["people"] if p["org"] == snapshot["groups"][group]["name"]],
         "viewer": CLIENT_VIEWER,
         "dictionary": [d for d in snapshot["dictionary"] if not d.get("operator_only")],
+        "forecasting": snapshot.get("forecasting") if group == "SIM-GRP-ORVANE" else None,
     }
 
 

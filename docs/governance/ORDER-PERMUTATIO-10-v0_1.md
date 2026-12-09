@@ -88,10 +88,10 @@ Each control was disabled in turn and the order 8 and order 10 suites rerun. Eve
 
 ## 4. Not built (carried forward)
 
-- Quantile regression as a second interval method (the gap list names it beside conformal prediction); conformal only, for now.
+- Quantile regression as a second interval method: built in ORDER PERMUTATIO-11.
 - Daily or intraday cash forecasting; this order is monthly.
-- Stress conditions as a monitoring dimension (B16 names them); one condition only.
+- Stress conditions as a monitoring dimension: built in ORDER PERMUTATIO-11.
 - Promotion on untouched stress cases scored by funding outcomes (B16); the challenger comparison is on the same backtest.
 - A screen for the model inventory, unit states and the payroll chain; today they are in the command, the report and the walkthrough.
-- A GBP sweep agreement for the UK entity: its dollar payroll funding is held for treasury operations.
-- The Amtrak, JPM and Tony Wimmer material: to come as an annex when Bill sends it.
+- A GBP sweep agreement for the UK entity: built in ORDER PERMUTATIO-11.
+- The Amtrak, JPM and Tony Wimmer material: received 9 Dec 2026 and built into ORDER PERMUTATIO-11, section 1 (the case studies) and section 2 (scheduled amounts apart, quantile regression, stress months, published accuracy, a sterling sweep).

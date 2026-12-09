@@ -171,3 +171,69 @@ def what_if_holiday(
 
 def next_month(month: str) -> str:
     return month_add(month, 1)
+
+
+# ---- ORDER 11: accuracy published, and the cash an interval releases -----------------------------
+
+
+def publication(run: ForecastRun) -> dict[str, Any]:
+    """Accuracy as measured, unit by unit, for the client and anyone reviewing the model.
+
+    Nothing here is a claim: every figure is a backtest result at a stated horizon, with its
+    sample size, and the unit's state says whether the model may act on it."""
+    rows: list[dict[str, Any]] = []
+    separation: list[dict[str, Any]] = []
+    for key, sr in run.series.items():
+        s = sr.series
+        for h, model in sr.in_use.items():
+            sc = sr.scores[(model, h)]
+            u = run.status[f"{key}:h{h}"]
+            rows.append({
+                "series": key, "entity": s.entity, "currency": s.currency, "kind": s.kind,
+                "item": s.item, "horizon": h, "model": model, "deadlines": sc.sample,
+                "over_hedge_rate": str(sc.shortfall_rate()), "mape": str(sc.mape),
+                "coverage": None if sc.coverage is None else str(sc.coverage),
+                "stress_deadlines": len(sc.stress_points),
+                "stress_over_hedge_rate": str(sc.stress_rate()),
+                "state": u.state.value, "reason": u.reason,
+            })  # fmt: skip
+            if sr.blended is not None:
+                b = sr.blended[h]
+                separation.append({
+                    "series": key, "item": s.item, "horizon": h,
+                    "scheduled": sorted({i for _, _, i in s.scheduled}),
+                    "mape_separated": str(sc.mape), "mape_blended": str(b.mape),
+                    "over_hedge_separated": str(sc.shortfall_rate()),
+                    "over_hedge_blended": str(b.shortfall_rate()),
+                })  # fmt: skip
+    return {"model": run.model_version, "as_of": run.as_of.isoformat(),
+            "history": run.history_version, "units": rows, "separation": separation}  # fmt: skip
+
+
+def reserves(run: ForecastRun, naive_ratio: Decimal, months: int = 3) -> list[dict[str, Any]]:
+    """For each forecast outflow, the cash held under a flat rule of thumb against the cash
+    the interval says to hold (its adverse tail: the high end above the point).
+
+    The comparison runs both ways: where the interval is narrow, the rule holds idle cash the
+    interval releases (the Amtrak result); where it is wide, the rule holds too little and the
+    shortfall is shown. A payroll run in the approved register is known: no tail at all. Only
+    an active unit may act on the release; the others show what it would be."""
+    register = {(r.entity, r.currency, r.month): r for r in (run.payroll.runs if run.payroll
+                and run.payroll_problem is None else ())}  # fmt: skip
+    out: list[dict[str, Any]] = []
+    for f in run.forecasts:
+        if f.point >= 0 or f.months_out > months or f.high is None:
+            continue
+        reg = register.get((f.entity, f.currency, f.month))
+        point = abs(reg.amount) if reg else abs(f.point)
+        tail = D(0) if reg else (abs(f.high) - abs(f.point)).quantize(D("1"))
+        naive = (point * naive_ratio).quantize(D("1"))
+        u = run.unit(f)
+        out.append({
+            "series": f.series, "entity": f.entity, "currency": f.currency, "month": f.month,
+            "basis": "payroll register" if reg else "forecast", "point": str(point),
+            "naive_buffer": str(naive), "interval_buffer": str(tail),
+            "released": str(max(naive - tail, D(0))), "naive_short": str(max(tail - naive, D(0))),
+            "state": "KNOWN" if reg else u.state.value, "may_release": bool(reg) or u.sizes,
+        })  # fmt: skip
+    return out

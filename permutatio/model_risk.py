@@ -65,6 +65,8 @@ class Monitoring:
     reinstatement_clean: int
     critical_sources: tuple[str, ...]
     source_max_age: timedelta
+    stress_min_sample: int = 10
+    """ORDER 11: the stress subset is judged on its own once it has this many deadlines."""
 
 
 @dataclass(frozen=True)
@@ -99,7 +101,8 @@ class ModelRecord:
             m["developer"], frozenset(m["validators"]), tuple(m["limits"]), tuple(m["not_for"]),
             Monitoring(D(mon["tolerance"]), int(mon["min_sample"]), int(mon["window"]),
                        int(mon["reinstatement_clean"]), tuple(mon["critical_sources"]),
-                       timedelta(hours=int(mon["source_max_age_hours"]))),
+                       timedelta(hours=int(mon["source_max_age_hours"])),
+                       int(mon.get("stress_min_sample", 10))),
         )  # fmt: skip
 
 
@@ -251,6 +254,13 @@ class ModelRisk:
         if rate > mon.tolerance:
             reason = (f"over-hedge rate {rate:.1%} over the last {min(mon.window, score.sample)} "
                       f"deadlines exceeds the {mon.tolerance:.0%} tolerance")  # fmt: skip
+            self.stop(unit, reason, now)
+            return st(UnitState.STOPPED, reason)
+        stress = score.stress_points
+        if len(stress) >= mon.stress_min_sample and score.stress_rate() > mon.tolerance:
+            reason = (f"over-hedge rate {score.stress_rate():.1%} in {len(stress)} stress months "
+                      f"(quarter ends, December, short months) exceeds the {mon.tolerance:.0%} "
+                      "tolerance (B16)")  # fmt: skip
             self.stop(unit, reason, now)
             return st(UnitState.STOPPED, reason)
         return st(UnitState.ACTIVE, f"validated; over-hedge rate {rate:.1%} on {score.sample} "
