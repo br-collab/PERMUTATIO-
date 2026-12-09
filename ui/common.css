@@ -5,7 +5,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter
 h1, h2, h3 { font-family: "Inter Tight", Inter, system-ui, sans-serif; letter-spacing: -0.02em; margin: 0; }
 a { color: var(--link); }
 .wrap { max-width: 1240px; margin: 0 auto; padding-left: max(4vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(4vw, 16px, env(safe-area-inset-right, 0px)); }
-.marker { background: var(--select-bg); color: var(--select-ink); font-size: 13px; padding-block: 6px; }
+.marker { position: sticky; top: 0; z-index: 11; background: var(--select-bg); color: var(--select-ink); font-size: 13px; padding-block: 6px; }
 .marker b { font-weight: 700; }
 .bar { background: var(--brand); color: var(--on-brand); }
 .bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding-block: 12px; }
@@ -14,8 +14,8 @@ a { color: var(--link); }
 .nav { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
 .nav a { color: var(--on-brand); text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
 .nav a[aria-disabled] { opacity: 0.55; cursor: not-allowed; }
-[id] { scroll-margin-top: calc(var(--nav-h, 0px) + 12px); }
-@media (min-width: 861px) { .bar { position: sticky; top: 0; z-index: 10; } }
+[id] { scroll-margin-top: calc(var(--nav-h, 0px) + var(--marker-h, 0px) + 12px); }
+@media (min-width: 861px) { .bar { position: sticky; top: var(--marker-h, 0px); z-index: 10; } }
 .nav a[aria-current] { background: var(--select-bg); color: var(--select-ink); font-weight: 600; }
 .panel { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
 .panel h2 { font-size: 17px; margin-bottom: 10px; }

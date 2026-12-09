@@ -21,15 +21,17 @@ SIMULATOR, NO REAL MONEY, NOT A BANK.
 
 from __future__ import annotations
 
+import calendar
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from permutatio.daily import is_holiday
 from permutatio.decisions import DecisionRecord, DecisionRegister
 from permutatio.decisions import Kind as DecisionKind
 from permutatio.errors import PermutatioError
@@ -168,13 +170,17 @@ class ModelRisk:
         if self.record.spec_digest != self.code_digest():
             return False
         return any(e.payload["model"] == self.record.id
+                   and e.payload["version"] == self.record.version
                    and e.payload["spec_digest"] == self.record.spec_digest
                    for e in self.store.events("MODEL_VALIDATION"))  # fmt: skip
 
     # -- stops --
     def _last(self, unit: str) -> dict[str, Any] | None:
-        rows = [e.payload for e in self.store.events("MODEL_STOP") + self.store.events(
-            "MODEL_REINSTATED") if e.payload["unit"] == unit]  # fmt: skip
+        rows = [
+            e.payload
+            for e in self.store.events("MODEL_STOP") + self.store.events("MODEL_REINSTATED")
+            if e.payload["unit"] == unit and e.payload["model"] == self.record.id
+        ]
         return max(rows, key=lambda p: p["seq"]) if rows else None
 
     def stopped(self, unit: str) -> bool:
@@ -209,19 +215,77 @@ class ModelRisk:
             ))  # fmt: skip
             self.raised.append(did)
 
+    def _shadow_run(self, unit: str, score: UnitScore, now: datetime) -> int:
+        """Count distinct completed deadlines for this build after its stop and validation."""
+        last = self._last(unit)
+        if (
+            not last
+            or last["kind"] != "STOP"
+            or unit != f"{score.series}:h{score.horizon}"
+            or score.spec_digest != self.record.spec_digest
+            or not self.validated()
+        ):
+            return 0
+        signed = max(
+            datetime.fromisoformat(e.payload["at"])
+            for e in self.store.events("MODEL_VALIDATION")
+            if e.payload["model"] == self.record.id
+            and e.payload["version"] == self.record.version
+            and e.payload["spec_digest"] == score.spec_digest
+        )
+        since = max(datetime.fromisoformat(last["at"]), signed).date()
+        today = now.date()
+        deadlines: dict[date, bool] = {}
+        monthly = self.record.id == "SIM-MDL-FXF-001"
+        for point in score.points:
+            try:
+                if monthly:
+                    origin = date.fromisoformat(point.origin + "-01")
+                    target = date.fromisoformat(point.target + "-01")
+                    end = target.replace(day=calendar.monthrange(target.year, target.month)[1])
+                else:
+                    origin = date.fromisoformat(point.origin)
+                    end = target = date.fromisoformat(point.target)
+            except ValueError:
+                return 0
+            if point.horizon != score.horizon or origin >= target:
+                return 0
+            if origin <= since or end >= today:
+                continue
+            deadlines[end] = deadlines.get(end, True) and not point.shortfall
+        clean = 0
+        following = None
+        for deadline in sorted(deadlines, reverse=True):
+            if following is not None:
+                if monthly:
+                    expected = following.replace(day=1) - timedelta(days=1)
+                else:
+                    expected = following - timedelta(days=1)
+                    while expected.weekday() >= 5 or is_holiday(expected):
+                        expected -= timedelta(days=1)
+                if expected != deadline:
+                    break
+            if not deadlines[deadline]:
+                break
+            clean += 1
+            following = deadline
+        return clean
+
     def reinstate(self, actor: str, unit: str, score: UnitScore, now: datetime) -> None:
         """After the stated run of clean deadlines in shadow mode, a validator reinstates."""
         person = self._person(actor, self.record.validators, "validator")
         if not self.stopped(unit):
             raise ModelRiskError(f"{unit} is not stopped")
         need = self.record.monitoring.reinstatement_clean
-        if score.clean_run() < need:
-            raise ModelRiskError(f"{score.clean_run()} clean deadlines in shadow mode; "
+        clean = self._shadow_run(unit, score, now)
+        if clean < need:
+            raise ModelRiskError(f"{clean} clean deadlines in shadow mode; "
                                  f"reinstatement needs {need}")  # fmt: skip
         seq = self._seq()
         self.store.append(f"model-reinstate:{unit}:{seq}", "MODEL_REINSTATED",
                           {"unit": unit, "model": self.record.id, "kind": "REINSTATE", "seq": seq,
-                           "by": person, "at": now.isoformat()})  # fmt: skip
+                           "by": person, "spec_digest": score.spec_digest, "clean_deadlines": clean,
+                           "at": now.isoformat()})  # fmt: skip
 
     # -- the status of one unit --
     def status(self, score: UnitScore, sources: dict[str, datetime | None],
@@ -232,32 +296,50 @@ class ModelRisk:
         rate = score.shortfall_rate(mon.window)
 
         def st(state: UnitState, reason: str) -> UnitStatus:
-            return UnitStatus(unit, state, reason, score.sample, rate, score.coverage, score.mape,
-                              score.clean_run())  # fmt: skip
+            clean = (
+                self._shadow_run(unit, score, now)
+                if state is UnitState.STOPPED
+                else score.clean_run()
+            )
+            return UnitStatus(
+                unit, state, reason, score.sample, rate, score.coverage, score.mape, clean
+            )
 
-        if self.record.spec_digest != self.code_digest():
+        if self.record.spec_digest != self.code_digest() or (
+            score.spec_digest and score.spec_digest != self.record.spec_digest
+        ):
             return st(UnitState.UNVALIDATED, "the model in code is not the version in the "
                       "inventory; it must be validated again")  # fmt: skip
         if not self.validated():
             return st(
                 UnitState.UNVALIDATED, f"no independent validation of {self.record.version_id}"
             )
-        for name in mon.critical_sources:
-            if name not in sources:
-                continue
-            at = sources[name]
-            if at is None:
+        required = [
+            name
+            for name in mon.critical_sources
+            if not (
+                name == "payroll_register"
+                and self.record.id == "SIM-MDL-FXF-001"
+                and not score.payroll_series
+            )
+        ]
+        for name in required:
+            if sources.get(name) is None:
                 self.stop(unit, f"critical source {name} is missing (B16)", now)
                 return st(UnitState.STOPPED, f"critical source {name} is missing; stopped (B16)")
-            if now - at > mon.source_max_age or at > now:
-                return st(UnitState.HELD, f"{name} is {now - at} old; the limit is "
-                          f"{mon.source_max_age}")  # fmt: skip
         if self.stopped(unit):
+            clean = self._shadow_run(unit, score, now)
             return st(
                 UnitState.STOPPED,
-                f"stopped; shadow mode, {score.clean_run()} of "
+                f"stopped; shadow mode, {clean} of "
                 f"{mon.reinstatement_clean} clean deadlines, then a validator decides",
             )
+        for name in required:
+            at = sources[name]
+            if at is not None and (now - at > mon.source_max_age or at > now):
+                return st(
+                    UnitState.HELD, f"{name} is {now - at} old; the limit is {mon.source_max_age}"
+                )
         if score.sample < mon.min_sample:
             return st(UnitState.ADVISORY, f"{score.sample} deadlines backtested; {mon.min_sample} "
                       "needed before the model may size a hedge")  # fmt: skip

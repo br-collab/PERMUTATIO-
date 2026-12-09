@@ -56,11 +56,16 @@ window.PX = (function () {
 (function () {
   const links = Array.from(document.querySelectorAll(".nav a[href^='#']"));
   const bar = document.querySelector(".bar");
+  const marker = document.querySelector(".marker");
   const setOffset = () => {
+    document.documentElement.style.setProperty("--marker-h", `${marker?.offsetHeight || 0}px`);
     const sticky = bar && getComputedStyle(bar).position === "sticky";
     document.documentElement.style.setProperty("--nav-h", sticky ? `${bar.offsetHeight}px` : "0px");
   };
   setOffset();
+  const observer = new ResizeObserver(setOffset);
+  if (marker) observer.observe(marker);
+  if (bar) observer.observe(bar);
   window.addEventListener("resize", setOffset);
   const mark = (a) => {
     links.forEach((l) => l.removeAttribute("aria-current"));

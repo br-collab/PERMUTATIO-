@@ -112,7 +112,7 @@ def test_p5_fx_units_publish_their_promotion_and_some_champions_are_refused() ->
 def test_p6_the_selection_rule_change_is_a_new_fx_model_version() -> None:
     inv = json.loads((ROOT / "data/model_inventory.json").read_text(encoding="utf-8"))
     rec = next(m for m in inv["models"] if m["id"] == "SIM-MDL-FXF-001")
-    assert rec["version"] == "1.2.0" and rec["spec_digest"] == model_digest()
+    assert rec["version"] == "1.2.1" and rec["spec_digest"] == model_digest()
     r = ModelRisk(EventStore(), Directory.load(), ModelRecord.load("SIM-MDL-FXF-001"))
     with pytest.raises(Exception, match="different version"):
         r.validate("orvane.mrm", "sha256:56308819049d1487", "the 1.1.0 signature", NOW)
@@ -211,6 +211,28 @@ def test_r2_without_a_reference_only_a_unique_amount_and_date_match_is_inferred(
 def test_r3_a_duplicate_notification_is_a_break_and_never_a_second_match() -> None:
     r = recon.reconcile("X", [item("A", "10")], [item("A", "10"), item("A", "10")], "o", "e", "c")
     assert len(r.matched) == 1 and [b.kind for b in r.breaks] == [recon.BreakKind.DUPLICATE]
+
+
+@pytest.mark.parametrize("final", [False, True])
+def test_duplicate_expected_reference_is_one_match_and_one_owned_break(final: bool) -> None:
+    entry = item("A", "10")
+    result = recon.reconcile("X", [entry, entry], [entry], "OPS", "day", "c", final)
+    assert len(result.matched) == 1
+    assert [(b.kind, b.ref, b.owner) for b in result.breaks] == [
+        (recon.BreakKind.DUPLICATE, "A", "OPS")
+    ]
+    assert result.match_rate == (D("0.6667") if final else D("1"))
+
+
+@pytest.mark.parametrize("missing", ["payroll", "tax", "fx_funding"])
+def test_omitted_daily_source_stops_and_escalates_once(missing: str) -> None:
+    r = daily_risk()
+    r.validate("bank.mrm", r.record.spec_digest, "Reviewed.", NOW)
+    sources = {k: v for k, v in FRESH.items() if k != missing}
+    for _ in range(2):
+        forecast, status = daily.sweep_input(RUN, r, sources, NOW)
+        assert forecast is None and status.state == UnitState.STOPPED
+    assert len(r.raised) == 1
 
 
 def test_r4_during_the_day_unreported_items_are_pending_not_missing() -> None:

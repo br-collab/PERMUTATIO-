@@ -201,3 +201,15 @@ def test_snapshot_matches_the_engine() -> None:
     client = _load("client-orvane.js")
     assert client == json.loads(json.dumps(module.client_view(module.build()), sort_keys=True))
     assert committed["marker"] == SIMULATOR_MARKER
+
+
+def test_simulator_marker_stays_above_navigation_on_both_layouts() -> None:
+    css = (UI / "common.css").read_text()
+    marker = css.split(".marker {", 1)[1].split("}", 1)[0]
+    assert "position: sticky" in marker and "top: 0" in marker
+    desktop = css.split("@media (min-width: 861px)", 1)[1]
+    bar = desktop.split(".bar {", 1)[1].split("}", 1)[0]
+    assert "top: var(--marker-h" in bar
+    assert int(marker.split("z-index:")[1].split(";")[0]) > int(
+        bar.split("z-index:")[1].split(";")[0]
+    )
