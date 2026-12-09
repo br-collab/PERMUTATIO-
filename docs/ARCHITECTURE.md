@@ -6,7 +6,7 @@
 **Who:** Bill Ravelo built PERMUTATIO, as the working form of the Treasury-as-a-Service (TaaS) thesis he has written about since July 2025.
 **What:** a payments, liquidity, correspondent banking and foreign exchange (FX) simulator in which AI agents do the work, a deterministic release engine executes, and people hold the authority.
 **Where:** this repository; the two screens under `ui/`; the walkthrough page under `docs/walkthrough/`.
-**When:** built in build orders 0 to 11 between 1 and 9 December 2026, each merged only on green continuous integration (CI), 394 tests passing on main.
+**When:** built in build orders 0 to 12 between 1 and 9 December 2026, each merged only on green continuous integration (CI), 413 tests passing on main.
 **Why:** because the hard part of moving money is not sending it. It is knowing what is truly available, who may commit it, and what evidence proves it arrived. As AI agents take over the work, those three answers have to live in code that an agent cannot talk its way around.
 
 This page has three parts. **Part 1** is the why, in Bill's words where he gave them, each with its source. **Part 2** is the architecture, and every piece of it points back to a reason in Part 1. **Part 3** is how to read the project, by who you are and how much time you have.
@@ -165,7 +165,7 @@ Each rule is code, and each has tests that fail if the rule stops holding.
 | **Finality is a fact, not a status** | Each rail has a finality class and its own transition table. A queued payment is not a failed one; resending it would pay twice. | `tests/order_2/`, `tests/order_3/` |
 | **Segregation of duties** | In FX, five different roles touch one trade: the agent proposes, the treasurer approves, technical accounting designates, the trader executes, operations confirms. The approver never trades and the trader never confirms. | `tests/order_8/test_fx.py` (each control disabled in turn was caught; see ORDER-PERMUTATIO-8 section 2) |
 | **Only the official record settles** | Each fund states which record is official: the transfer agent's register, a token that mirrors it, or a register native on a chain. Shares settle only on evidence from that record; a chain transfer counts at the fund's finality threshold. A deposit token pays only as a verified deposit claim. | `tests/order_9/test_official_record.py` (each control disabled in turn was caught; see ORDER-PERMUTATIO-9 section 3) |
-| **A model is a controlled thing** | A forecast is never a number alone: it carries an interval, drivers and the model version. A model sizes nothing until someone independent of its builder signs the exact version; it is monitored on the side that hurts at each decision deadline, and a breach stops it and sends it to a person. | `tests/order_10/test_forecast_fx.py` (each control disabled in turn was caught; see ORDER-PERMUTATIO-10 section 2) |
+| **A model is a controlled thing** | A forecast is never a number alone: it carries an interval, drivers and the model version. A model sizes nothing until someone independent of its builder signs the exact version; it is monitored on the side that hurts at each decision deadline, and a breach stops it and sends it to a person. A champion is promoted only if it is no worse than the simple baseline on stress cases held out of its selection. | `tests/order_10/test_forecast_fx.py`, `tests/order_12/test_daily_recon_promotion.py` (each control disabled in turn was caught; see ORDER-PERMUTATIO-10 section 2 and ORDER-PERMUTATIO-12 section 3) |
 | **Untrusted input stays data** | Incoming XML is parsed with external entities and network access off. | `tests/security/test_untrusted_xml.py` |
 
 ### The workflows on top of the spine
@@ -176,6 +176,7 @@ Each rule is code, and each has tests that fail if the rule stops holding.
 | Silent payment | `messages/lab.py` (the `Street`) | Two different people resolve "not executed", only on the clearer's written confirmation | Silent payment |
 | Sweeps | `sweeps.py` | Two people sign the agreement; a person sets the mandate | Sweeps |
 | FX forecasting and payroll | `forecast.py`, `model_risk.py`, `fx_forecast.py`, `payroll_chain.py` (ORDERS 10 and 11) | Model validation signs; the treasurer owns a stopped model; order 8's five roles decide every trade | `uv run permutatio fx-forecast` |
+| Daily cash and reconciliation | `daily.py`, `recon.py`, `forecast.promote` (ORDER 12) | Bank model risk signs the daily model; treasury operations owns every reconciliation break | `uv run permutatio cash-day` |
 | Tokenized funds | `sweeps.py` (ORDER 9) | Two people consent to tokenized funds in the signed agreement; settlement waits for the official record | `uv run permutatio token-sweep` |
 | Corporate FX hedging | `fx.py` | Approve, designate, trade, confirm, each a different person | FX hedging |
 | Correspondent banking | `correspondent.py` | Senior management approves relationships; a person approves each due diligence refresh | Correspondent gate |
@@ -212,7 +213,7 @@ Pick the path that matches you. Each path is a list of things to open in order, 
 2. Run it:
    ```bash
    uv sync
-   uv run pytest -q                                  # 394 tests
+   uv run pytest -q                                  # 413 tests
    uv run permutatio release                          # each control, tried and refused
    uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-at clearer
    uv run permutatio fx                               # the FX month, end to end

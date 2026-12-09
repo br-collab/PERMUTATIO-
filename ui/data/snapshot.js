@@ -133,6 +133,123 @@ window.SNAPSHOT = {
    "status": "UNRESOLVED"
   }
  ],
+ "cash_day": {
+  "economics": {
+   "cost": "89",
+   "interval": "664000",
+   "naive": "1088000",
+   "passes": true,
+   "ratio": "0.0056",
+   "released": "424000",
+   "shortfall_days": 4,
+   "yield": "15924"
+  },
+  "model": {
+   "digest": "sha256:2f07c686a77188fe",
+   "id": "SIM-MDL-DLY-001",
+   "owner": "Henrik Sato",
+   "validator": "Amara Nwosu",
+   "version": "1.0.0"
+  },
+  "next_day": {
+   "day": "2027-03-03",
+   "keep": "310000.00",
+   "point": "-354000.00"
+  },
+  "promotion": {
+   "challenger_error": "542167",
+   "challenger_shortfalls": 0,
+   "champion_error": "117667",
+   "champion_shortfalls": 0,
+   "decision": "champion",
+   "held_out": [
+    "2027-01-15",
+    "2027-01-28",
+    "2027-01-29",
+    "2027-02-15",
+    "2027-02-25",
+    "2027-02-26"
+   ],
+   "metric": "MAE",
+   "why": "not worse than the baseline on 6 held-out stress cases"
+  },
+  "recon": [
+   {
+    "as_of": "2027-03-02 12:00",
+    "breaks": [
+     {
+      "detail": "reported twice: 27161.00",
+      "kind": "DUPLICATE",
+      "owner": "P-ORV-OPS",
+      "ref": "SIM-RCPT-0005"
+     },
+     {
+      "detail": "records 60961.00, bank 61061.00",
+      "kind": "AMOUNT",
+      "owner": "P-ORV-OPS",
+      "ref": "SIM-RCPT-0003"
+     },
+     {
+      "detail": "records 2027-03-02, bank 2027-03-03",
+      "kind": "VALUE_DATE",
+      "owner": "P-ORV-OPS",
+      "ref": "SIM-RCPT-0010"
+     }
+    ],
+    "by_reference": "1.0000",
+    "channel": "camt.054",
+    "matched": 58,
+    "pending": 60,
+    "rate": "0.9508"
+   },
+   {
+    "as_of": "2027-03-02 end of day",
+    "breaks": [
+     {
+      "detail": "records 60961.00, bank 61061.00",
+      "kind": "AMOUNT",
+      "owner": "P-ORV-OPS",
+      "ref": "SIM-RCPT-0003"
+     },
+     {
+      "detail": "records 2027-03-02, bank 2027-03-03",
+      "kind": "VALUE_DATE",
+      "owner": "P-ORV-OPS",
+      "ref": "SIM-RCPT-0010"
+     },
+     {
+      "detail": "customer receipt 38031.00 on 2027-03-02",
+      "kind": "MISSING_ON_STATEMENT",
+      "owner": "P-ORV-OPS",
+      "ref": "SIM-RCPT-0020"
+     },
+     {
+      "detail": "account maintenance fee -45.00 on 2027-03-02",
+      "kind": "MISSING_IN_RECORDS",
+      "owner": "P-ORV-OPS",
+      "ref": "SIM-FEE-0001"
+     }
+    ],
+    "by_reference": "0.9573",
+    "channel": "camt.053",
+    "matched": 117,
+    "pending": 0,
+    "rate": "0.9750"
+   }
+  ],
+  "unit": {
+   "deadlines": 338,
+   "model": "champion",
+   "reason": "validated; over-hedge rate 1.7% on 338 deadlines",
+   "shortfall_rate": "0.0167",
+   "shortfall_rate_all": "0.0118",
+   "sizes": true,
+   "state": "ACTIVE",
+   "stress_deadlines": 48,
+   "stress_rate": "0.0000",
+   "unit": "SIM-DDA-ORVANE-US-USD:d1"
+  }
+ },
  "decisions": [
   {
    "account": "SIM-DDA-BRIGHTWELL-USD",
@@ -846,6 +963,41 @@ window.SNAPSHOT = {
    "group": "Forecasting",
    "meaning": "A quarter end, December, or a month with fewer than 20 business days. Forecast accuracy in these months is scored on its own.",
    "term": "Stress month"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "A recent stress deadline removed before a model is chosen. The champion is promoted only if it is no worse than the baseline on these cases (rule B16).",
+   "term": "Held-out stress case"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "Putting the champion model into use for a unit. Allowed only after it beats the baseline on the selection data and is no worse on held-out stress cases.",
+   "term": "Promotion"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "A day whose actual cash need exceeded the cash the forecast kept available. The side that hurts for a sweep buffer.",
+   "term": "Funding shortfall"
+  },
+  {
+   "group": "Sweeps",
+   "meaning": "The cash kept in the operating account instead of swept: the daily forecast plus a one-sided 99% bound, plus known payments in full.",
+   "term": "Sweep buffer"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "The economics test: the facility cost of a buffer's shortfall days must stay under 25% of the extra yield from the cash it releases.",
+   "term": "D14"
+  },
+  {
+   "group": "Reconciliation",
+   "meaning": "Matched entries over all entries on either side, published per reconciliation. During the day, over what the bank has reported so far.",
+   "term": "Match rate"
+  },
+  {
+   "group": "Reconciliation",
+   "meaning": "A difference between the client's records and the bank's lines: amount, value date, missing on the statement, missing in the records, or duplicate. Each has an owner; nothing is forced to match.",
+   "term": "Break"
   }
  ],
  "engine_version": "0.1.0",
@@ -883,25 +1035,17 @@ window.SNAPSHOT = {
     "currency": "USD",
     "drivers": [
      [
-      "business days",
-      "244260"
-     ],
-     [
-      "season",
-      "-214925"
-     ],
-     [
-      "quarter end",
-      "-46457"
+      "same month last year",
+      "4791000"
      ]
     ],
     "entity": "SIM-CLI-ORVANE-DE",
-    "high": "-7081000.00",
+    "high": "-10323000.00",
     "item": "US component purchases",
-    "low": "-2159000.00",
-    "model": "champion",
+    "low": "-2346000.00",
+    "model": "challenger",
     "month": "2027-04",
-    "point": "-4272000.00",
+    "point": "-4791000.00",
     "scheduled": "0",
     "series": "DE-USD",
     "state": "ADVISORY"
@@ -910,25 +1054,17 @@ window.SNAPSHOT = {
     "currency": "EUR",
     "drivers": [
      [
-      "season",
-      "59716"
-     ],
-     [
-      "trend",
-      "31442"
-     ],
-     [
-      "business days",
-      "20816"
+      "same month last year",
+      "729000"
      ]
     ],
     "entity": "SIM-CLI-ORVANE-UK",
-    "high": "1041000.00",
+    "high": "881000.00",
     "item": "Euro sales less euro supplier payments",
-    "low": "652000.00",
-    "model": "champion",
+    "low": "612000.00",
+    "model": "challenger",
     "month": "2027-04",
-    "point": "771000.00",
+    "point": "729000.00",
     "scheduled": "0",
     "series": "UK-EUR",
     "state": "ADVISORY"
@@ -937,25 +1073,17 @@ window.SNAPSHOT = {
     "currency": "USD",
     "drivers": [
      [
-      "season",
-      "-110526"
-     ],
-     [
-      "business days",
-      "55274"
-     ],
-     [
-      "trend",
-      "33149"
+      "same month last year",
+      "2499000"
      ]
     ],
     "entity": "SIM-CLI-ORVANE-JP",
-    "high": "-2578000.00",
+    "high": "-2895000.00",
     "item": "Dollar-priced imports",
     "low": "-2072000.00",
-    "model": "champion",
+    "model": "challenger",
     "month": "2027-04",
-    "point": "-2469000.00",
+    "point": "-2499000.00",
     "scheduled": "0",
     "series": "JP-USD",
     "state": "ADVISORY"
@@ -1206,7 +1334,7 @@ window.SNAPSHOT = {
   ],
   "model": {
    "developer": "Nadia Ferreira",
-   "digest": "sha256:56308819049d1487",
+   "digest": "sha256:d13fa638b0f8edfd",
    "id": "SIM-MDL-FXF-001",
    "limits": [
     "Monthly granularity only; no intraday or daily cash forecasting",
@@ -1217,12 +1345,12 @@ window.SNAPSHOT = {
    "owner": "Juliette Moreau",
    "tolerance": "0.02",
    "validator": "Kwame Osei",
-   "version": "1.1.0"
+   "version": "1.2.0"
   },
   "published": {
    "as_of": "2027-03-03T14:00:00+00:00",
    "history": "FXH-ORVANE-36M-20270303",
-   "model": "SIM-MDL-FXF-001 v1.1.0 (sha256:56308819049d1487)",
+   "model": "SIM-MDL-FXF-001 v1.2.0 (sha256:d13fa638b0f8edfd)",
    "separation": [
     {
      "horizon": 1,
@@ -1333,6 +1461,12 @@ window.SNAPSHOT = {
      "mape": "0.0202",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "US-EUR",
      "state": "ADVISORY",
@@ -1350,6 +1484,12 @@ window.SNAPSHOT = {
      "mape": "0.0184",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "US-EUR",
      "state": "ADVISORY",
@@ -1367,6 +1507,12 @@ window.SNAPSHOT = {
      "mape": "0.0181",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "US-EUR",
      "state": "ADVISORY",
@@ -1384,6 +1530,12 @@ window.SNAPSHOT = {
      "mape": "0.0189",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "US-EUR",
      "state": "ADVISORY",
@@ -1398,9 +1550,15 @@ window.SNAPSHOT = {
      "horizon": 1,
      "item": "US component purchases",
      "kind": "FLOW",
-     "mape": "0.2354",
-     "model": "champion",
-     "over_hedge_rate": "0.0833",
+     "mape": "0.3123",
+     "model": "challenger",
+     "over_hedge_rate": "0.1250",
+     "promotion": {
+      "decision": "challenger",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "larger error than the baseline on held-out stress"
+     },
      "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "DE-USD",
      "state": "ADVISORY",
@@ -1415,9 +1573,15 @@ window.SNAPSHOT = {
      "horizon": 3,
      "item": "US component purchases",
      "kind": "FLOW",
-     "mape": "0.2581",
-     "model": "champion",
-     "over_hedge_rate": "0.0455",
+     "mape": "0.3184",
+     "model": "challenger",
+     "over_hedge_rate": "0.1364",
+     "promotion": {
+      "decision": "challenger",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "larger error than the baseline on held-out stress"
+     },
      "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "DE-USD",
      "state": "ADVISORY",
@@ -1432,9 +1596,15 @@ window.SNAPSHOT = {
      "horizon": 6,
      "item": "US component purchases",
      "kind": "FLOW",
-     "mape": "0.2226",
-     "model": "champion",
+     "mape": "0.2761",
+     "model": "challenger",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "challenger",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "larger error than the baseline on held-out stress"
+     },
      "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "DE-USD",
      "state": "ADVISORY",
@@ -1452,6 +1622,12 @@ window.SNAPSHOT = {
      "mape": "0.2770",
      "model": "challenger",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "challenger",
+      "held_out": 4,
+      "selected": "champion",
+      "why": "larger error than the baseline on held-out stress"
+     },
      "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "DE-USD",
      "state": "ADVISORY",
@@ -1466,9 +1642,15 @@ window.SNAPSHOT = {
      "horizon": 1,
      "item": "Euro sales less euro supplier payments",
      "kind": "FLOW",
-     "mape": "0.0692",
-     "model": "champion",
+     "mape": "0.0719",
+     "model": "challenger",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "challenger",
+      "held_out": 6,
+      "selected": "challenger",
+      "why": "the baseline wins on the selection data"
+     },
      "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "UK-EUR",
      "state": "ADVISORY",
@@ -1483,9 +1665,15 @@ window.SNAPSHOT = {
      "horizon": 3,
      "item": "Euro sales less euro supplier payments",
      "kind": "FLOW",
-     "mape": "0.0728",
-     "model": "champion",
+     "mape": "0.0752",
+     "model": "challenger",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "challenger",
+      "held_out": 6,
+      "selected": "challenger",
+      "why": "the baseline wins on the selection data"
+     },
      "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "UK-EUR",
      "state": "ADVISORY",
@@ -1500,9 +1688,15 @@ window.SNAPSHOT = {
      "horizon": 6,
      "item": "Euro sales less euro supplier payments",
      "kind": "FLOW",
-     "mape": "0.0677",
-     "model": "champion",
+     "mape": "0.0693",
+     "model": "challenger",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "challenger",
+      "held_out": 6,
+      "selected": "challenger",
+      "why": "the baseline wins on the selection data"
+     },
      "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "UK-EUR",
      "state": "ADVISORY",
@@ -1520,6 +1714,12 @@ window.SNAPSHOT = {
      "mape": "0.0691",
      "model": "challenger",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "challenger",
+      "held_out": 4,
+      "selected": "challenger",
+      "why": "the baseline wins on the selection data"
+     },
      "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "UK-EUR",
      "state": "ADVISORY",
@@ -1534,9 +1734,15 @@ window.SNAPSHOT = {
      "horizon": 1,
      "item": "Dollar-priced imports",
      "kind": "FLOW",
-     "mape": "0.0422",
-     "model": "champion",
+     "mape": "0.0568",
+     "model": "challenger",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "challenger",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "larger error than the baseline on held-out stress"
+     },
      "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "JP-USD",
      "state": "ADVISORY",
@@ -1551,9 +1757,15 @@ window.SNAPSHOT = {
      "horizon": 3,
      "item": "Dollar-priced imports",
      "kind": "FLOW",
-     "mape": "0.0531",
-     "model": "champion",
+     "mape": "0.0556",
+     "model": "challenger",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "challenger",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "larger error than the baseline on held-out stress"
+     },
      "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "JP-USD",
      "state": "ADVISORY",
@@ -1571,6 +1783,12 @@ window.SNAPSHOT = {
      "mape": "0.0545",
      "model": "challenger",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "challenger",
+      "held_out": 6,
+      "selected": "challenger",
+      "why": "the baseline wins on the selection data"
+     },
      "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "JP-USD",
      "state": "ADVISORY",
@@ -1588,6 +1806,12 @@ window.SNAPSHOT = {
      "mape": "0.0498",
      "model": "challenger",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "challenger",
+      "held_out": 5,
+      "selected": "challenger",
+      "why": "the baseline wins on the selection data"
+     },
      "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "JP-USD",
      "state": "ADVISORY",
@@ -1605,6 +1829,12 @@ window.SNAPSHOT = {
      "mape": "0.0074",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "CH-EUR",
      "state": "ADVISORY",
@@ -1622,6 +1852,12 @@ window.SNAPSHOT = {
      "mape": "0.0073",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "CH-EUR",
      "state": "ADVISORY",
@@ -1639,6 +1875,12 @@ window.SNAPSHOT = {
      "mape": "0.0057",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "CH-EUR",
      "state": "ADVISORY",
@@ -1656,6 +1898,12 @@ window.SNAPSHOT = {
      "mape": "0.0090",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 4,
+      "selected": "champion",
+      "why": "not worse than the baseline on 4 held-out stress cases"
+     },
      "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "CH-EUR",
      "state": "ADVISORY",
@@ -1673,6 +1921,12 @@ window.SNAPSHOT = {
      "mape": "0.0069",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "US-GBP-PAY",
      "state": "ADVISORY",
@@ -1690,6 +1944,12 @@ window.SNAPSHOT = {
      "mape": "0.0069",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "US-GBP-PAY",
      "state": "ADVISORY",
@@ -1707,6 +1967,12 @@ window.SNAPSHOT = {
      "mape": "0.0055",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "US-GBP-PAY",
      "state": "ADVISORY",
@@ -1724,6 +1990,12 @@ window.SNAPSHOT = {
      "mape": "0.0078",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "US-GBP-PAY",
      "state": "ADVISORY",
@@ -1741,6 +2013,12 @@ window.SNAPSHOT = {
      "mape": "0.0111",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "UK-USD-PAY",
      "state": "ADVISORY",
@@ -1758,6 +2036,12 @@ window.SNAPSHOT = {
      "mape": "0.0101",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "UK-USD-PAY",
      "state": "ADVISORY",
@@ -1775,6 +2059,12 @@ window.SNAPSHOT = {
      "mape": "0.0099",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 6,
+      "selected": "champion",
+      "why": "not worse than the baseline on 6 held-out stress cases"
+     },
      "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "UK-USD-PAY",
      "state": "ADVISORY",
@@ -1792,6 +2082,12 @@ window.SNAPSHOT = {
      "mape": "0.0127",
      "model": "champion",
      "over_hedge_rate": "0.0000",
+     "promotion": {
+      "decision": "champion",
+      "held_out": 4,
+      "selected": "champion",
+      "why": "not worse than the baseline on 4 held-out stress cases"
+     },
      "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
      "series": "UK-USD-PAY",
      "state": "ADVISORY",
@@ -1805,12 +2101,12 @@ window.SNAPSHOT = {
     "basis": "forecast",
     "currency": "USD",
     "entity": "SIM-CLI-ORVANE-DE",
-    "interval_buffer": "2809000",
+    "interval_buffer": "5532000",
     "may_release": false,
     "month": "2027-04",
-    "naive_buffer": "854400",
-    "naive_short": "1954600",
-    "point": "4272000.00",
+    "naive_buffer": "958200",
+    "naive_short": "4573800",
+    "point": "4791000.00",
     "released": "0",
     "series": "DE-USD",
     "state": "ADVISORY"
@@ -1819,12 +2115,12 @@ window.SNAPSHOT = {
     "basis": "forecast",
     "currency": "USD",
     "entity": "SIM-CLI-ORVANE-DE",
-    "interval_buffer": "2483000",
+    "interval_buffer": "4148000",
     "may_release": false,
     "month": "2027-05",
-    "naive_buffer": "755400",
-    "naive_short": "1727600",
-    "point": "3777000.00",
+    "naive_buffer": "718400",
+    "naive_short": "3429600",
+    "point": "3592000.00",
     "released": "0",
     "series": "DE-USD",
     "state": "ADVISORY"
@@ -1833,12 +2129,12 @@ window.SNAPSHOT = {
     "basis": "forecast",
     "currency": "USD",
     "entity": "SIM-CLI-ORVANE-DE",
-    "interval_buffer": "1295000",
+    "interval_buffer": "2661000",
     "may_release": false,
     "month": "2027-06",
-    "naive_buffer": "860800",
-    "naive_short": "434200",
-    "point": "4304000.00",
+    "naive_buffer": "834000",
+    "naive_short": "1827000",
+    "point": "4170000.00",
     "released": "0",
     "series": "DE-USD",
     "state": "ADVISORY"
@@ -1847,13 +2143,13 @@ window.SNAPSHOT = {
     "basis": "forecast",
     "currency": "USD",
     "entity": "SIM-CLI-ORVANE-JP",
-    "interval_buffer": "109000",
+    "interval_buffer": "396000",
     "may_release": false,
     "month": "2027-04",
-    "naive_buffer": "493800",
+    "naive_buffer": "499800",
     "naive_short": "0",
-    "point": "2469000.00",
-    "released": "384800",
+    "point": "2499000.00",
+    "released": "103800",
     "series": "JP-USD",
     "state": "ADVISORY"
    },
@@ -1861,12 +2157,12 @@ window.SNAPSHOT = {
     "basis": "forecast",
     "currency": "USD",
     "entity": "SIM-CLI-ORVANE-JP",
-    "interval_buffer": "455000",
+    "interval_buffer": "506000",
     "may_release": false,
     "month": "2027-05",
-    "naive_buffer": "427600",
-    "naive_short": "27400",
-    "point": "2138000.00",
+    "naive_buffer": "417400",
+    "naive_short": "88600",
+    "point": "2087000.00",
     "released": "0",
     "series": "JP-USD",
     "state": "ADVISORY"
@@ -2223,6 +2519,20 @@ window.SNAPSHOT = {
    "name": "Kwame Osei",
    "org": "Orvane Industries Group",
    "role": "Model validation, independent of treasury"
+  },
+  {
+   "approve_for": [],
+   "id": "P-BANK-QUANT",
+   "name": "Lucas Varga",
+   "org": "Talvane Bank",
+   "role": "Liquidity quantitative analyst, model developer"
+  },
+  {
+   "approve_for": [],
+   "id": "P-BANK-MRM",
+   "name": "Amara Nwosu",
+   "org": "Talvane Bank",
+   "role": "Model risk management, independent of the business"
   }
  ],
  "queue": [

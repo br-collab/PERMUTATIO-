@@ -1,5 +1,5 @@
 {
-  "version": "MODELS-2026-12-09-B",
+  "version": "MODELS-2026-12-09-C",
   "effective_from": "2026-12-09",
   "source_type": "internal_policy",
   "note": "The model inventory (charter 8.4 rule 6; SR 26-2 and OCC Bulletin 2026-13 as cited in the charter, to verify against current guidance before reliance). One record per model: purpose, owner, developer, independent validators, the exact version, its limits and its monitoring parameters. A model sizes nothing until a validator who did not build it has signed this exact version. Fictional people and organisations.",
@@ -7,15 +7,15 @@
     {
       "id": "SIM-MDL-FXF-001",
       "name": "Orvane FX flow forecaster",
-      "version": "1.1.0",
-      "spec_digest": "sha256:56308819049d1487",
+      "version": "1.2.0",
+      "spec_digest": "sha256:d13fa638b0f8edfd",
       "purpose": "Forecast Orvane's monthly foreign currency flows and payroll by entity, currency and month, with a 90% interval, to size cash flow hedges inside policy SIM-FXP-ORVANE.",
       "owner": "P-ORV-TREAS",
       "developer": "P-ORV-ANALYST",
       "validators": [
         "P-ORV-MRM"
       ],
-      "method": "Champion: least squares on trend, annual season, business days and quarter end. Challenger: the same month last year. Champion used only where it beats the challenger at that horizon. Scheduled amounts (contract installments, an HR-plan bonus) are kept apart: the models learn the routine flow and the known amount is added back. Intervals: split conformal on backtest errors at the horizon, and linear quantile regression on the same drivers; the hedge uses the more conservative low end.",
+      "method": "Champion: least squares on trend, annual season, business days and quarter end. Challenger: the same month last year. Champion used only where it beats the challenger at that horizon. Scheduled amounts (contract installments, an HR-plan bonus) are kept apart: the models learn the routine flow and the known amount is added back. Intervals: split conformal on backtest errors at the horizon, and linear quantile regression on the same drivers; the hedge uses the more conservative low end. ORDER 12: the last 6 stress deadlines are held out of selection, and the champion is used only if it is no worse than the challenger on them.",
       "data": "36 months of synthetic monthly actuals with a schedule of known amounts (data/fx_history_orvane.json) and the payroll register (data/payroll_orvane.json).",
       "uses": [
         "Sizing FX cash flow hedges for Orvane under SIM-FXP-ORVANE"
@@ -55,8 +55,63 @@
         {
           "version": "1.1.0",
           "what": "Scheduled amounts separated from routine flows; quantile regression as a second interval method; stress months scored apart (ORDER PERMUTATIO-11). A new version: it needs its own validation."
+        },
+        {
+          "version": "1.2.0",
+          "what": "Promotion only on held-out stress cases (rule B16, ORDER PERMUTATIO-12). A selection-rule change, so the validator signature on 1.1.0 does not carry over."
         }
       ]
+    },
+    {
+      "id": "SIM-MDL-DLY-001",
+      "name": "Daily cash forecaster for sweep buffers",
+      "version": "1.0.0",
+      "spec_digest": "sha256:2f07c686a77188fe",
+      "purpose": "Forecast each business day's net outflow on a client operating account, with a one-sided upper bound, to size the sweep buffer under the sweep agreement.",
+      "owner": "P-HTB",
+      "developer": "P-BANK-QUANT",
+      "validators": [
+        "P-BANK-MRM"
+      ],
+      "method": "Champion: least squares on weekday, month end, month start, the day after a holiday and trend, refitted every 20 business days. Challenger: the same weekday last week. The champion is used only if it stays within the shortfall tolerance with a smaller buffer, and is no worse than the baseline on the last 6 stress days, which selection never saw. Known payroll, tax and FX funding outflows are added back. Buffer: one-sided 99% upper bound by split conformal on past errors.",
+      "data": "About two years of synthetic business days for SIM-DDA-ORVANE-US-USD (permutatio/daily.py).",
+      "uses": [
+        "Sizing the daily sweep buffer for Orvane US under SIM-SWP-ORVANE-US"
+      ],
+      "not_for": [
+        "Any account without its own backtest",
+        "Intraday hour-by-hour positions",
+        "Amounts already in an approved payroll register or tax schedule (known, not forecast)"
+      ],
+      "limits": [
+        "Business-day granularity; intraday timing is not modelled",
+        "A synthetic fixed-date holiday rule; no regional calendars",
+        "Synthetic history; calibration to any real company is not claimed"
+      ],
+      "changes": [
+        {
+          "version": "1.0.0",
+          "what": "First version (ORDER PERMUTATIO-12)."
+        }
+      ],
+      "monitoring": {
+        "unit": "Account, currency and decision deadline (the daily sweep), as D13 states",
+        "metric": "Shortfall rate: share of deadlines where the cash needed exceeded the cash the forecast left available",
+        "tolerance": "0.02",
+        "min_sample": 30,
+        "window": 60,
+        "reinstatement_clean": 20,
+        "coverage": "diagnostic only",
+        "critical_sources": [
+          "payroll",
+          "tax",
+          "fx_funding"
+        ],
+        "source_max_age_hours": 24,
+        "stress": "Month ends, the day after a holiday, and days carrying scheduled payroll or tax",
+        "stress_min_sample": 10,
+        "source": "D13 and D14 (charter Annex G, approved 1 Dec 2026), applied as written: this is the daily sweep deadline D13 was drafted for. Stress subset minimum PROPOSED (D19)."
+      }
     }
   ]
 }

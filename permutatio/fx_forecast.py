@@ -196,6 +196,10 @@ def publication(run: ForecastRun) -> dict[str, Any]:
                 "stress_deadlines": len(sc.stress_points),
                 "stress_over_hedge_rate": str(sc.stress_rate()),
                 "state": u.state.value, "reason": u.reason,
+                "promotion": None if not sr.promotion else {
+                    "selected": sr.promotion[h].selected, "decision": sr.promotion[h].decision,
+                    "held_out": len(sr.promotion[h].held_out), "why": sr.promotion[h].reason,
+                },
             })  # fmt: skip
             if sr.blended is not None:
                 b = sr.blended[h]

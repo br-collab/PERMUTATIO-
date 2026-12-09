@@ -535,6 +535,53 @@ def forecasting() -> dict[str, Any]:
     }  # fmt: skip
 
 
+def cash_day() -> dict[str, Any]:
+    """ORDER 12: the daily sweep-buffer model and the day's entry-level reconciliation, for
+    the bank's operator view. Same engine as ``permutatio cash-day``."""
+    from datetime import timedelta
+
+    from permutatio import daily, recon
+    from permutatio.decisions import DecisionRegister
+    from permutatio.model_risk import ModelRecord, ModelRisk
+
+    store, people_ = EventStore(":memory:"), Directory.load()
+    risk = ModelRisk(store, people_, ModelRecord.load("SIM-MDL-DLY-001"),
+                     DecisionRegister(store, people_), code_digest=daily.daily_digest,
+                     agent="agent.liquidity")  # fmt: skip
+    risk.validate("bank.mrm", risk.record.spec_digest, "Backtest and holdout reviewed.", NOW)
+    r = daily.run(daily.generate())
+    fresh = NOW - timedelta(hours=1)
+    srcs: dict[str, Any] = {k: fresh for k in ("payroll", "tax", "fx_funding", "erp_actuals")}
+    fc, st = daily.sweep_input(r, risk, srcs, NOW)
+    nd, e, p = daily.next_day(r), daily.economics(r), r.promotion
+    assert p is not None
+    noon, eod = recon.run_day(recon.synthetic_day())
+    rec = risk.record
+    return {
+        "model": {"id": rec.id, "version": rec.version, "digest": rec.spec_digest,
+                  "owner": people_.names[rec.owner]["name"],
+                  "validator": people_.names[sorted(rec.validators)[0]]["name"]},
+        "unit": {**daily.summary(r), "state": st.state.value, "reason": st.reason,
+                 "sizes": fc is not None},
+        "promotion": {"decision": p.decision, "why": p.reason, "held_out": list(p.held_out),
+                      "metric": p.metric, "champion_error": str(p.champion_error),
+                      "challenger_error": str(p.challenger_error),
+                      "champion_shortfalls": p.champion_shortfalls,
+                      "challenger_shortfalls": p.challenger_shortfalls},
+        "next_day": {"day": nd.day.isoformat(), "point": str(nd.point), "keep": str(nd.upper)},
+        "economics": {"naive": str(e.naive_buffer), "interval": str(e.interval_buffer),
+                      "released": str(e.released), "shortfall_days": e.shortfall_days,
+                      "cost": str(e.shortfall_cost), "yield": str(e.extra_yield),
+                      "ratio": None if e.ratio is None else str(e.ratio), "passes": e.passes_d14},
+        "recon": [{"channel": x.channel, "as_of": x.as_of, "matched": len(x.matched),
+                   "pending": len(x.pending), "rate": str(x.match_rate),
+                   "by_reference": str(x.by_reference),
+                   "breaks": [{"kind": b.kind.value, "ref": b.ref, "detail": b.detail,
+                               "owner": b.owner} for b in x.breaks]}
+                  for x in (noon, eod)],
+    }  # fmt: skip
+
+
 def build() -> dict[str, Any]:
     refdata = load_reference_data()
     store = EventStore(":memory:")
@@ -737,6 +784,7 @@ def build() -> dict[str, Any]:
         "dictionary": dictionary(),
         "readiness": readiness(clock),
         "forecasting": forecasting(),
+        "cash_day": cash_day(),
     }
 
 

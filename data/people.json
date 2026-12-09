@@ -204,6 +204,26 @@
         "orvane.mrm"
       ],
       "approve_for": []
+    },
+    {
+      "id": "P-BANK-QUANT",
+      "name": "Lucas Varga",
+      "org": "Talvane Bank",
+      "role": "Liquidity quantitative analyst, model developer",
+      "logins": [
+        "bank.quant"
+      ],
+      "approve_for": []
+    },
+    {
+      "id": "P-BANK-MRM",
+      "name": "Amara Nwosu",
+      "org": "Talvane Bank",
+      "role": "Model risk management, independent of the business",
+      "logins": [
+        "bank.mrm"
+      ],
+      "approve_for": []
     }
   ],
   "agents": [

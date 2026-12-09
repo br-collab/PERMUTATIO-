@@ -1,0 +1,37 @@
+SIMULATOR, NO REAL MONEY, NOT A BANK
+PERMUTATIO 0.1.0: Orvane's daily cash and reconciliation
+
+1. The model record: SIM-MDL-DLY-001 v1.0.0 (sha256:2f07c686a77188fe), for the dollar operating account's sweep buffer
+   The developer signs his own model: refused (bank.quant built SIM-MDL-DLY-001; the builder cannot be its validator)
+   The independent validator signs: validated = True
+
+2. History: 557 business days to 2027-03-02; one day ahead, refitted every 20 days
+   Promotion (B16): held out 6 stress days selection never saw (2027-01-15 to 2027-02-26)
+   On those days: champion 0 shortfalls, error 117,667; baseline 0 shortfalls, error 542,167 (MAE)
+   Decision: champion, because not worse than the baseline on 6 held-out stress cases
+   Accuracy, published: 338 decision deadlines; funding shortfalls 1.67% over the last 60, 1.18% over all; stress days 48, shortfalls 0.00%
+
+3. Next business day 2027-03-03: routine net outflow -354,000, known 0; keep available 310,000
+   Drivers: level -289,000, trend -65,000
+   Unit SIM-DDA-ORVANE-US-USD:d1:h1: ACTIVE; the sweep sizes from it
+   With the payroll file missing: STOPPED; the sweep holds (critical source payroll is missing; stopped (B16))
+
+4. FX funding from the payroll chain: SIM-PAY-US-GBP-PAY-202703 is funded on 2027-03-24 at 1,500,000 dollars (spot)
+   Had it fallen due tomorrow, the cash to keep would be 1,810,000 instead of 310,000: known, added in full, never forecast
+
+5. Economics (D14): the habit keeps 1,088,000 (worst routine day in a year); the interval keeps 664,000; released 424,000
+   Shortfall days 4, facility cost 89; extra yield 15,924; cost over yield 0.0056; passes D14 = True
+
+6. Reconciliation of SIM-DDA-ORVANE-US-USD on 2027-03-02, entry by entry
+   Noon (camt.054 notifications): 58 matched, 60 not reported yet, match rate 95.08% of what is reported
+   End of day (camt.053, schema valid): 117 matched of 120 expected and 120 reported; match rate 97.50%; by reference 95.73%
+   Break at noon, DUPLICATE: SIM-RCPT-0005, reported twice: 27161.00; owner P-ORV-OPS
+   Break at noon, AMOUNT: SIM-RCPT-0003, records 60961.00, bank 61061.00; owner P-ORV-OPS
+   Break at noon, VALUE_DATE: SIM-RCPT-0010, records 2027-03-02, bank 2027-03-03; owner P-ORV-OPS
+   Break at end of day, AMOUNT: SIM-RCPT-0003, records 60961.00, bank 61061.00; owner P-ORV-OPS
+   Break at end of day, VALUE_DATE: SIM-RCPT-0010, records 2027-03-02, bank 2027-03-03; owner P-ORV-OPS
+   Break at end of day, MISSING_ON_STATEMENT: SIM-RCPT-0020, customer receipt 38031.00 on 2027-03-02; owner P-ORV-OPS
+   Break at end of day, MISSING_IN_RECORDS: SIM-FEE-0001, account maintenance fee -45.00 on 2027-03-02; owner P-ORV-OPS
+   Nothing is posted, written off or forced to match.
+
+SIMULATOR, NO REAL MONEY, NOT A BANK

@@ -424,6 +424,41 @@
       "term": "Stress month",
       "group": "Forecasting",
       "meaning": "A quarter end, December, or a month with fewer than 20 business days. Forecast accuracy in these months is scored on its own."
+    },
+    {
+      "term": "Held-out stress case",
+      "group": "Forecasting",
+      "meaning": "A recent stress deadline removed before a model is chosen. The champion is promoted only if it is no worse than the baseline on these cases (rule B16)."
+    },
+    {
+      "term": "Promotion",
+      "group": "Forecasting",
+      "meaning": "Putting the champion model into use for a unit. Allowed only after it beats the baseline on the selection data and is no worse on held-out stress cases."
+    },
+    {
+      "term": "Funding shortfall",
+      "group": "Forecasting",
+      "meaning": "A day whose actual cash need exceeded the cash the forecast kept available. The side that hurts for a sweep buffer."
+    },
+    {
+      "term": "Sweep buffer",
+      "group": "Sweeps",
+      "meaning": "The cash kept in the operating account instead of swept: the daily forecast plus a one-sided 99% bound, plus known payments in full."
+    },
+    {
+      "term": "D14",
+      "group": "Forecasting",
+      "meaning": "The economics test: the facility cost of a buffer's shortfall days must stay under 25% of the extra yield from the cash it releases."
+    },
+    {
+      "term": "Match rate",
+      "group": "Reconciliation",
+      "meaning": "Matched entries over all entries on either side, published per reconciliation. During the day, over what the bank has reported so far."
+    },
+    {
+      "term": "Break",
+      "group": "Reconciliation",
+      "meaning": "A difference between the client's records and the bank's lines: amount, value date, missing on the statement, missing in the records, or duplicate. Each has an owner; nothing is forced to match."
     }
   ]
 }
