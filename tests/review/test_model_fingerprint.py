@@ -32,3 +32,37 @@ def test_fingerprints_follow_implementation(monkeypatch, module, affected):
         tuple(digest() != before for digest, before in zip(digests, original, strict=True))
         == affected
     )
+
+
+def test_a_signature_binds_the_version_as_well_as_the_fingerprint():
+    """A new version number is a new approval, even if the fingerprint did not move."""
+    from dataclasses import replace
+    from datetime import UTC, datetime
+
+    from permutatio.decisions import DecisionRegister
+    from permutatio.ledger import EventStore
+    from permutatio.model_risk import ModelRecord, ModelRisk
+    from permutatio.release import Directory
+
+    now = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
+    store, people = EventStore(), Directory.load()
+    rec = ModelRecord.load("SIM-MDL-DLY-001")
+    signed = ModelRisk(
+        store,
+        people,
+        rec,
+        DecisionRegister(store, people),
+        code_digest=daily.daily_digest,
+        agent="agent.liquidity",
+    )
+    signed.validate("bank.mrm", rec.spec_digest, "Reviewed.", now)
+    assert signed.validated()
+    bumped = ModelRisk(
+        store,
+        people,
+        replace(rec, version="9.9.9"),
+        DecisionRegister(store, people),
+        code_digest=daily.daily_digest,
+        agent="agent.liquidity",
+    )
+    assert not bumped.validated()
