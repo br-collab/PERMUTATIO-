@@ -1,0 +1,17 @@
+flowchart TD
+  H["557 business days of synthetic actuals<br/>for Orvane's dollar operating account"] --> K["Known amounts kept apart:<br/>payroll, quarterly tax, FX funding<br/>from the payroll chain"]
+  H --> B["Backtest one day ahead, refitted every 20 days<br/>only data known at each deadline"]
+  B --> SEL{"Selection, with the last 6 stress days<br/>held out: champion within the shortfall<br/>tolerance and needing less cash?"}
+  SEL -- no --> BL["Baseline: same weekday last week"]
+  SEL -- yes --> HO{"On the held-out stress days:<br/>no more funding shortfalls<br/>and no larger error than the baseline?"}
+  HO -- no --> BL
+  HO -- yes --> CH["Champion in use"]
+  CH --> U
+  BL --> U{"Model unit: validated by someone<br/>other than its builder, sources fresh,<br/>shortfalls within 2%?"}
+  K --> BUF
+  U -- active --> BUF["Cash to keep = forecast + 99% upper bound<br/>+ known amounts in full"]
+  U -- "missing payroll, tax or FX funding file" --> ST["Stopped, recorded, decision<br/>to the owner; the sweep holds"]
+  BUF --> SW["Sweep engine sizes the sweep<br/>(standing instruction, two signers)"]
+  BUF --> E{"D14: facility cost of shortfalls<br/>under 25% of the extra yield?"}
+  SW --> R["Reconciliation, entry by entry:<br/>noon from camt.054, end of day from camt.053"]
+  R --> BR["Breaks named and owned:<br/>amount, value date, missing, duplicate<br/>nothing posted or forced"]

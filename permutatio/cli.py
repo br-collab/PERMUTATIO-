@@ -715,6 +715,146 @@ def run_token_sweep() -> dict[str, object]:
     return {"healthy": ok and results == ["refused", "refused"] and held == d.total}
 
 
+def run_cash_day() -> dict[str, object]:
+    """ORDER PERMUTATIO-12 narrated: a daily cash forecast that sizes the sweep buffer, the
+    held-out promotion test, the economics, and entry-level reconciliation of the day."""
+    from datetime import UTC, datetime, timedelta
+
+    from permutatio import daily, recon
+    from permutatio.decisions import DecisionRegister
+    from permutatio.forecast import PayrollRegister
+    from permutatio.fx import FxBook
+    from permutatio.ledger import EventStore
+    from permutatio.messages.schema import schema_errors
+    from permutatio.model_risk import ModelRecord, ModelRisk
+    from permutatio.release import AuthorityError, Directory
+
+    say = print
+    now = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
+    store, people = EventStore(), Directory.load()
+    risk = ModelRisk(
+        store,
+        people,
+        ModelRecord.load("SIM-MDL-DLY-001"),
+        DecisionRegister(store, people),
+        code_digest=daily.daily_digest,
+        agent="agent.liquidity",
+    )
+    rec = risk.record
+    say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: Orvane's daily cash and reconciliation\n")
+    say(f"1. The model record: {rec.version_id}, for the dollar operating account's sweep buffer")
+    try:
+        risk.validate("bank.quant", rec.spec_digest, "I built it", now)
+        own = "accepted"
+    except AuthorityError as exc:
+        own = f"refused ({exc})"
+    say(f"   The developer signs his own model: {own}")
+    risk.validate("bank.mrm", rec.spec_digest, "Backtest reviewed; holdout reviewed.", now)
+    say(f"   The independent validator signs: validated = {risk.validated()}")
+
+    h = daily.generate()
+    r = daily.run(h)
+    p = r.promotion
+    assert p is not None
+    s = daily.summary(r)
+    say(
+        f"\n2. History: {len(h.days)} business days to {h.days[-1]}; one day ahead, refitted every "
+        f"{daily.REFIT_EVERY} days"
+    )
+    say(
+        f"   Promotion (B16): held out {len(p.held_out)} stress days selection never saw "
+        f"({p.held_out[0]} to {p.held_out[-1]})"
+    )
+    say(
+        f"   On those days: champion {p.champion_shortfalls} shortfalls, "
+        f"error {p.champion_error:,}; "
+        f"baseline {p.challenger_shortfalls} shortfalls, error {p.challenger_error:,} ({p.metric})"
+    )
+    say(f"   Decision: {p.decision}, because {p.reason}")
+    say(
+        f"   Accuracy, published: {s['deadlines']} decision deadlines; funding shortfalls "
+        f"{float(s['shortfall_rate']):.2%} over the last 60, {float(s['shortfall_rate_all']):.2%} "
+        f"over all; stress days {s['stress_deadlines']}, shortfalls {float(s['stress_rate']):.2%}"
+    )
+
+    sources: dict[str, datetime | None] = {
+        "payroll": now - timedelta(hours=2),
+        "tax": now - timedelta(hours=2),
+        "fx_funding": now - timedelta(hours=2),
+        "erp_actuals": now - timedelta(hours=1),
+    }
+    fc, status = daily.sweep_input(r, risk, sources, now)
+    nd = daily.next_day(r)
+    say(
+        f"\n3. Next business day {nd.day}: routine net outflow {nd.routine_point:,.0f}, known "
+        f"{sum((a for _, a in nd.known), Decimal(0)):,.0f}; keep available {nd.upper:,.0f}"
+    )
+    say("   Drivers: " + ", ".join(f"{n} {v:+,.0f}" for n, v in nd.drivers[:3]))
+    say(
+        f"   Unit {status.unit}: {status.state.value}; the sweep "
+        f"{'sizes from it' if fc else 'holds'}"
+    )
+    stale = {**sources, "payroll": None}
+    fc2, st2 = daily.sweep_input(r, risk, stale, now)
+    say(
+        f"   With the payroll file missing: {st2.state.value}; the sweep "
+        f"{'sizes from it' if fc2 else 'holds'} ({st2.reason})"
+    )
+
+    payroll, book = PayrollRegister.load(), FxBook.load()
+    assert payroll is not None
+    gbp = next(x for x in payroll.runs if x.entity == "SIM-CLI-ORVANE-US" and x.currency == "GBP")
+    extra = daily.fx_funding(payroll, gbp.funding_cutoff.date(), book.market.spot)
+    with_fx = daily.next_day(r, extra)
+    say(
+        f"\n4. FX funding from the payroll chain: {gbp.run_id} is funded on "
+        f"{gbp.funding_cutoff.date()} at {extra[0][1]:,.0f} dollars (spot)"
+    )
+    say(
+        f"   Had it fallen due tomorrow, the cash to keep would be {with_fx.upper:,.0f} "
+        f"instead of {nd.upper:,.0f}: known, added in full, never forecast"
+    )
+
+    e = daily.economics(r)
+    say(
+        f"\n5. Economics (D14): the habit keeps {e.naive_buffer:,} (worst routine day in a year); "
+        f"the interval keeps {e.interval_buffer:,}; released {e.released:,}"
+    )
+    say(
+        f"   Shortfall days {e.shortfall_days}, facility cost {e.shortfall_cost:,}; extra yield "
+        f"{e.extra_yield:,}; cost over yield {e.ratio}; passes D14 = {e.passes_d14}"
+    )
+
+    d = recon.synthetic_day()
+    noon, eod = recon.run_day(d)
+    stmt = recon.statement(d.account, d.day, Decimal("5000000.00"), d.eod)
+    errs = schema_errors(stmt.render())
+    say(f"\n6. Reconciliation of {d.account} on {d.day}, entry by entry")
+    say(
+        f"   Noon (camt.054 notifications): {len(noon.matched)} matched, {len(noon.pending)} "
+        f"not reported yet, match rate {noon.match_rate:.2%} of what is reported"
+    )
+    say(
+        f"   End of day (camt.053, schema {'valid' if not errs else 'INVALID'}): "
+        f"{len(eod.matched)} matched of {len(d.expected)} expected and {len(d.eod)} reported; "
+        f"match rate {eod.match_rate:.2%}; by reference {eod.by_reference:.2%}"
+    )
+    for when, rec_ in (("noon", noon), ("end of day", eod)):
+        for b in rec_.breaks:
+            say(f"   Break at {when}, {b.kind.value}: {b.ref}, {b.detail}; owner {b.owner}")
+    say("   Nothing is posted, written off or forced to match.")
+    healthy = (
+        risk.validated()
+        and fc is not None
+        and fc2 is None
+        and not errs
+        and own.startswith("refused")
+        and len(eod.breaks) == 4
+    )
+    say(f"\n{SIMULATOR_MARKER}")
+    return {"healthy": healthy}
+
+
 def run_fx_forecast() -> dict[str, object]:
     """ORDER PERMUTATIO-10 narrated: forecasts with intervals, model risk, and the payroll chain
     from payroll date to funding, all feeding order 8's unchanged controls."""
@@ -927,9 +1067,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("fx", help="a group treasury's currency risk, from exposure to report")
     sub.add_parser("token-sweep", help="a sweep into a fund whose register is on a chain")
     sub.add_parser("fx-forecast", help="FX forecasts with intervals, model risk, payroll chain")
+    sub.add_parser("cash-day", help="daily cash forecast, sweep buffer, and reconciliation")
     args = parser.parse_args(argv)
     if args.command == "fx":
         return 0 if run_fx()["healthy"] else 1
+    if args.command == "cash-day":
+        return 0 if run_cash_day()["healthy"] else 1
     if args.command == "fx-forecast":
         return 0 if run_fx_forecast()["healthy"] else 1
     if args.command == "token-sweep":

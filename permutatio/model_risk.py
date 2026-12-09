@@ -22,6 +22,7 @@ SIMULATOR, NO REAL MONEY, NOT A BANK.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -130,6 +131,10 @@ class ModelRisk:
     record: ModelRecord
     decisions: DecisionRegister | None = None
     raised: list[str] = field(default_factory=list)
+    code_digest: Callable[[], str] = model_digest
+    agent: str = "agent.fx"
+    """ORDER 12: the agent that hands a stop to the model's owner."""
+    """ORDER 12: the digest of the model as it stands in code (one per model family)."""
 
     # -- validation --
     def _person(self, actor: str, allowed: frozenset[str], role: str) -> str:
@@ -160,7 +165,7 @@ class ModelRisk:
         )  # fmt: skip
 
     def validated(self) -> bool:
-        if self.record.spec_digest != model_digest():
+        if self.record.spec_digest != self.code_digest():
             return False
         return any(e.payload["model"] == self.record.id
                    and e.payload["spec_digest"] == self.record.spec_digest
@@ -188,14 +193,19 @@ class ModelRisk:
                           {"unit": unit, "model": self.record.id, "kind": "STOP", "seq": seq,
                            "reason": reason, "at": now.isoformat()})  # fmt: skip
         if self.decisions is not None:
-            did = f"MDL-{seq + 1:03d}"
-            self.decisions.raise_decision("agent.fx", DecisionRecord(
+            did = f"MDL-{self.record.id[-7:-4]}-{seq + 1:03d}"
+            effect = (
+                "hedges for this unit stay capped at the unreliable ratio"
+                if self.agent == "agent.fx"
+                else "automatic sizing for this unit stays off"
+            )
+            self.decisions.raise_decision(self.agent, DecisionRecord(
                 did, f"Forecasting model stopped for {unit}: {reason}", DecisionKind.POLICY, now,
-                "agent.fx", self.record.owner, (f"model-stop:{unit}:{seq}",),
-                (("A", "Keep it stopped; hedges for this unit stay capped at the unreliable ratio"),
+                self.agent, self.record.owner, (f"model-stop:{unit}:{seq}",),
+                (("A", f"Keep it stopped; {effect}"),
                  ("B", "Ask model validation to review the breach and the data")),
-                "B", "agent.fx", "A stopped model sizes nothing until a validator reinstates it.",
-                "Hedges for this unit stay capped until the decision is taken.",
+                "B", self.agent, "A stopped model sizes nothing until a validator reinstates it.",
+                f"Until the decision is taken, {effect}.",
             ))  # fmt: skip
             self.raised.append(did)
 
@@ -225,7 +235,7 @@ class ModelRisk:
             return UnitStatus(unit, state, reason, score.sample, rate, score.coverage, score.mape,
                               score.clean_run())  # fmt: skip
 
-        if self.record.spec_digest != model_digest():
+        if self.record.spec_digest != self.code_digest():
             return st(UnitState.UNVALIDATED, "the model in code is not the version in the "
                       "inventory; it must be validated again")  # fmt: skip
         if not self.validated():

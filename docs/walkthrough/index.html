@@ -85,11 +85,11 @@ blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font
     <div><b>5</b><span>reasons it exists, each traced to a source</span></div>
     <div><b>2</b><span>dashboards: the bank's and the client's</span></div>
     <div><b>6</b><span>workflows, drawn from the code</span></div>
-    <div><b>394</b><span>tests passing on main</span></div>
+    <div><b>413</b><span>tests passing on main</span></div>
     <div><b>5</b><span>separate roles on a single FX trade</span></div>
   </div>
   <nav class="toc" aria-label="Contents">
-    <a href="#why">Why it exists</a><a href="#architecture">Architecture</a><a href="#howto">How to view it</a><a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#fxforecast">FX forecasting</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
+    <a href="#why">Why it exists</a><a href="#architecture">Architecture</a><a href="#howto">How to view it</a><a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#fxforecast">FX forecasting</a><a href="#cashday">Daily cash</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
   </nav>
 </div></header>
 
@@ -125,13 +125,14 @@ blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font
 
 <section class="band part" id="praetorium"><div class="wrap">
   <h2>PRAETORIUM: the bank's operating picture</h2>
-  <p>For leadership and operations. Decisions that need a person come first; then the release engine, liquidity, client limits, exceptions, what the picture cannot see, and the dictionary.</p>
+  <p>For leadership and operations. Decisions that need a person come first; then the release engine, liquidity, client limits, exceptions, client models and reconciliation, what the picture cannot see, and the dictionary.</p>
   <div class="gallery">
     <figure class="wide"><a class="shot" href="img/p-queue.jpg"><img src="img/p-queue.jpg" alt="Decision queue with owners, ages, evidence, due times and status" loading="lazy"></a><figcaption><b>Decision queue.</b> From the decision register: owners are registered people, ages and escalation are computed. Leads to the <a href="#decisions">decision register</a> workflow.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-escalated.jpg"><img src="img/p-escalated.jpg" alt="The escalated decision in full: what the engine did, options, recommendation, cost of waiting" loading="lazy"></a><figcaption><b>The escalated decision, in full.</b> What the engine did, the options, the agent's recommendation (labelled as a recommendation) and the cost of waiting.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-release.jpg"><img src="img/p-release.jpg" alt="Release engine panel: two released, three held, one blocked" loading="lazy"></a><figcaption><b>Release engine.</b> Every payment the message lab tried to send this morning: two released, three waiting for a person (approval, second channel, screening), one agent refused. See <a href="#release">payment release</a>.</figcaption></figure>
     <figure><a class="shot" href="img/p-liquidity.jpg"><img src="img/p-liquidity.jpg" alt="Intraday liquidity and routes on the clock" loading="lazy"></a><figcaption><b>Liquidity and the clock.</b> Settled cash against the platform cap, and each route's cut-off, reachable or not.</figcaption></figure>
     <figure><a class="shot" href="img/p-limits.jpg"><img src="img/p-limits.jpg" alt="Client group limits" loading="lazy"></a><figcaption><b>Client group limits.</b> Outstanding exposure against each group's limit and per-payment ceiling.</figcaption></figure>
+    <figure class="wide"><a class="shot" href="img/p-models.jpg"><img src="img/p-models.jpg" alt="Client models and reconciliation: each model unit's state, the model in use and why, published accuracy" loading="lazy"></a><figcaption><b>Client models and reconciliation.</b> Every client forecasting unit with its state, the model in use and the held-out stress test behind it, published accuracy, and the day's reconciliation breaks with their owner. See <a href="#cashday">daily cash</a>.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-readiness.jpg"><img src="img/p-readiness.jpg" alt="What this picture cannot see, each gap with an owner" loading="lazy"></a><figcaption><b>Readiness.</b> What the picture cannot see, each gap with a named owner or "no owner assigned yet".</figcaption></figure>
   </div>
 </div></section>
@@ -252,6 +253,26 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
     </div>
   </article>
 
+  <article class="flow" id="cashday">
+    <div class="diagram"><a class="shot" href="flows/cash-day.png"><img src="flows/cash-day.png" alt="Daily cash forecast, promotion on held-out stress days, the sweep buffer and entry-level reconciliation" loading="lazy"></a></div>
+    <div>
+      <h3>4c. The daily cash buffer and reconciliation</h3>
+      <p class="why">Amtrak's two lessons, carried down to the day: keep the lumps apart from the routine, and reconcile every entry. A model earns its place on stress days it was never chosen on.</p>
+      <ol>
+        <li>557 business days of synthetic history for Orvane's dollar operating account. Payroll, quarterly tax and the dollar cost of foreign currency payroll are known amounts, added in full and never forecast.</li>
+        <li>A champion (weekday, month end, month start, the day after a holiday, trend) runs one day ahead against the same weekday last week. A shortfall here is a funding shortfall: the day needed more than the cash kept.</li>
+        <li>Promotion (rule B16): the last 6 stress days are held out of selection. The champion is used only if it is no worse than the baseline on them. The same test now applies to every FX unit, and it refuses 6 champions the selection data alone would have chosen.</li>
+        <li>The cash to keep is the forecast plus a one-sided 99% bound from its own errors. It keeps USD 664,000 instead of the USD 1,088,000 a worst-day habit would keep, and the facility cost of its 4 shortfall days is under 1% of the extra yield (D14).</li>
+        <li>Only an active unit sizes the sweep. A missing payroll, tax or FX funding file stops the model and the sweep holds until a person decides.</li>
+        <li>Reconciliation, entry by entry: at noon from the bank's camt.054 notifications, at the end of the day from a camt.053 statement validated against the ISO 20022 schema. Five planted breaks are found, named and owned; the match rate is published (97.5%); nothing is posted or forced to match.</li>
+      </ol>
+      <div class="duties"><span class="duty"><b>Bank quant</b> builds the model</span><span class="duty"><b>Model validation</b> signs</span><span class="duty"><b>Treasury operations</b> owns every break</span><span class="duty"><b>Sweep agreement signers</b> set the limits</span></div>
+      <div class="run">uv run permutatio cash-day</div>
+      <details><summary>What the command prints</summary><pre class="run" id="cdout">Loading the recorded output…</pre></details>
+      <p class="meta">On screen: PRAETORIUM's Client models panel. Tests: <code>tests/order_12</code> (each of 17 controls disabled in turn was caught). Order: <code>docs/governance/ORDER-PERMUTATIO-12-v0_1.md</code>.</p>
+    </div>
+  </article>
+
   <article class="flow" id="correspondent">
     <div class="diagram"><a class="shot" href="flows/correspondent.png"><img src="flows/correspondent.png" alt="Correspondent banking gate" loading="lazy"></a></div>
     <div>
@@ -316,5 +337,9 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
   fetch("fx-forecast.txt").then(r => r.ok ? r.text() : Promise.reject(r.status))
     .then(t => { fc.textContent = t; })
     .catch(() => { fc.textContent = "Run: uv run permutatio fx-forecast"; });
+  const cd = document.getElementById("cdout");
+  fetch("cash-day.txt").then(r => r.ok ? r.text() : Promise.reject(r.status))
+    .then(t => { cd.textContent = t; })
+    .catch(() => { cd.textContent = "Run: uv run permutatio cash-day"; });
 }
 </script>

@@ -92,7 +92,7 @@ def row(**kw: Any) -> dict[str, Any]:
     base = {"entity": "SIM-CLI-ORVANE-US", "currency": "EUR", "month": "2027-04",
             "amount": "6000000.00", "item": "Euro sales (forecast)", "basis": "MODEL",
             "low": "5400000.00", "high": "6500000.00", "level": "0.90", "model": MODEL,
-            "model_version": "SIM-MDL-FXF-001 v1.1.0", "model_in_use": "champion",
+            "model_version": "SIM-MDL-FXF-001 v1.2.0", "model_in_use": "champion",
             "unit": "US-EUR:h3", "unit_status": "ACTIVE", "unit_reason": "validated",
             "forecast_as_of": NOW.isoformat()}  # fmt: skip
     return {**base, **kw}
@@ -374,7 +374,7 @@ def test_f24_every_proposal_records_the_model_and_policy_versions_it_was_decided
     w = world()
     props = w.desk.propose_all("agent.fx")
     model = [p for p in props if p.forecast_basis == "MODEL"]
-    assert model and all(p.model_version.startswith("SIM-MDL-FXF-001 v1.1.0") for p in model)
+    assert model and all(p.model_version.startswith("SIM-MDL-FXF-001 v1.2.0") for p in model)
     assert all(p.policy_version == "SIM-FXP-ORVANE v2" for p in props)
     p = model[0]
     changed = replace(p, model_version="SIM-MDL-FXF-001 v9")

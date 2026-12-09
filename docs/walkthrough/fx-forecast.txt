@@ -1,16 +1,16 @@
 SIMULATOR, NO REAL MONEY, NOT A BANK
 PERMUTATIO 0.1.0: Orvane FX forecasting and payroll chain
 
-1. The model record: SIM-MDL-FXF-001 v1.1.0 (sha256:56308819049d1487)
+1. The model record: SIM-MDL-FXF-001 v1.2.0 (sha256:d13fa638b0f8edfd)
    Owner Juliette Moreau; built by Nadia Ferreira; validated only by someone else.
    The developer tries to sign: refused (orvane.analyst built SIM-MDL-FXF-001; the builder cannot be its validator).
    Model validation signs this exact version: recorded.
 
 2. Backtests from 36 months of synthetic history (over-hedge rate, error, model used)
    US-EUR      h1 n24 0% 2.0% champ | h3 n22 0% 1.8% champ | h6 n19 0% 1.8% champ | h12 n13 0% 1.9% champ
-   DE-USD      h1 n24 8% 23.5% champ | h3 n22 5% 25.8% champ | h6 n19 0% 22.3% champ | h12 n13 0% 27.7% chall
-   UK-EUR      h1 n24 0% 6.9% champ | h3 n22 0% 7.3% champ | h6 n19 0% 6.8% champ | h12 n13 0% 6.9% chall
-   JP-USD      h1 n24 0% 4.2% champ | h3 n22 0% 5.3% champ | h6 n19 0% 5.4% chall | h12 n13 0% 5.0% chall
+   DE-USD      h1 n24 12% 31.2% chall | h3 n22 14% 31.8% chall | h6 n19 0% 27.6% chall | h12 n13 0% 27.7% chall
+   UK-EUR      h1 n24 0% 7.2% chall | h3 n22 0% 7.5% chall | h6 n19 0% 6.9% chall | h12 n13 0% 6.9% chall
+   JP-USD      h1 n24 0% 5.7% chall | h3 n22 0% 5.6% chall | h6 n19 0% 5.4% chall | h12 n13 0% 5.0% chall
    CH-EUR      h1 n24 0% 0.7% champ | h3 n22 0% 0.7% champ | h6 n19 0% 0.6% champ | h12 n13 0% 0.9% champ
    US-GBP-PAY  h1 n24 0% 0.7% champ | h3 n22 0% 0.7% champ | h6 n19 0% 0.6% champ | h12 n13 0% 0.8% champ
    UK-USD-PAY  h1 n24 0% 1.1% champ | h3 n22 0% 1.0% champ | h6 n19 0% 1.0% champ | h12 n13 0% 1.3% champ
@@ -50,12 +50,12 @@ PERMUTATIO 0.1.0: Orvane FX forecasting and payroll chain
 
 6. The same model on 48 months of synthetic history (a longer, labelled scenario)
    US euro sales, April: unit ACTIVE; hedge ratio 65%: the interval's low end allows the band middle.
-   German dollar purchases, 1 month: STOPPED (over-hedge rate 8.3% over the last 36 deadlines exceeds the 2% tolerance); decisions MDL-001, MDL-002 sent to the treasurer; hedges fall back to the cap.
+   German dollar purchases, 1 month: STOPPED (over-hedge rate 8.3% over the last 36 deadlines exceeds the 2% tolerance); decisions MDL-FXF-001, MDL-FXF-002 sent to the treasurer; hedges fall back to the cap.
 
 7. The Amtrak lesson: keep scheduled amounts apart, and publish the accuracy
    Euro sales carry three contract installments a year. Forecast blended, the 3-month error is 20.0%; routine flow forecast and the known installment added back, 1.8%.
    London payroll's December bonus, from the HR plan: 9.4% blended, 0.7% separated; the main model now beats the baseline there.
-   Cash held for dollar outflows over three months: a 20% rule of thumb against the forecast range releases USD 1,007,200 where the range is narrow, and shows the rule holding USD 4,143,800 too little where it is wide (German purchases). Released only once each unit is active.
+   Cash held for dollar outflows over three months: a 20% rule of thumb against the forecast range releases USD 726,200 where the range is narrow, and shows the rule holding USD 9,919,000 too little where it is wide (German purchases). Released only once each unit is active.
    Published: 28 units, each with decision dates tested, over-hedge rate, average error and range coverage; on ATRIUM's Forecasts tab.
 
 Order 8's five roles decided every trade. Healthy: True

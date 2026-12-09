@@ -32,6 +32,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
@@ -66,6 +67,8 @@ MODEL_SPEC = {
     "iteratively reweighted least squares; the hedge uses the more conservative low end of the "
     "two methods",
     "stress": "quarter-end months, December and months under 20 business days are scored apart",
+    "promotion": "the last 6 stress deadlines are held out of selection; the champion is used "
+    "only if it is also no worse than the challenger on them, in over-hedges and in MAPE",
 }
 """The model as specified. Its digest is the version a validator signs."""
 
@@ -374,11 +377,14 @@ class BacktestPoint:
     """ORDER 11: the known part of the target month, added to the routine forecast."""
     stress: bool = False
     """ORDER 11: a quarter-end month, December, or a month under 20 business days."""
+    side: str = "UNDER"
+    """ORDER 12: which side hurts. UNDER (a hedge): the actual came in below ``hedge``. OVER
+    (a cash buffer): the actual need came in above ``hedge``, the cash left available."""
 
     @property
     def shortfall(self) -> bool:
-        """The flow came in below the hedge: an over-hedge, the side that hurts."""
-        return self.actual < self.hedge
+        """The side that hurts: an over-hedge for FX, a funding shortfall for a sweep."""
+        return self.actual > self.hedge if self.side == "OVER" else self.actual < self.hedge
 
     @property
     def covered(self) -> bool | None:
@@ -473,6 +479,10 @@ class UnitScore:
             return D(0)
         return (D(sum(1 for p in pts if p.shortfall)) / len(pts)).quantize(D("0.0001"))
 
+    def only(self, keep: Callable[[BacktestPoint], bool]) -> UnitScore:
+        return UnitScore(self.series, self.horizon, self.model,
+                         tuple(p for p in self.points if keep(p)))  # fmt: skip
+
     @property
     def stress_points(self) -> tuple[BacktestPoint, ...]:
         return tuple(p for p in self.points if p.stress)
@@ -485,7 +495,7 @@ class UnitScore:
 
     @property
     def mape(self) -> Decimal:
-        errs = [abs(p.actual - p.point) / p.actual for p in self.points if p.actual]
+        errs = [abs(p.actual - p.point) / abs(p.actual) for p in self.points if p.actual]
         return (sum(errs, D(0)) / len(errs)).quantize(D("0.0001")) if errs else D(0)
 
     @property
@@ -561,6 +571,8 @@ class SeriesRun:
     blended: dict[int, UnitScore] | None = None
     """ORDER 11: for a series with scheduled amounts, the in-use model scored as if they were
     not separated, so the value of separating them is measured, not asserted."""
+    promotion: dict[int, Promotion] | None = None
+    """ORDER 12: horizon -> the promotion test on held-out stress cases."""
 
 
 def choose(champion: UnitScore, challenger: UnitScore) -> str:
@@ -569,6 +581,71 @@ def choose(champion: UnitScore, challenger: UnitScore) -> str:
         return "challenger"
     better = champion.mape < challenger.mape and champion.shortfalls <= challenger.shortfalls
     return "champion" if better else "challenger"
+
+
+HOLDOUT_STRESS = 6
+"""ORDER 12 (B16): the most recent stress deadlines are held out of model selection. The
+champion is promoted only if it is not worse than the baseline on them."""
+
+
+@dataclass(frozen=True)
+class Promotion:
+    """Why one unit uses the model it uses, published with the unit."""
+
+    unit: str
+    horizon: int
+    selected: str
+    """The choice on the selection data, with the held-out cases removed."""
+    held_out: tuple[str, ...]
+    """The decision deadlines (target periods) held out: stress cases neither model was
+    chosen on."""
+    champion_shortfalls: int
+    challenger_shortfalls: int
+    champion_error: Decimal
+    challenger_error: Decimal
+    metric: str
+    """MAPE for monthly FX units, mean absolute error for the daily cash unit."""
+    decision: str
+    reason: str
+
+
+def promote(
+    champion: UnitScore,
+    challenger: UnitScore,
+    select: Callable[[UnitScore, UnitScore], str],
+    k: int = HOLDOUT_STRESS,
+    error: Callable[[UnitScore], Decimal] | None = None,
+    metric: str = "MAPE",
+) -> Promotion:
+    """Choose on everything except the last ``k`` stress deadlines, then test the choice on
+    them. With no untouched stress case the champion cannot be promoted."""
+    held = {(p.origin, p.target) for p in [p for p in champion.points if p.stress][-k:]}
+
+    def kept(p: BacktestPoint) -> bool:
+        return (p.origin, p.target) not in held
+
+    sel = select(champion.only(kept), challenger.only(kept))
+    hc = champion.only(lambda p: not kept(p))
+    hb = challenger.only(lambda p: not kept(p))
+    err = error or (lambda u: u.mape)
+    ec, eb = err(hc), err(hb)
+    if not held:
+        decision, reason = "challenger", "no untouched stress cases to test the champion on"
+    elif sel != "champion":
+        decision, reason = "challenger", "the baseline wins on the selection data"
+    elif hc.shortfalls > hb.shortfalls:
+        decision, reason = "challenger", "more shortfalls than the baseline on held-out stress"
+    elif ec > eb:
+        decision, reason = "challenger", "larger error than the baseline on held-out stress"
+    else:
+        decision, reason = (
+            "champion",
+            f"not worse than the baseline on {len(held)} held-out stress cases",
+        )
+    return Promotion(
+        champion.series, champion.horizon, sel, tuple(sorted(t for _, t in held)),
+        hc.shortfalls, hb.shortfalls, ec, eb, metric, decision, reason,
+    )  # fmt: skip
 
 
 def run_series(
@@ -585,6 +662,7 @@ def run_series(
     input for a what-if (``business_days`` by month, or ``scale``)."""
     scores: dict[tuple[str, int], UnitScore] = {}
     in_use: dict[int, str] = {}
+    promotion: dict[int, Promotion] = {}
     blended: dict[int, UnitScore] | None = {} if series.scheduled else None
     for h in HORIZONS:
         ratio = hedge_ratio_at(max(h - 1, 1))
@@ -592,7 +670,8 @@ def run_series(
             scores[(name, h)] = UnitScore(
                 series.key, h, name, tuple(backtest(series, name, h, days, ratio))
             )
-        in_use[h] = choose(scores[("champion", h)], scores[("challenger", h)])
+        promotion[h] = promote(scores[("champion", h)], scores[("challenger", h)], choose)
+        in_use[h] = promotion[h].decision
         if blended is not None:
             blended[h] = UnitScore(series.key, h, in_use[h], tuple(
                 backtest(series, in_use[h], h, days, ratio, separate=False)))  # fmt: skip
@@ -630,7 +709,7 @@ def run_series(
             point * s, None if lo is None else lo * s, None if hi is None else hi * s,
             LEVEL, model, drivers, len(errs), known_amt, conf, quant,
         ))  # fmt: skip
-    return SeriesRun(series, scores, in_use, tuple(out), blended)
+    return SeriesRun(series, scores, in_use, tuple(out), blended, promotion)
 
 
 def top_drivers(f: FxForecast, n: int = 3) -> list[tuple[str, Decimal]]:

@@ -75,7 +75,7 @@
 <header class="bar"><div class="wrap">
   <div class="mark">PRAETORIUM<small>Talvane Financial Group operating picture</small></div>
   <nav class="nav" aria-label="Main">
-    <a href="#q-sec" aria-current="page">Decisions</a><a href="#liq-sec">Liquidity</a><a href="#x-sec">Exceptions</a><a href="#clock-h">Clock</a><a href="#lim-sec">Clients</a><a href="#gaps-sec">Readiness</a><a href="#foot">Sources and controls</a><a href="#dict-sec">Dictionary</a>
+    <a href="#q-sec" aria-current="page">Decisions</a><a href="#liq-sec">Liquidity</a><a href="#x-sec">Exceptions</a><a href="#clock-h">Clock</a><a href="#lim-sec">Clients</a><a href="#mdl-sec">Client models</a><a href="#gaps-sec">Readiness</a><a href="#foot">Sources and controls</a><a href="#dict-sec">Dictionary</a>
   </nav>
 </div></header>
 
@@ -131,6 +131,21 @@
   <section class="panel" id="x-sec" style="margin-top:18px" aria-labelledby="x-h">
     <h2 id="x-h">Exceptions by disposition</h2>
     <div class="exc" id="exc"></div>
+  </section>
+
+  <section class="panel" id="mdl-sec" style="margin-top:18px" aria-labelledby="mdl-h">
+    <h2 id="mdl-h">Client models and reconciliation</h2>
+    <p class="sub">Every forecasting unit that can size a hedge or a sweep for a client, in the state its monitoring rules put it in. A model is used only where it beat the simple baseline on stress cases held out of its selection. Synthetic data; Orvane is the only client with models.</p>
+    <div class="figs" id="mdl-figs"></div>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Unit</th><th>State</th><th>Model in use</th><th>Accuracy, published</th><th>Why</th></tr></thead>
+      <tbody id="mdl"></tbody>
+    </table></div>
+    <h3 class="sub" style="margin:14px 0 6px;font-weight:700">Reconciliation, entry by entry: Orvane's dollar operating account</h3>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>When</th><th>Matched</th><th>Match rate</th><th>Breaks and owner</th></tr></thead>
+      <tbody id="rec"></tbody>
+    </table></div>
   </section>
 
   <section class="panel" id="gaps-sec" style="margin-top:18px" aria-labelledby="c-h">
@@ -403,6 +418,37 @@
   document.getElementById("figs").innerHTML = [
     [S.decisions.length, "instructions today"], [passed, "reserved within authority"], [holds + blocks, "held or refused"], [indet, "outcome unknown"],
   ].map(([n, t]) => `<div><b class="num">${n}</b><span>${esc(t)}</span></div>`).join("");
+
+  // ORDER PERMUTATIO-12: client model units, the promotion test, D14, and reconciliation.
+  const FC = S.forecasting, CD = S.cash_day, pct = (x) => `${(Number(x) * 100).toFixed(1)}%`;
+  const ST = { ACTIVE: "pass", ADVISORY: "hold", HELD: "hold", STOPPED: "block", UNVALIDATED: "block" };
+  if (FC && CD) {
+    const units = FC.published.units, e = CD.economics, d = CD.unit;
+    const counts = {};
+    units.forEach(u => { counts[u.state] = (counts[u.state] || 0) + 1; });
+    const blocked = units.filter(u => u.promotion && u.promotion.selected === "champion" && u.promotion.decision !== "champion").length;
+    document.getElementById("mdl-figs").innerHTML = [
+      [units.length + 1, "client model units"], [(counts.ACTIVE || 0) + (d.state === "ACTIVE" ? 1 : 0), "active, may size"],
+      [blocked, "champions refused on held-out stress"], [short(Number(e.released)), "dollar buffer released"],
+    ].map(([n, t]) => `<div><b class="num">${esc(String(n))}</b><span>${esc(t)}</span></div>`).join("");
+    const P = CD.promotion;
+    const daily = `<tr><td data-l="Unit"><b>Orvane US dollar account, next day</b><div class="sub">${esc(CD.model.id)} v${esc(CD.model.version)}; sizes the sweep buffer</div></td>
+      <td data-l="State">${chip(d.state, ST[d.state] || "unknown")}</td>
+      <td data-l="Model in use">${esc(d.model)}<div class="sub">${esc(cap(P.why))}</div></td>
+      <td data-l="Accuracy" class="num">${esc(pct(d.shortfall_rate))} short, last 60<div class="sub">${esc(String(d.deadlines))} deadlines; stress ${esc(pct(d.stress_rate))}</div></td>
+      <td data-l="Why" class="sub">Keeps ${esc(short(Number(e.interval)))} instead of ${esc(short(Number(e.naive)))}. Facility cost ${esc(short(Number(e.cost)))} against ${esc(short(Number(e.yield)))} extra yield: ${e.passes ? "passes" : "fails"} D14.</td></tr>`;
+    document.getElementById("mdl").innerHTML = daily + units.map(u => `<tr>
+      <td data-l="Unit"><b>${esc(u.item)}</b><div class="sub">${esc(u.series)}, ${esc(String(u.horizon))} month${u.horizon === 1 ? "" : "s"} ahead</div></td>
+      <td data-l="State">${chip(u.state, ST[u.state] || "unknown")}</td>
+      <td data-l="Model in use">${esc(u.model)}${u.promotion ? `<div class="sub">${esc(cap(u.promotion.why))}</div>` : ""}</td>
+      <td data-l="Accuracy" class="num">${esc(pct(u.mape))} error<div class="sub">${esc(String(u.deadlines))} deadlines; over-hedged ${esc(pct(u.over_hedge_rate))}</div></td>
+      <td data-l="Why" class="sub">${esc(cap(u.reason))}</td></tr>`).join("");
+    document.getElementById("rec").innerHTML = CD.recon.map(r => `<tr>
+      <td data-l="When"><b>${esc(r.as_of)}</b><div class="sub">${esc(r.channel)}${r.pending ? `, ${r.pending} not reported yet` : ""}</div></td>
+      <td data-l="Matched" class="num">${esc(String(r.matched))}</td>
+      <td data-l="Match rate" class="num">${esc(pct(r.rate))}<div class="sub">by reference ${esc(pct(r.by_reference))}</div></td>
+      <td data-l="Breaks">${r.breaks.length ? r.breaks.map(b => `<div>${chip(b.kind.replaceAll("_", " "), "hold")} <span class="sub">${esc(b.ref)}: ${esc(b.detail)}; ${esc(person(S.people.find(x => x.id === b.owner)) || b.owner)}</span></div>`).join("") : "None"}</td></tr>`).join("");
+  }
 
   document.getElementById("gaps").innerHTML = S.readiness.map(gp => `<div><b>${esc(gp.title)}</b>${esc(gp.detail)} ${gp.owner ? `Owner: ${esc(person(gp.owner))}.` : "No owner assigned yet."}</div>`).join("");
 
