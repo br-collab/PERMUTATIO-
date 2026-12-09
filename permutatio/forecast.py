@@ -32,7 +32,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -59,6 +59,13 @@ MODEL_SPEC = {
     "horizons": list(HORIZONS),
     "min_train": MIN_TRAIN,
     "level": str(LEVEL),
+    "scheduled": "known scheduled amounts (contract installments, an HR-plan bonus) are kept "
+    "apart: the models fit the routine flow only and the scheduled amount is added back, with "
+    "no forecast error",
+    "second_interval": "linear quantile regression (5% and 95%) on the same drivers, fitted by "
+    "iteratively reweighted least squares; the hedge uses the more conservative low end of the "
+    "two methods",
+    "stress": "quarter-end months, December and months under 20 business days are scored apart",
 }
 """The model as specified. Its digest is the version a validator signs."""
 
@@ -94,10 +101,23 @@ class Series:
     calendar: str
     months: tuple[str, ...]
     actuals: tuple[Decimal, ...]
+    scheduled: tuple[tuple[str, Decimal, str], ...] = ()
+    """ORDER 11: known amounts by month (signed like the flow) and what they are."""
 
     @property
     def sign(self) -> int:
         return 1 if sum(self.actuals, D(0)) >= 0 else -1
+
+    def known(self, month: str) -> Decimal:
+        """The magnitude scheduled in a month: known in advance, never forecast."""
+        return sum((abs(a) for m, a, _ in self.scheduled if m == month), D(0))
+
+    def routine(self) -> Series:
+        """The flow with its scheduled amounts taken out: what the models learn from."""
+        return replace(self, actuals=tuple(
+            (abs(a) - self.known(m)) * self.sign for m, a in zip(self.months, self.actuals,
+                                                                  strict=True)),
+            scheduled=())  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -122,7 +142,9 @@ class History:
             {c: {m: int(v) for m, v in days.items()} for c, days in doc["business_days"].items()},
             tuple(Series(s["key"], s["entity"], s["currency"], s["kind"], s["item"], s["calendar"],
                          tuple(o["month"] for o in s["history"]),
-                         tuple(D(o["actual"]) for o in s["history"]))
+                         tuple(D(o["actual"]) for o in s["history"]),
+                         tuple((x["month"], D(x["amount"]), x["item"])
+                               for x in s.get("scheduled", [])))
                   for s in doc["series"]),
         )  # fmt: skip
 
@@ -278,6 +300,60 @@ class Challenger:
 MODELS: dict[str, Any] = {"champion": Champion, "challenger": Challenger}
 
 
+def _quantile_beta(xs: list[list[float]], ys: list[float], tau: float,
+                   iters: int = 60) -> list[float]:  # fmt: skip
+    """Linear quantile regression by iteratively reweighted least squares."""
+    k = len(xs[0])
+    eps = max(1.0, 1e-4 * sum(abs(y) for y in ys) / len(ys))
+    w = [1.0] * len(ys)
+    beta = [0.0] * k
+    for _ in range(iters):
+        ata = [
+            [
+                sum(wi * r[i] * r[j] for wi, r in zip(w, xs, strict=True))
+                + (RIDGE if i == j and i else 0.0)
+                for j in range(k)
+            ]
+            for i in range(k)
+        ]
+        aty = [sum(wi * r[i] * y for wi, r, y in zip(w, xs, ys, strict=True)) for i in range(k)]
+        beta = _solve(ata, aty)
+        res = [
+            y - sum(b * x for b, x in zip(beta, r, strict=True))
+            for r, y in zip(xs, ys, strict=True)
+        ]
+        w = [(tau if e >= 0 else 1 - tau) / max(abs(e), eps) for e in res]
+    return beta
+
+
+@dataclass(frozen=True)
+class QuantileBand:
+    """The 5% and 95% quantiles of the flow, regressed on the same drivers (ORDER 11)."""
+
+    series: Series
+    days: dict[str, int]
+    lo: tuple[float, ...]
+    hi: tuple[float, ...]
+    scale: tuple[float, ...]
+
+    @classmethod
+    def fit(cls, series: Series, upto: int, days: dict[str, int]) -> QuantileBand:
+        xs = [_x(series, m, days) for m in series.months[: upto + 1]]
+        ys = [abs(float(v)) for v in series.actuals[: upto + 1]]
+        k = len(xs[0])
+        scale = tuple(max(1.0, max(abs(x[j]) for x in xs)) for j in range(k))
+        xn = [[x[j] / scale[j] for j in range(k)] for x in xs]
+        alpha = float((1 - LEVEL) / 2)
+        return cls(series, days, tuple(_quantile_beta(xn, ys, alpha)),
+                   tuple(_quantile_beta(xn, ys, 1 - alpha)), scale)  # fmt: skip
+
+    def predict(self, month: str) -> tuple[float, float]:
+        x = [v / s for v, s in zip(_x(self.series, month, self.days), self.scale, strict=True)]
+        lo = sum(b * v for b, v in zip(self.lo, x, strict=True))
+        hi = sum(b * v for b, v in zip(self.hi, x, strict=True))
+        return max(0.0, min(lo, hi)), max(0.0, lo, hi)
+
+
 # ---- backtest ------------------------------------------------------------------------------------
 
 
@@ -294,6 +370,10 @@ class BacktestPoint:
     low: Decimal | None
     high: Decimal | None
     """The interval as it stood at the deadline, from errors already known then."""
+    scheduled: Decimal = D(0)
+    """ORDER 11: the known part of the target month, added to the routine forecast."""
+    stress: bool = False
+    """ORDER 11: a quarter-end month, December, or a month under 20 business days."""
 
     @property
     def shortfall(self) -> bool:
@@ -334,23 +414,40 @@ def min_errors_for_interval(level: Decimal = LEVEL) -> int:
 
 
 def backtest(series: Series, model: str, horizon: int, days: dict[str, int],
-             hedge_ratio: Decimal) -> list[BacktestPoint]:  # fmt: skip
+             hedge_ratio: Decimal, separate: bool = True) -> list[BacktestPoint]:  # fmt: skip
     """Rolling origin: fit on what was known at each deadline, forecast ``horizon`` ahead."""
     cls = MODELS[model]
+    train = series.routine() if separate and series.scheduled else series
     out: list[BacktestPoint] = []
     for o in range(MIN_TRAIN - 1, len(series.months) - horizon):
-        fitted = cls.fit(series, o, days)
+        fitted = cls.fit(train, o, days)
         target = series.months[o + horizon]
-        point = _q(fitted.predict(target))
+        known_amt = series.known(target) if train is not series else D(0)
+        routine_pt = _q(fitted.predict(target))
+        point = routine_pt + known_amt
         actual = abs(series.actuals[o + horizon])
-        known = [(p.actual / p.point - 1) for p in out
-                 if p.point and months_between(p.target, series.months[o]) >= 0]  # fmt: skip
-        r = interval_ratios(known)
-        low = _q(float(point * (1 + r[0]))) if r else None
-        high = _q(float(point * (1 + r[1]))) if r else None
+        errs = [
+            _routine_error(p)
+            for p in out
+            if p.point - p.scheduled and months_between(p.target, series.months[o]) >= 0
+        ]
+        r = interval_ratios(errs)
+        low = _q(float(routine_pt * (1 + r[0]))) + known_amt if r else None
+        high = _q(float(routine_pt * (1 + r[1]))) + known_amt if r else None
         out.append(BacktestPoint(series.months[o], target, horizon, point, actual,
-                                 (point * hedge_ratio).quantize(D("0.01")), low, high))  # fmt: skip
+                                 (point * hedge_ratio).quantize(D("0.01")), low, high, known_amt,
+                                 is_stress(target, days)))  # fmt: skip
     return out
+
+
+def _routine_error(p: BacktestPoint) -> Decimal:
+    """The relative error of the routine part only: scheduled amounts carry none."""
+    return (p.actual - p.scheduled) / (p.point - p.scheduled) - 1
+
+
+def is_stress(month: str, days: dict[str, int]) -> bool:
+    """Quarter end, December, or a short month: the conditions B16 asks to score apart."""
+    return int(month[5:7]) in (3, 6, 9, 12) or days.get(month, 21) < 20
 
 
 @dataclass(frozen=True)
@@ -372,6 +469,16 @@ class UnitScore:
 
     def shortfall_rate(self, window: int | None = None) -> Decimal:
         pts = self.points[-window:] if window else self.points
+        if not pts:
+            return D(0)
+        return (D(sum(1 for p in pts if p.shortfall)) / len(pts)).quantize(D("0.0001"))
+
+    @property
+    def stress_points(self) -> tuple[BacktestPoint, ...]:
+        return tuple(p for p in self.points if p.stress)
+
+    def stress_rate(self) -> Decimal:
+        pts = self.stress_points
         if not pts:
             return D(0)
         return (D(sum(1 for p in pts if p.shortfall)) / len(pts)).quantize(D("0.0001"))
@@ -420,6 +527,12 @@ class FxForecast:
     model: str
     drivers: tuple[tuple[str, Decimal], ...]
     errors_behind_interval: int
+    scheduled: Decimal = D(0)
+    """ORDER 11: the known part of the month (magnitude), already inside ``point``."""
+    conformal: tuple[Decimal, Decimal] | None = None
+    quantile: tuple[Decimal, Decimal] | None = None
+    """ORDER 11: the two interval methods' (low, high) magnitudes; ``low``/``high`` take the
+    more conservative of the two."""
 
     def payload(self) -> dict[str, Any]:
         return {"series": self.series, "entity": self.entity, "currency": self.currency,
@@ -429,7 +542,8 @@ class FxForecast:
                 "high": None if self.high is None else str(self.high), "level": str(self.level),
                 "model": self.model,
                 "drivers": [[n, str(v)] for n, v in self.drivers],
-                "errors_behind_interval": self.errors_behind_interval}  # fmt: skip
+                "errors_behind_interval": self.errors_behind_interval,
+                "scheduled": str(self.scheduled)}  # fmt: skip
 
 
 def horizon_for(steps_ahead: int) -> int | None:
@@ -444,6 +558,9 @@ class SeriesRun:
     in_use: dict[int, str]
     """horizon -> the model used there: the champion only where it beats the challenger."""
     forecasts: tuple[FxForecast, ...]
+    blended: dict[int, UnitScore] | None = None
+    """ORDER 11: for a series with scheduled amounts, the in-use model scored as if they were
+    not separated, so the value of separating them is measured, not asserted."""
 
 
 def choose(champion: UnitScore, challenger: UnitScore) -> str:
@@ -468,6 +585,7 @@ def run_series(
     input for a what-if (``business_days`` by month, or ``scale``)."""
     scores: dict[tuple[str, int], UnitScore] = {}
     in_use: dict[int, str] = {}
+    blended: dict[int, UnitScore] | None = {} if series.scheduled else None
     for h in HORIZONS:
         ratio = hedge_ratio_at(max(h - 1, 1))
         for name in MODELS:
@@ -475,10 +593,15 @@ def run_series(
                 series.key, h, name, tuple(backtest(series, name, h, days, ratio))
             )
         in_use[h] = choose(scores[("champion", h)], scores[("challenger", h)])
+        if blended is not None:
+            blended[h] = UnitScore(series.key, h, in_use[h], tuple(
+                backtest(series, in_use[h], h, days, ratio, separate=False)))  # fmt: skip
     ov = overrides or {}
     fdays = {**days, **ov.get("business_days", {})}
     last = len(series.months) - 1
-    fitted = {name: MODELS[name].fit(series, last, fdays) for name in MODELS}
+    train = series.routine() if series.scheduled else series
+    fitted = {name: MODELS[name].fit(train, last, fdays) for name in MODELS}
+    qr = QuantileBand.fit(train, last, fdays)
     out: list[FxForecast] = []
     for m in range(1, months_ahead + 1):
         ahead = m + 1
@@ -488,19 +611,26 @@ def run_series(
         month = month_add(series.months[-1], ahead)
         model = in_use[hz]
         f = fitted[model]
-        mag = f.predict(month) * float(ov.get("scale", 1))
-        point = _q(mag)
-        errs = [p.actual / p.point - 1 for p in scores[(model, hz)].points if p.point]
+        scale = float(ov.get("scale", 1))
+        known_amt = series.known(month) if train is not series else D(0)
+        routine_pt = _q(f.predict(month) * scale)
+        point = routine_pt + known_amt
+        errs = [_routine_error(p) for p in scores[(model, hz)].points if p.point - p.scheduled]
         r = interval_ratios(errs)
-        lo = _q(float(point * (1 + r[0]))) if r else None
-        hi = _q(float(point * (1 + r[1]))) if r else None
+        conf = ((max(_q(float(routine_pt * (1 + r[0]))), D(0)) + known_amt,
+                 _q(float(routine_pt * (1 + r[1]))) + known_amt) if r else None)  # fmt: skip
+        ql, qh = qr.predict(month)
+        quant = (max(_q(ql * scale), D(0)) + known_amt, _q(qh * scale) + known_amt)
+        lo = min(conf[0], quant[0]) if conf else None
+        hi = max(conf[1], quant[1]) if conf else None
+        drivers = f.drivers(month) + ((("scheduled", known_amt),) if known_amt else ())
         s = series.sign
         out.append(FxForecast(
             series.key, series.entity, series.currency, series.kind, series.item, month, m, hz,
-            point * s, None if lo is None else max(lo, D(0)) * s, None if hi is None else hi * s,
-            LEVEL, model, f.drivers(month), len(errs),
+            point * s, None if lo is None else lo * s, None if hi is None else hi * s,
+            LEVEL, model, drivers, len(errs), known_amt, conf, quant,
         ))  # fmt: skip
-    return SeriesRun(series, scores, in_use, tuple(out))
+    return SeriesRun(series, scores, in_use, tuple(out), blended)
 
 
 def top_drivers(f: FxForecast, n: int = 3) -> list[tuple[str, Decimal]]:

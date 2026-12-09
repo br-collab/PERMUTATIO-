@@ -826,10 +826,1196 @@ window.SNAPSHOT = {
    "group": "Forecasting",
    "meaning": "The payroll provider's file of approved runs: pay date, amount and funding cut-off. A critical source: without it, the payroll chain stops.",
    "term": "Payroll register"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "A payment whose date and amount are known in advance, such as a contract installment or a planned bonus. It is kept apart from the routine flow and added back with no forecast error.",
+   "term": "Scheduled amount"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "What is left of a flow once its scheduled amounts are taken out: the part the models learn and forecast.",
+   "term": "Routine flow"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "A second way to draw a forecast's range, by estimating its low and high points directly from the drivers. The hedge uses the more conservative of the two ranges.",
+   "term": "Quantile regression"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "A quarter end, December, or a month with fewer than 20 business days. Forecast accuracy in these months is scored on its own.",
+   "term": "Stress month"
   }
  ],
  "engine_version": "0.1.0",
  "event_seq": 55,
+ "forecasting": {
+  "ahead": [
+   {
+    "currency": "EUR",
+    "drivers": [
+     [
+      "trend",
+      "502771"
+     ],
+     [
+      "season",
+      "-484503"
+     ],
+     [
+      "business days",
+      "199705"
+     ]
+    ],
+    "entity": "SIM-CLI-ORVANE-US",
+    "high": "6729000.00",
+    "item": "Euro sales, net of euro returns",
+    "low": "5338000.00",
+    "model": "champion",
+    "month": "2027-04",
+    "point": "6357000.00",
+    "scheduled": "0",
+    "series": "US-EUR",
+    "state": "ADVISORY"
+   },
+   {
+    "currency": "USD",
+    "drivers": [
+     [
+      "business days",
+      "244260"
+     ],
+     [
+      "season",
+      "-214925"
+     ],
+     [
+      "quarter end",
+      "-46457"
+     ]
+    ],
+    "entity": "SIM-CLI-ORVANE-DE",
+    "high": "-7081000.00",
+    "item": "US component purchases",
+    "low": "-2159000.00",
+    "model": "champion",
+    "month": "2027-04",
+    "point": "-4272000.00",
+    "scheduled": "0",
+    "series": "DE-USD",
+    "state": "ADVISORY"
+   },
+   {
+    "currency": "EUR",
+    "drivers": [
+     [
+      "season",
+      "59716"
+     ],
+     [
+      "trend",
+      "31442"
+     ],
+     [
+      "business days",
+      "20816"
+     ]
+    ],
+    "entity": "SIM-CLI-ORVANE-UK",
+    "high": "1041000.00",
+    "item": "Euro sales less euro supplier payments",
+    "low": "652000.00",
+    "model": "champion",
+    "month": "2027-04",
+    "point": "771000.00",
+    "scheduled": "0",
+    "series": "UK-EUR",
+    "state": "ADVISORY"
+   },
+   {
+    "currency": "USD",
+    "drivers": [
+     [
+      "season",
+      "-110526"
+     ],
+     [
+      "business days",
+      "55274"
+     ],
+     [
+      "trend",
+      "33149"
+     ]
+    ],
+    "entity": "SIM-CLI-ORVANE-JP",
+    "high": "-2578000.00",
+    "item": "Dollar-priced imports",
+    "low": "-2072000.00",
+    "model": "champion",
+    "month": "2027-04",
+    "point": "-2469000.00",
+    "scheduled": "0",
+    "series": "JP-USD",
+    "state": "ADVISORY"
+   },
+   {
+    "currency": "EUR",
+    "drivers": [
+     [
+      "business days",
+      "36356"
+     ],
+     [
+      "trend",
+      "35394"
+     ],
+     [
+      "season",
+      "-5537"
+     ]
+    ],
+    "entity": "SIM-CLI-ORVANE-CH",
+    "high": "-1347000.00",
+    "item": "Euro rent and services",
+    "low": "-1222000.00",
+    "model": "champion",
+    "month": "2027-04",
+    "point": "-1323000.00",
+    "scheduled": "0",
+    "series": "CH-EUR",
+    "state": "ADVISORY"
+   },
+   {
+    "currency": "GBP",
+    "drivers": [
+     [
+      "trend",
+      "76553"
+     ],
+     [
+      "season",
+      "4917"
+     ],
+     [
+      "business days",
+      "1801"
+     ]
+    ],
+    "entity": "SIM-CLI-ORVANE-US",
+    "high": "-1244000.00",
+    "item": "Payroll of the London branch (paid in sterling)",
+    "low": "-1197000.00",
+    "model": "champion",
+    "month": "2027-04",
+    "point": "-1217000.00",
+    "scheduled": "0",
+    "series": "US-GBP-PAY",
+    "state": "ADVISORY"
+   },
+   {
+    "currency": "USD",
+    "drivers": [
+     [
+      "trend",
+      "42632"
+     ],
+     [
+      "quarter end",
+      "-31755"
+     ],
+     [
+      "season",
+      "6570"
+     ]
+    ],
+    "entity": "SIM-CLI-ORVANE-UK",
+    "high": "-877000.00",
+    "item": "Payroll of the US sales team (paid in dollars)",
+    "low": "-828000.00",
+    "model": "champion",
+    "month": "2027-04",
+    "point": "-859000.00",
+    "scheduled": "0",
+    "series": "UK-USD-PAY",
+    "state": "ADVISORY"
+   }
+  ],
+  "chains": [
+   {
+    "amount": "-1181000.00",
+    "currency": "GBP",
+    "entity": "SIM-CLI-ORVANE-US",
+    "pay_date": "2027-03-25",
+    "run_id": "SIM-PAY-US-GBP-PAY-202703",
+    "status": "PASS",
+    "steps": [
+     {
+      "detail": "SIM-PAY-US-GBP-PAY-202703: 1,181,000.00 GBP on 2027-03-25, approved; register as of 03 Mar 11:30 UTC",
+      "name": "Payroll file",
+      "status": "PASS"
+     },
+     {
+      "detail": "funding due by 24 Mar 12:00 GMT, 20 days 22 hours from now",
+      "name": "Cut-off",
+      "status": "PASS"
+     },
+     {
+      "detail": "FC:SIM-CLI-ORVANE-US:GBP:2027-03: -1,181,000.00 GBP against functional USD",
+      "name": "Exposure",
+      "status": "PASS"
+     },
+     {
+      "detail": "known amount from the register (not forecast); next forecast month 2027-06: 1,232,000 by the champion model, unit advisory",
+      "name": "Forecast",
+      "status": "PASS"
+     },
+     {
+      "detail": "this month's run: no forward this close to the date; the amount is bought at spot when funded",
+      "name": "Hedge",
+      "status": "PASS"
+     },
+     {
+      "detail": "1,499,870.00 USD needed: today the sweep engine would redeem 999,870.00 from SIM-FUND-TGMF, settling 2027-03-03, before the cut-off; rechecked daily until then",
+      "name": "Funding",
+      "status": "PASS"
+     }
+    ]
+   },
+   {
+    "amount": "-1228000.00",
+    "currency": "GBP",
+    "entity": "SIM-CLI-ORVANE-US",
+    "pay_date": "2027-04-23",
+    "run_id": "SIM-PAY-US-GBP-PAY-202704",
+    "status": "HOLD",
+    "steps": [
+     {
+      "detail": "SIM-PAY-US-GBP-PAY-202704: 1,228,000.00 GBP on 2027-04-23, approved; register as of 03 Mar 11:30 UTC",
+      "name": "Payroll file",
+      "status": "PASS"
+     },
+     {
+      "detail": "funding due by 22 Apr 12:00 BST, 49 days 21 hours from now",
+      "name": "Cut-off",
+      "status": "PASS"
+     },
+     {
+      "detail": "FC:SIM-CLI-ORVANE-US:GBP:2027-04: -1,228,000.00 GBP against functional USD",
+      "name": "Exposure",
+      "status": "PASS"
+     },
+     {
+      "detail": "known amount from the register (not forecast); next forecast month 2027-06: 1,232,000 by the champion model, unit advisory",
+      "name": "Forecast",
+      "status": "PASS"
+     },
+     {
+      "detail": "proposal FXP-0048 waits for the treasurer, accounting's designation, a trader and operations (order 8)",
+      "name": "Hedge",
+      "status": "HOLD"
+     },
+     {
+      "detail": "1,559,560.00 USD needed: today the sweep engine would redeem 1,059,560.00 from SIM-FUND-TGMF, settling 2027-03-03, before the cut-off; rechecked daily until then",
+      "name": "Funding",
+      "status": "PASS"
+     }
+    ]
+   },
+   {
+    "amount": "-955000.00",
+    "currency": "USD",
+    "entity": "SIM-CLI-ORVANE-UK",
+    "pay_date": "2027-03-25",
+    "run_id": "SIM-PAY-UK-USD-PAY-202703",
+    "status": "PASS",
+    "steps": [
+     {
+      "detail": "SIM-PAY-UK-USD-PAY-202703: 955,000.00 USD on 2027-03-25, approved; register as of 03 Mar 11:30 UTC",
+      "name": "Payroll file",
+      "status": "PASS"
+     },
+     {
+      "detail": "funding due by 24 Mar 12:00 EDT, 21 days 2 hours from now",
+      "name": "Cut-off",
+      "status": "PASS"
+     },
+     {
+      "detail": "FC:SIM-CLI-ORVANE-UK:USD:2027-03: -955,000.00 USD against functional GBP",
+      "name": "Exposure",
+      "status": "PASS"
+     },
+     {
+      "detail": "known amount from the register (not forecast); next forecast month 2027-06: 950,000 by the champion model, unit advisory",
+      "name": "Forecast",
+      "status": "PASS"
+     },
+     {
+      "detail": "this month's run: no forward this close to the date; the amount is bought at spot when funded",
+      "name": "Hedge",
+      "status": "PASS"
+     },
+     {
+      "detail": "751,968.50 GBP needed: today the sweep engine would redeem 651,968.50 from SIM-FUND-TGLF, settling 2027-03-04, before the cut-off; rechecked daily until then",
+      "name": "Funding",
+      "status": "PASS"
+     }
+    ]
+   },
+   {
+    "amount": "-852000.00",
+    "currency": "USD",
+    "entity": "SIM-CLI-ORVANE-UK",
+    "pay_date": "2027-04-23",
+    "run_id": "SIM-PAY-UK-USD-PAY-202704",
+    "status": "HOLD",
+    "steps": [
+     {
+      "detail": "SIM-PAY-UK-USD-PAY-202704: 852,000.00 USD on 2027-04-23, approved; register as of 03 Mar 11:30 UTC",
+      "name": "Payroll file",
+      "status": "PASS"
+     },
+     {
+      "detail": "funding due by 22 Apr 12:00 EDT, 50 days 2 hours from now",
+      "name": "Cut-off",
+      "status": "PASS"
+     },
+     {
+      "detail": "FC:SIM-CLI-ORVANE-UK:USD:2027-04: -852,000.00 USD against functional GBP",
+      "name": "Exposure",
+      "status": "PASS"
+     },
+     {
+      "detail": "known amount from the register (not forecast); next forecast month 2027-06: 950,000 by the champion model, unit advisory",
+      "name": "Forecast",
+      "status": "PASS"
+     },
+     {
+      "detail": "proposal FXP-0024 waits for the treasurer, accounting's designation, a trader and operations (order 8)",
+      "name": "Hedge",
+      "status": "HOLD"
+     },
+     {
+      "detail": "670,866.14 GBP needed: today the sweep engine would redeem 570,866.14 from SIM-FUND-TGLF, settling 2027-03-04, before the cut-off; rechecked daily until then",
+      "name": "Funding",
+      "status": "PASS"
+     }
+    ]
+   }
+  ],
+  "model": {
+   "developer": "Nadia Ferreira",
+   "digest": "sha256:56308819049d1487",
+   "id": "SIM-MDL-FXF-001",
+   "limits": [
+    "Monthly granularity only; no intraday or daily cash forecasting",
+    "Linear drivers only; a break in the business (an acquisition, a lost customer) is not anticipated",
+    "Synthetic history; calibration to any real company is not claimed"
+   ],
+   "min_sample": 30,
+   "owner": "Juliette Moreau",
+   "tolerance": "0.02",
+   "validator": "Kwame Osei",
+   "version": "1.1.0"
+  },
+  "published": {
+   "as_of": "2027-03-03T14:00:00+00:00",
+   "history": "FXH-ORVANE-36M-20270303",
+   "model": "SIM-MDL-FXF-001 v1.1.0 (sha256:56308819049d1487)",
+   "separation": [
+    {
+     "horizon": 1,
+     "item": "Euro sales, net of euro returns",
+     "mape_blended": "0.2058",
+     "mape_separated": "0.0202",
+     "over_hedge_blended": "0.0000",
+     "over_hedge_separated": "0.0000",
+     "scheduled": [
+      "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+     ],
+     "series": "US-EUR"
+    },
+    {
+     "horizon": 3,
+     "item": "Euro sales, net of euro returns",
+     "mape_blended": "0.2000",
+     "mape_separated": "0.0184",
+     "over_hedge_blended": "0.0455",
+     "over_hedge_separated": "0.0000",
+     "scheduled": [
+      "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+     ],
+     "series": "US-EUR"
+    },
+    {
+     "horizon": 6,
+     "item": "Euro sales, net of euro returns",
+     "mape_blended": "0.1960",
+     "mape_separated": "0.0181",
+     "over_hedge_blended": "0.0000",
+     "over_hedge_separated": "0.0000",
+     "scheduled": [
+      "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+     ],
+     "series": "US-EUR"
+    },
+    {
+     "horizon": 12,
+     "item": "Euro sales, net of euro returns",
+     "mape_blended": "0.1138",
+     "mape_separated": "0.0189",
+     "over_hedge_blended": "0.0000",
+     "over_hedge_separated": "0.0000",
+     "scheduled": [
+      "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+     ],
+     "series": "US-EUR"
+    },
+    {
+     "horizon": 1,
+     "item": "Payroll of the London branch (paid in sterling)",
+     "mape_blended": "0.1076",
+     "mape_separated": "0.0069",
+     "over_hedge_blended": "0.0000",
+     "over_hedge_separated": "0.0000",
+     "scheduled": [
+      "Annual bonus under the approved HR plan"
+     ],
+     "series": "US-GBP-PAY"
+    },
+    {
+     "horizon": 3,
+     "item": "Payroll of the London branch (paid in sterling)",
+     "mape_blended": "0.0938",
+     "mape_separated": "0.0069",
+     "over_hedge_blended": "0.0000",
+     "over_hedge_separated": "0.0000",
+     "scheduled": [
+      "Annual bonus under the approved HR plan"
+     ],
+     "series": "US-GBP-PAY"
+    },
+    {
+     "horizon": 6,
+     "item": "Payroll of the London branch (paid in sterling)",
+     "mape_blended": "0.0935",
+     "mape_separated": "0.0055",
+     "over_hedge_blended": "0.0000",
+     "over_hedge_separated": "0.0000",
+     "scheduled": [
+      "Annual bonus under the approved HR plan"
+     ],
+     "series": "US-GBP-PAY"
+    },
+    {
+     "horizon": 12,
+     "item": "Payroll of the London branch (paid in sterling)",
+     "mape_blended": "0.0733",
+     "mape_separated": "0.0078",
+     "over_hedge_blended": "0.0000",
+     "over_hedge_separated": "0.0000",
+     "scheduled": [
+      "Annual bonus under the approved HR plan"
+     ],
+     "series": "US-GBP-PAY"
+    }
+   ],
+   "units": [
+    {
+     "coverage": "1.0000",
+     "currency": "EUR",
+     "deadlines": 24,
+     "entity": "SIM-CLI-ORVANE-US",
+     "horizon": 1,
+     "item": "Euro sales, net of euro returns",
+     "kind": "FLOW",
+     "mape": "0.0202",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "US-EUR",
+     "state": "ADVISORY",
+     "stress_deadlines": 10,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "1.0000",
+     "currency": "EUR",
+     "deadlines": 22,
+     "entity": "SIM-CLI-ORVANE-US",
+     "horizon": 3,
+     "item": "Euro sales, net of euro returns",
+     "kind": "FLOW",
+     "mape": "0.0184",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "US-EUR",
+     "state": "ADVISORY",
+     "stress_deadlines": 9,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "EUR",
+     "deadlines": 19,
+     "entity": "SIM-CLI-ORVANE-US",
+     "horizon": 6,
+     "item": "Euro sales, net of euro returns",
+     "kind": "FLOW",
+     "mape": "0.0181",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "US-EUR",
+     "state": "ADVISORY",
+     "stress_deadlines": 8,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "EUR",
+     "deadlines": 13,
+     "entity": "SIM-CLI-ORVANE-US",
+     "horizon": 12,
+     "item": "Euro sales, net of euro returns",
+     "kind": "FLOW",
+     "mape": "0.0189",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "US-EUR",
+     "state": "ADVISORY",
+     "stress_deadlines": 6,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "1.0000",
+     "currency": "USD",
+     "deadlines": 24,
+     "entity": "SIM-CLI-ORVANE-DE",
+     "horizon": 1,
+     "item": "US component purchases",
+     "kind": "FLOW",
+     "mape": "0.2354",
+     "model": "champion",
+     "over_hedge_rate": "0.0833",
+     "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "DE-USD",
+     "state": "ADVISORY",
+     "stress_deadlines": 8,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "1.0000",
+     "currency": "USD",
+     "deadlines": 22,
+     "entity": "SIM-CLI-ORVANE-DE",
+     "horizon": 3,
+     "item": "US component purchases",
+     "kind": "FLOW",
+     "mape": "0.2581",
+     "model": "champion",
+     "over_hedge_rate": "0.0455",
+     "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "DE-USD",
+     "state": "ADVISORY",
+     "stress_deadlines": 7,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "USD",
+     "deadlines": 19,
+     "entity": "SIM-CLI-ORVANE-DE",
+     "horizon": 6,
+     "item": "US component purchases",
+     "kind": "FLOW",
+     "mape": "0.2226",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "DE-USD",
+     "state": "ADVISORY",
+     "stress_deadlines": 6,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "USD",
+     "deadlines": 13,
+     "entity": "SIM-CLI-ORVANE-DE",
+     "horizon": 12,
+     "item": "US component purchases",
+     "kind": "FLOW",
+     "mape": "0.2770",
+     "model": "challenger",
+     "over_hedge_rate": "0.0000",
+     "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "DE-USD",
+     "state": "ADVISORY",
+     "stress_deadlines": 4,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "1.0000",
+     "currency": "EUR",
+     "deadlines": 24,
+     "entity": "SIM-CLI-ORVANE-UK",
+     "horizon": 1,
+     "item": "Euro sales less euro supplier payments",
+     "kind": "FLOW",
+     "mape": "0.0692",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "UK-EUR",
+     "state": "ADVISORY",
+     "stress_deadlines": 8,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "1.0000",
+     "currency": "EUR",
+     "deadlines": 22,
+     "entity": "SIM-CLI-ORVANE-UK",
+     "horizon": 3,
+     "item": "Euro sales less euro supplier payments",
+     "kind": "FLOW",
+     "mape": "0.0728",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "UK-EUR",
+     "state": "ADVISORY",
+     "stress_deadlines": 7,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "EUR",
+     "deadlines": 19,
+     "entity": "SIM-CLI-ORVANE-UK",
+     "horizon": 6,
+     "item": "Euro sales less euro supplier payments",
+     "kind": "FLOW",
+     "mape": "0.0677",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "UK-EUR",
+     "state": "ADVISORY",
+     "stress_deadlines": 6,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "EUR",
+     "deadlines": 13,
+     "entity": "SIM-CLI-ORVANE-UK",
+     "horizon": 12,
+     "item": "Euro sales less euro supplier payments",
+     "kind": "FLOW",
+     "mape": "0.0691",
+     "model": "challenger",
+     "over_hedge_rate": "0.0000",
+     "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "UK-EUR",
+     "state": "ADVISORY",
+     "stress_deadlines": 4,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "1.0000",
+     "currency": "USD",
+     "deadlines": 24,
+     "entity": "SIM-CLI-ORVANE-JP",
+     "horizon": 1,
+     "item": "Dollar-priced imports",
+     "kind": "FLOW",
+     "mape": "0.0422",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "JP-USD",
+     "state": "ADVISORY",
+     "stress_deadlines": 9,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "1.0000",
+     "currency": "USD",
+     "deadlines": 22,
+     "entity": "SIM-CLI-ORVANE-JP",
+     "horizon": 3,
+     "item": "Dollar-priced imports",
+     "kind": "FLOW",
+     "mape": "0.0531",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "JP-USD",
+     "state": "ADVISORY",
+     "stress_deadlines": 8,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "USD",
+     "deadlines": 19,
+     "entity": "SIM-CLI-ORVANE-JP",
+     "horizon": 6,
+     "item": "Dollar-priced imports",
+     "kind": "FLOW",
+     "mape": "0.0545",
+     "model": "challenger",
+     "over_hedge_rate": "0.0000",
+     "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "JP-USD",
+     "state": "ADVISORY",
+     "stress_deadlines": 7,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "USD",
+     "deadlines": 13,
+     "entity": "SIM-CLI-ORVANE-JP",
+     "horizon": 12,
+     "item": "Dollar-priced imports",
+     "kind": "FLOW",
+     "mape": "0.0498",
+     "model": "challenger",
+     "over_hedge_rate": "0.0000",
+     "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "JP-USD",
+     "state": "ADVISORY",
+     "stress_deadlines": 5,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "1.0000",
+     "currency": "EUR",
+     "deadlines": 24,
+     "entity": "SIM-CLI-ORVANE-CH",
+     "horizon": 1,
+     "item": "Euro rent and services",
+     "kind": "FLOW",
+     "mape": "0.0074",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "CH-EUR",
+     "state": "ADVISORY",
+     "stress_deadlines": 8,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "1.0000",
+     "currency": "EUR",
+     "deadlines": 22,
+     "entity": "SIM-CLI-ORVANE-CH",
+     "horizon": 3,
+     "item": "Euro rent and services",
+     "kind": "FLOW",
+     "mape": "0.0073",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "CH-EUR",
+     "state": "ADVISORY",
+     "stress_deadlines": 7,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "EUR",
+     "deadlines": 19,
+     "entity": "SIM-CLI-ORVANE-CH",
+     "horizon": 6,
+     "item": "Euro rent and services",
+     "kind": "FLOW",
+     "mape": "0.0057",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "CH-EUR",
+     "state": "ADVISORY",
+     "stress_deadlines": 6,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "EUR",
+     "deadlines": 13,
+     "entity": "SIM-CLI-ORVANE-CH",
+     "horizon": 12,
+     "item": "Euro rent and services",
+     "kind": "FLOW",
+     "mape": "0.0090",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "CH-EUR",
+     "state": "ADVISORY",
+     "stress_deadlines": 4,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "1.0000",
+     "currency": "GBP",
+     "deadlines": 24,
+     "entity": "SIM-CLI-ORVANE-US",
+     "horizon": 1,
+     "item": "Payroll of the London branch (paid in sterling)",
+     "kind": "PAYROLL",
+     "mape": "0.0069",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "US-GBP-PAY",
+     "state": "ADVISORY",
+     "stress_deadlines": 10,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "1.0000",
+     "currency": "GBP",
+     "deadlines": 22,
+     "entity": "SIM-CLI-ORVANE-US",
+     "horizon": 3,
+     "item": "Payroll of the London branch (paid in sterling)",
+     "kind": "PAYROLL",
+     "mape": "0.0069",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "US-GBP-PAY",
+     "state": "ADVISORY",
+     "stress_deadlines": 9,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "GBP",
+     "deadlines": 19,
+     "entity": "SIM-CLI-ORVANE-US",
+     "horizon": 6,
+     "item": "Payroll of the London branch (paid in sterling)",
+     "kind": "PAYROLL",
+     "mape": "0.0055",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "US-GBP-PAY",
+     "state": "ADVISORY",
+     "stress_deadlines": 8,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "GBP",
+     "deadlines": 13,
+     "entity": "SIM-CLI-ORVANE-US",
+     "horizon": 12,
+     "item": "Payroll of the London branch (paid in sterling)",
+     "kind": "PAYROLL",
+     "mape": "0.0078",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "US-GBP-PAY",
+     "state": "ADVISORY",
+     "stress_deadlines": 6,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "0.8000",
+     "currency": "USD",
+     "deadlines": 24,
+     "entity": "SIM-CLI-ORVANE-UK",
+     "horizon": 1,
+     "item": "Payroll of the US sales team (paid in dollars)",
+     "kind": "PAYROLL",
+     "mape": "0.0111",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "24 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "UK-USD-PAY",
+     "state": "ADVISORY",
+     "stress_deadlines": 8,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": "1.0000",
+     "currency": "USD",
+     "deadlines": 22,
+     "entity": "SIM-CLI-ORVANE-UK",
+     "horizon": 3,
+     "item": "Payroll of the US sales team (paid in dollars)",
+     "kind": "PAYROLL",
+     "mape": "0.0101",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "22 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "UK-USD-PAY",
+     "state": "ADVISORY",
+     "stress_deadlines": 7,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "USD",
+     "deadlines": 19,
+     "entity": "SIM-CLI-ORVANE-UK",
+     "horizon": 6,
+     "item": "Payroll of the US sales team (paid in dollars)",
+     "kind": "PAYROLL",
+     "mape": "0.0099",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "19 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "UK-USD-PAY",
+     "state": "ADVISORY",
+     "stress_deadlines": 6,
+     "stress_over_hedge_rate": "0.0000"
+    },
+    {
+     "coverage": null,
+     "currency": "USD",
+     "deadlines": 13,
+     "entity": "SIM-CLI-ORVANE-UK",
+     "horizon": 12,
+     "item": "Payroll of the US sales team (paid in dollars)",
+     "kind": "PAYROLL",
+     "mape": "0.0127",
+     "model": "champion",
+     "over_hedge_rate": "0.0000",
+     "reason": "13 deadlines backtested; 30 needed before the model may size a hedge",
+     "series": "UK-USD-PAY",
+     "state": "ADVISORY",
+     "stress_deadlines": 4,
+     "stress_over_hedge_rate": "0.0000"
+    }
+   ]
+  },
+  "reserves": [
+   {
+    "basis": "forecast",
+    "currency": "USD",
+    "entity": "SIM-CLI-ORVANE-DE",
+    "interval_buffer": "2809000",
+    "may_release": false,
+    "month": "2027-04",
+    "naive_buffer": "854400",
+    "naive_short": "1954600",
+    "point": "4272000.00",
+    "released": "0",
+    "series": "DE-USD",
+    "state": "ADVISORY"
+   },
+   {
+    "basis": "forecast",
+    "currency": "USD",
+    "entity": "SIM-CLI-ORVANE-DE",
+    "interval_buffer": "2483000",
+    "may_release": false,
+    "month": "2027-05",
+    "naive_buffer": "755400",
+    "naive_short": "1727600",
+    "point": "3777000.00",
+    "released": "0",
+    "series": "DE-USD",
+    "state": "ADVISORY"
+   },
+   {
+    "basis": "forecast",
+    "currency": "USD",
+    "entity": "SIM-CLI-ORVANE-DE",
+    "interval_buffer": "1295000",
+    "may_release": false,
+    "month": "2027-06",
+    "naive_buffer": "860800",
+    "naive_short": "434200",
+    "point": "4304000.00",
+    "released": "0",
+    "series": "DE-USD",
+    "state": "ADVISORY"
+   },
+   {
+    "basis": "forecast",
+    "currency": "USD",
+    "entity": "SIM-CLI-ORVANE-JP",
+    "interval_buffer": "109000",
+    "may_release": false,
+    "month": "2027-04",
+    "naive_buffer": "493800",
+    "naive_short": "0",
+    "point": "2469000.00",
+    "released": "384800",
+    "series": "JP-USD",
+    "state": "ADVISORY"
+   },
+   {
+    "basis": "forecast",
+    "currency": "USD",
+    "entity": "SIM-CLI-ORVANE-JP",
+    "interval_buffer": "455000",
+    "may_release": false,
+    "month": "2027-05",
+    "naive_buffer": "427600",
+    "naive_short": "27400",
+    "point": "2138000.00",
+    "released": "0",
+    "series": "JP-USD",
+    "state": "ADVISORY"
+   },
+   {
+    "basis": "forecast",
+    "currency": "USD",
+    "entity": "SIM-CLI-ORVANE-JP",
+    "interval_buffer": "415000",
+    "may_release": false,
+    "month": "2027-06",
+    "naive_buffer": "524600",
+    "naive_short": "0",
+    "point": "2623000.00",
+    "released": "109600",
+    "series": "JP-USD",
+    "state": "ADVISORY"
+   },
+   {
+    "basis": "forecast",
+    "currency": "EUR",
+    "entity": "SIM-CLI-ORVANE-CH",
+    "interval_buffer": "24000",
+    "may_release": false,
+    "month": "2027-04",
+    "naive_buffer": "264600",
+    "naive_short": "0",
+    "point": "1323000.00",
+    "released": "240600",
+    "series": "CH-EUR",
+    "state": "ADVISORY"
+   },
+   {
+    "basis": "forecast",
+    "currency": "EUR",
+    "entity": "SIM-CLI-ORVANE-CH",
+    "interval_buffer": "61000",
+    "may_release": false,
+    "month": "2027-05",
+    "naive_buffer": "252400",
+    "naive_short": "0",
+    "point": "1262000.00",
+    "released": "191400",
+    "series": "CH-EUR",
+    "state": "ADVISORY"
+   },
+   {
+    "basis": "forecast",
+    "currency": "EUR",
+    "entity": "SIM-CLI-ORVANE-CH",
+    "interval_buffer": "71000",
+    "may_release": false,
+    "month": "2027-06",
+    "naive_buffer": "265000",
+    "naive_short": "0",
+    "point": "1325000.00",
+    "released": "194000",
+    "series": "CH-EUR",
+    "state": "ADVISORY"
+   },
+   {
+    "basis": "payroll register",
+    "currency": "GBP",
+    "entity": "SIM-CLI-ORVANE-US",
+    "interval_buffer": "0",
+    "may_release": true,
+    "month": "2027-04",
+    "naive_buffer": "245600",
+    "naive_short": "0",
+    "point": "1228000.00",
+    "released": "245600",
+    "series": "US-GBP-PAY",
+    "state": "KNOWN"
+   },
+   {
+    "basis": "payroll register",
+    "currency": "GBP",
+    "entity": "SIM-CLI-ORVANE-US",
+    "interval_buffer": "0",
+    "may_release": true,
+    "month": "2027-05",
+    "naive_buffer": "245600",
+    "naive_short": "0",
+    "point": "1228000.00",
+    "released": "245600",
+    "series": "US-GBP-PAY",
+    "state": "KNOWN"
+   },
+   {
+    "basis": "forecast",
+    "currency": "GBP",
+    "entity": "SIM-CLI-ORVANE-US",
+    "interval_buffer": "28000",
+    "may_release": false,
+    "month": "2027-06",
+    "naive_buffer": "246400",
+    "naive_short": "0",
+    "point": "1232000.00",
+    "released": "218400",
+    "series": "US-GBP-PAY",
+    "state": "ADVISORY"
+   },
+   {
+    "basis": "payroll register",
+    "currency": "USD",
+    "entity": "SIM-CLI-ORVANE-UK",
+    "interval_buffer": "0",
+    "may_release": true,
+    "month": "2027-04",
+    "naive_buffer": "170400",
+    "naive_short": "0",
+    "point": "852000.00",
+    "released": "170400",
+    "series": "UK-USD-PAY",
+    "state": "KNOWN"
+   },
+   {
+    "basis": "payroll register",
+    "currency": "USD",
+    "entity": "SIM-CLI-ORVANE-UK",
+    "interval_buffer": "0",
+    "may_release": true,
+    "month": "2027-05",
+    "naive_buffer": "170400",
+    "naive_short": "0",
+    "point": "852000.00",
+    "released": "170400",
+    "series": "UK-USD-PAY",
+    "state": "KNOWN"
+   },
+   {
+    "basis": "forecast",
+    "currency": "USD",
+    "entity": "SIM-CLI-ORVANE-UK",
+    "interval_buffer": "18000",
+    "may_release": false,
+    "month": "2027-06",
+    "naive_buffer": "190000",
+    "naive_short": "0",
+    "point": "950000.00",
+    "released": "172000",
+    "series": "UK-USD-PAY",
+    "state": "ADVISORY"
+   }
+  ],
+  "states": {
+   "ADVISORY": 28
+  }
+ },
  "groups": {
   "SIM-GRP-ANA": {
    "ceiling_usd": "50000.00",

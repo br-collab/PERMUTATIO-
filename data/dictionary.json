@@ -404,6 +404,26 @@
       "term": "Payroll register",
       "group": "Forecasting",
       "meaning": "The payroll provider's file of approved runs: pay date, amount and funding cut-off. A critical source: without it, the payroll chain stops."
+    },
+    {
+      "term": "Scheduled amount",
+      "group": "Forecasting",
+      "meaning": "A payment whose date and amount are known in advance, such as a contract installment or a planned bonus. It is kept apart from the routine flow and added back with no forecast error."
+    },
+    {
+      "term": "Routine flow",
+      "group": "Forecasting",
+      "meaning": "What is left of a flow once its scheduled amounts are taken out: the part the models learn and forecast."
+    },
+    {
+      "term": "Quantile regression",
+      "group": "Forecasting",
+      "meaning": "A second way to draw a forecast's range, by estimating its low and high points directly from the drivers. The hedge uses the more conservative of the two ranges."
+    },
+    {
+      "term": "Stress month",
+      "group": "Forecasting",
+      "meaning": "A quarter end, December, or a month with fewer than 20 business days. Forecast accuracy in these months is scored on its own."
     }
   ]
 }

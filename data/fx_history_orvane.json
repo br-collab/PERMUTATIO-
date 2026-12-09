@@ -291,7 +291,7 @@
     },
     {
      "month": "2024-06",
-     "actual": "5429000.00"
+     "actual": "8429000.00"
     },
     {
      "month": "2024-07",
@@ -307,7 +307,7 @@
     },
     {
      "month": "2024-10",
-     "actual": "6823000.00"
+     "actual": "9823000.00"
     },
     {
      "month": "2024-11",
@@ -323,7 +323,7 @@
     },
     {
      "month": "2025-02",
-     "actual": "5242000.00"
+     "actual": "8242000.00"
     },
     {
      "month": "2025-03",
@@ -339,7 +339,7 @@
     },
     {
      "month": "2025-06",
-     "actual": "6021000.00"
+     "actual": "9021000.00"
     },
     {
      "month": "2025-07",
@@ -355,7 +355,7 @@
     },
     {
      "month": "2025-10",
-     "actual": "7477000.00"
+     "actual": "10477000.00"
     },
     {
      "month": "2025-11",
@@ -371,7 +371,7 @@
     },
     {
      "month": "2026-02",
-     "actual": "5976000.00"
+     "actual": "8976000.00"
     },
     {
      "month": "2026-03",
@@ -387,7 +387,7 @@
     },
     {
      "month": "2026-06",
-     "actual": "6608000.00"
+     "actual": "9608000.00"
     },
     {
      "month": "2026-07",
@@ -403,7 +403,7 @@
     },
     {
      "month": "2026-10",
-     "actual": "7297000.00"
+     "actual": "10297000.00"
     },
     {
      "month": "2026-11",
@@ -419,7 +419,69 @@
     },
     {
      "month": "2027-02",
-     "actual": "5978000.00"
+     "actual": "8978000.00"
+    }
+   ],
+   "scheduled": [
+    {
+     "month": "2024-06",
+     "amount": "3000000.00",
+     "item": "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+    },
+    {
+     "month": "2024-10",
+     "amount": "3000000.00",
+     "item": "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+    },
+    {
+     "month": "2025-02",
+     "amount": "3000000.00",
+     "item": "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+    },
+    {
+     "month": "2025-06",
+     "amount": "3000000.00",
+     "item": "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+    },
+    {
+     "month": "2025-10",
+     "amount": "3000000.00",
+     "item": "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+    },
+    {
+     "month": "2026-02",
+     "amount": "3000000.00",
+     "item": "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+    },
+    {
+     "month": "2026-06",
+     "amount": "3000000.00",
+     "item": "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+    },
+    {
+     "month": "2026-10",
+     "amount": "3000000.00",
+     "item": "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+    },
+    {
+     "month": "2027-02",
+     "amount": "3000000.00",
+     "item": "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+    },
+    {
+     "month": "2027-06",
+     "amount": "3000000.00",
+     "item": "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+    },
+    {
+     "month": "2027-10",
+     "amount": "3000000.00",
+     "item": "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
+    },
+    {
+     "month": "2028-02",
+     "amount": "3000000.00",
+     "item": "Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"
     }
    ]
   },
@@ -575,7 +637,8 @@
      "month": "2027-02",
      "actual": "-2979000.00"
     }
-   ]
+   ],
+   "scheduled": []
   },
   {
    "key": "UK-EUR",
@@ -729,7 +792,8 @@
      "month": "2027-02",
      "actual": "588000.00"
     }
-   ]
+   ],
+   "scheduled": []
   },
   {
    "key": "JP-USD",
@@ -883,7 +947,8 @@
      "month": "2027-02",
      "actual": "-2261000.00"
     }
-   ]
+   ],
+   "scheduled": []
   },
   {
    "key": "CH-EUR",
@@ -1037,7 +1102,8 @@
      "month": "2027-02",
      "actual": "-1206000.00"
     }
-   ]
+   ],
+   "scheduled": []
   },
   {
    "key": "US-GBP-PAY",
@@ -1133,7 +1199,7 @@
     },
     {
      "month": "2025-12",
-     "actual": "-1812000.00"
+     "actual": "-1814000.00"
     },
     {
      "month": "2026-01",
@@ -1190,6 +1256,28 @@
     {
      "month": "2027-02",
      "actual": "-1188000.00"
+    }
+   ],
+   "scheduled": [
+    {
+     "month": "2024-12",
+     "amount": "-655000.00",
+     "item": "Annual bonus under the approved HR plan"
+    },
+    {
+     "month": "2025-12",
+     "amount": "-681000.00",
+     "item": "Annual bonus under the approved HR plan"
+    },
+    {
+     "month": "2026-12",
+     "amount": "-709000.00",
+     "item": "Annual bonus under the approved HR plan"
+    },
+    {
+     "month": "2027-12",
+     "amount": "-737000.00",
+     "item": "Annual bonus under the approved HR plan"
     }
    ]
   },
@@ -1345,7 +1433,8 @@
      "month": "2027-02",
      "actual": "-848000.00"
     }
-   ]
+   ],
+   "scheduled": []
   }
  ]
 }

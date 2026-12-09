@@ -71,11 +71,19 @@ class Spec:
     bonus_month: int = 0
     bonus_pct: float = 0.0
     seed: int = 0
+    lumps: tuple[tuple[int, float], ...] = ()
+    """ORDER 11: scheduled lump sums by month of year (installments under a contract). They
+    are known in advance, so they are recorded apart from the routine flow (the Amtrak case)."""
+    lump_item: str = ""
+    bonus_scheduled: bool = False
+    """ORDER 11: the bonus is set by an HR plan, so it is a scheduled amount, not a forecast."""
 
 
 SPECS = (
     Spec("US-EUR", "SIM-CLI-ORVANE-US", "EUR", "FLOW", "Euro sales, net of euro returns",
-         5_600_000, 1, 0.06, 0.08, 11, 0.06, 0.025, seed=1),
+         5_600_000, 1, 0.06, 0.08, 11, 0.06, 0.025, seed=1,
+         lumps=((2, 3_000_000), (6, 3_000_000), (10, 3_000_000)),
+         lump_item="Installment under a public-sector supply contract (fictional SIM-CTR-ORV-001)"),
     Spec("DE-USD", "SIM-CLI-ORVANE-DE", "USD", "FLOW", "US component purchases",
          3_900_000, -1, 0.02, 0.05, 3, 0.0, 0.22, seed=2),
     Spec("UK-EUR", "SIM-CLI-ORVANE-UK", "EUR", "FLOW",
@@ -86,7 +94,8 @@ SPECS = (
          1_200_000, -1, 0.02, 0.0, 1, 0.0, 0.01, seed=5),
     Spec("US-GBP-PAY", "SIM-CLI-ORVANE-US", "GBP", "PAYROLL",
          "Payroll of the London branch (paid in sterling)", 1_050_000, -1, 0.0, 0.0, 1, 0.0,
-         0.005, raise_month=4, raise_pct=0.04, bonus_month=12, bonus_pct=0.6, seed=6),
+         0.005, raise_month=4, raise_pct=0.04, bonus_month=12, bonus_pct=0.6, seed=6,
+         bonus_scheduled=True),
     Spec("UK-USD-PAY", "SIM-CLI-ORVANE-UK", "USD", "PAYROLL",
          "Payroll of the US sales team (paid in dollars)", 780_000, -1, 0.0, 0.0, 1, 0.12, 0.01,
          raise_month=1, raise_pct=0.03, seed=7),
@@ -138,7 +147,8 @@ def pay_date(year: int, month: int, calendar_id: str) -> date:
     return d
 
 
-def _level(s: Spec, t: int, year: int, month: int, start: tuple[int, int]) -> float:
+def _level(s: Spec, t: int, year: int, month: int, start: tuple[int, int],
+           bonus: bool = True) -> float:  # fmt: skip
     v: float = s.base * math.pow(1 + s.growth, t / 12)
     v = s.base * (1 + s.growth) ** (t / 12)
     v *= 1 + s.season * math.cos(2 * math.pi * (month - s.peak) / 12)
@@ -150,9 +160,23 @@ def _level(s: Spec, t: int, year: int, month: int, start: tuple[int, int]) -> fl
         raises = sum(1 for y in range(start[0], year + 1)
                      if start < (y, s.raise_month) <= (year, month))  # fmt: skip
         v *= float((1 + s.raise_pct) ** raises)
-    if s.bonus_month and month == s.bonus_month:
+    if bonus and s.bonus_month and month == s.bonus_month:
         v *= 1 + s.bonus_pct
     return v
+
+
+def _scheduled(s: Spec, t: int, y: int, m: int,
+               start: tuple[int, int]) -> tuple[float, str] | None:  # fmt: skip
+    """The known amount scheduled in a month, and what it is, or None."""
+    amt, items = 0.0, []
+    for moy, lump in s.lumps:
+        if m == moy:
+            amt += lump
+            items.append(s.lump_item)
+    if s.bonus_scheduled and m == s.bonus_month:
+        amt += _level(s, t, y, m, start, bonus=False) * s.bonus_pct
+        items.append("Annual bonus under the approved HR plan")
+    return (amt, "; ".join(items)) if amt else None
 
 
 def _q(x: float) -> str:
@@ -166,9 +190,16 @@ def generate(months: int = 36, seed: int = SEED) -> tuple[dict[str, Any], dict[s
     series = []
     for s in SPECS:
         rng = random.Random(seed * 100 + s.seed)  # noqa: S311 - synthetic data, not security
-        obs = []
-        for t, (y, m) in enumerate(hist):
-            v = _level(s, t, y, m, start) * (1 + rng.gauss(0, s.noise))
+        obs, sched = [], []
+        for t, (y, m) in enumerate(hist + fut):
+            plan = _scheduled(s, t, y, m, start)
+            if plan:
+                sched.append({"month": f"{y}-{m:02d}", "amount": _q(s.sign * plan[0]),
+                              "item": plan[1]})  # fmt: skip
+            if t >= len(hist):
+                continue
+            routine = _level(s, t, y, m, start, bonus=not s.bonus_scheduled)
+            v = routine * (1 + rng.gauss(0, s.noise)) + (plan[0] if plan else 0.0)
             obs.append({"month": f"{y}-{m:02d}", "actual": _q(s.sign * v)})
         series.append(
             {
@@ -179,6 +210,7 @@ def generate(months: int = 36, seed: int = SEED) -> tuple[dict[str, Any], dict[s
                 "item": s.item,
                 "calendar": CALENDAR_OF[s.entity],
                 "history": obs,
+                "scheduled": sched,
             }
         )
     calendars = sorted(set(CALENDAR_OF.values()))

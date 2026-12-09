@@ -26,6 +26,7 @@ SIMULATOR, NO REAL MONEY, NOT A BANK.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -93,7 +94,7 @@ def payroll_chain(
     desk: FxDesk,
     run: ForecastRun,
     run_id: str,
-    funding: Funding | None,
+    funding: Funding | Sequence[Funding] | None,
     now: datetime,
     register: DecisionRegister | None = None,
 ) -> ChainResult:
@@ -181,7 +182,9 @@ def payroll_chain(
     mk = desk.book.market
     unhedged = abs(e.amount) - hedged
     need = (fwd_cost + unhedged * mk.cross(e.currency, e.functional)).quantize(D("0.01"))
-    if funding is None or funding.agreement.currency != e.functional:
+    pool = [] if funding is None else [funding] if isinstance(funding, Funding) else list(funding)
+    funding = next((f for f in pool if f.agreement.currency == e.functional), None)
+    if funding is None:
         steps.append(Step("Funding", HOLD, f"{need:,.2f} {e.functional} needed; no sweep "
                           f"agreement in {e.functional}, so treasury operations funds it by "
                           "hand"))  # fmt: skip
@@ -208,3 +211,36 @@ def payroll_chain(
                           f"{funding.settled_cash:,.2f} covers it above the "
                           f"{funding.agreement.target:,.2f} target"))  # fmt: skip
     return ChainResult(run_id, tuple(steps))
+
+
+def orvane_fundings(usd_cash: Decimal | None = None,
+                    gbp_cash: Decimal | None = None) -> list[Funding]:  # fmt: skip
+    """Orvane's two synthetic sweeps: the US parent in dollars and, from ORDER 11, the UK
+    entity in sterling, so both payroll chains can be funded through the sweep engine."""
+    from permutatio.sweeps import FundRegister
+
+    funds, clock = FundRegister.load(), Clock()
+    us = SweepAgreement(
+        "SIM-SWP-ORVANE-US", "v1", "SIM-CLI-ORVANE-US", "LMNC", "SIM-DDA-ORVANE-US-USD", "TB-NA",
+        "USD", D("2000000"), ("SIM-FUND-TGMF",), D("50000000"), "orvane.moreau", "bank.coverage",
+    )  # fmt: skip
+    uk = SweepAgreement(
+        "SIM-SWP-ORVANE-UK", "v1", "SIM-CLI-ORVANE-UK", "LMNC", "SIM-DDA-ORVANE-UK-GBP", "TB-UK",
+        "GBP", D("300000"), ("SIM-FUND-TGLF",), D("20000000"), "orvane.moreau", "bank.coverage",
+    )  # fmt: skip
+    return [
+        Funding(
+            us,
+            funds,
+            D("2500000") if usd_cash is None else usd_cash,
+            {"SIM-FUND-TGMF": D("20000000")},
+            clock,
+        ),
+        Funding(
+            uk,
+            funds,
+            D("400000") if gbp_cash is None else gbp_cash,
+            {"SIM-FUND-TGLF": D("5000000")},
+            clock,
+        ),
+    ]

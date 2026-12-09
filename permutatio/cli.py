@@ -720,16 +720,21 @@ def run_fx_forecast() -> dict[str, object]:
     from payroll date to funding, all feeding order 8's unchanged controls."""
     from datetime import UTC, datetime, timedelta
 
-    from permutatio.clock import Clock
     from permutatio.decisions import DecisionRegister
     from permutatio.forecast import History, PayrollRegister, top_drivers
     from permutatio.fx import FxBook, FxDesk, exposures, target
-    from permutatio.fx_forecast import apply, build_run, what_if_holiday, what_if_scale
+    from permutatio.fx_forecast import (
+        apply,
+        build_run,
+        publication,
+        reserves,
+        what_if_holiday,
+        what_if_scale,
+    )
     from permutatio.ledger import EventStore
     from permutatio.model_risk import ModelRecord, ModelRisk
-    from permutatio.payroll_chain import Funding, payroll_chain
+    from permutatio.payroll_chain import orvane_fundings, payroll_chain
     from permutatio.release import AuthorityError, Directory
-    from permutatio.sweeps import FundRegister, SweepAgreement
 
     say = print
     now = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
@@ -807,13 +812,7 @@ def run_fx_forecast() -> dict[str, object]:
         f"{p.value_date}, policy {p.policy_version}; basis {p.forecast_basis.lower()}."
     )
 
-    agreement = SweepAgreement(
-        "SIM-SWP-ORVANE-US", "v1", "SIM-CLI-ORVANE-US", "LMNC", "SIM-DDA-ORVANE-US-USD", "TB-NA",
-        "USD", Decimal("2000000"), ("SIM-FUND-TGMF",), Decimal("50000000"), "orvane.moreau",
-        "bank.coverage",
-    )  # fmt: skip
-    fund = Funding(agreement, FundRegister.load(), Decimal("2500000"),
-                   {"SIM-FUND-TGMF": Decimal("20000000")}, Clock())  # fmt: skip
+    fund = orvane_fundings()
     say("\n5. The payroll chain: London branch payroll, paid in sterling")
     desk.approve("orvane.moreau", p.proposal_id, p.digest())
     desk.designate("orvane.controller", p.proposal_id, p.digest(), now)
@@ -832,7 +831,8 @@ def run_fx_forecast() -> dict[str, object]:
         now,
     )
     results = []
-    for rid in ("SIM-PAY-US-GBP-PAY-202703", "SIM-PAY-US-GBP-PAY-202704"):
+    for rid in ("SIM-PAY-US-GBP-PAY-202703", "SIM-PAY-US-GBP-PAY-202704",
+                "SIM-PAY-UK-USD-PAY-202703"):  # fmt: skip
         res = payroll_chain(desk, run, rid, fund, now, reg)
         results.append(res.status)
         say(f"   {rid}: {res.status}")
@@ -866,9 +866,32 @@ def run_fx_forecast() -> dict[str, object]:
         f"   German dollar purchases, 1 month: {de.state.value} ({de.reason}); "
         f"decisions {', '.join(risk3.raised)} sent to the treasurer; hedges fall back to the cap."
     )
-    healthy = (built_signed == "refused" and results == ["PASS", "PASS"]
+    pub = publication(run)
+    sep = next(x for x in pub["separation"] if x["series"] == "US-EUR" and x["horizon"] == 3)
+    bon = next(x for x in pub["separation"] if x["series"] == "US-GBP-PAY" and x["horizon"] == 3)
+    say("\n7. The Amtrak lesson: keep scheduled amounts apart, and publish the accuracy")
+    say(f"   Euro sales carry three contract installments a year. Forecast blended, the 3-month "
+        f"error is {Decimal(sep['mape_blended']):.1%}; routine flow forecast and the known "
+        f"installment added back, {Decimal(sep['mape_separated']):.1%}.")  # fmt: skip
+    say(f"   London payroll's December bonus, from the HR plan: {Decimal(bon['mape_blended']):.1%} "
+        f"blended, {Decimal(bon['mape_separated']):.1%} separated; the main model now beats the "
+        "baseline there.")  # fmt: skip
+    res_rows = reserves(run, book.policy.naive_buffer_ratio)
+    freed = sum((Decimal(r["released"]) for r in res_rows if r["currency"] == "USD"), Decimal(0))
+    short = sum((Decimal(r["naive_short"]) for r in res_rows if r["currency"] == "USD"),
+                Decimal(0))  # fmt: skip
+    say(f"   Cash held for dollar outflows over three months: a 20% rule of thumb against the "
+        f"forecast range releases USD {freed:,.0f} where the range is narrow, and shows the rule "
+        f"holding USD {short:,.0f} too little where it is wide (German purchases). Released "
+        "only once each unit is active.")  # fmt: skip
+    say(
+        f"   Published: {len(pub['units'])} units, each with decision dates tested, over-hedge "
+        "rate, average error and range coverage; on ATRIUM's Forecasts tab."
+    )
+    healthy = (built_signed == "refused" and results == ["PASS", "PASS", "PASS"]
                and stop.status == "STOP" and late.code == "FORECAST"
-               and de.state.value == "STOPPED")  # fmt: skip
+               and de.state.value == "STOPPED"
+               and Decimal(sep["mape_separated"]) < Decimal(sep["mape_blended"]))  # fmt: skip
     say(f"\nOrder 8's five roles decided every trade. Healthy: {healthy}")
     return {"healthy": healthy, "proposals": len(props), "chain": results}
 
