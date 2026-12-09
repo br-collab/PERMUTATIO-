@@ -458,6 +458,51 @@ window.SNAPSHOT = {
    "group": "Tokenized funds",
    "meaning": "The firm that keeps a fund's official register of who owns its shares.",
    "term": "Transfer agent"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "The range the actual is expected to fall in at a stated level, for example 90%. A hedge sized from a forecast never exceeds the interval's low end.",
+   "term": "Forecast interval"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "Rerunning the model at past decision deadlines, using only the data that existed then, and scoring each forecast against what happened.",
+   "term": "Backtest"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "How far ahead a forecast looks. Each horizon (1, 3, 6 and 12 months) is backtested and monitored on its own.",
+   "term": "Horizon"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "Share of decision deadlines where the actual flow came in below the hedge the forecast would have placed: the side of forecast error that hurts a hedger.",
+   "term": "Over-hedge rate"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "The model in use and a simple baseline run beside it on the same data. The champion is used only where it beats the challenger.",
+   "term": "Champion and challenger"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "A person independent of the model's builder reviews it and signs the exact version. Until then, the model sizes nothing.",
+   "term": "Model validation"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "A model unit that has not yet met its minimum sample: its forecasts are shown and recorded, but hedges stay capped.",
+   "term": "Advisory"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "A unit that breached its tolerance or lost a critical source. It falls back to the capped mode and goes to a person until a validator reinstates it.",
+   "term": "Model stop"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "The payroll provider's file of approved runs: pay date, amount and funding cut-off. A critical source: without it, the payroll chain stops.",
+   "term": "Payroll register"
   }
  ],
  "engine_version": "0.1.0",
@@ -512,6 +557,20 @@ window.SNAPSHOT = {
    "name": "Tomas Reyes",
    "org": "Orvane Industries Group",
    "role": "Technical accounting"
+  },
+  {
+   "approve_for": [],
+   "id": "P-ORV-ANALYST",
+   "name": "Nadia Ferreira",
+   "org": "Orvane Industries Group",
+   "role": "Treasury analyst, forecasting model developer"
+  },
+  {
+   "approve_for": [],
+   "id": "P-ORV-MRM",
+   "name": "Kwame Osei",
+   "org": "Orvane Industries Group",
+   "role": "Model validation, independent of treasury"
   }
  ],
  "reservations": [

@@ -1,0 +1,43 @@
+{
+  "version": "MODELS-2026-12-09",
+  "effective_from": "2026-12-09",
+  "source_type": "internal_policy",
+  "note": "The model inventory (charter 8.4 rule 6; SR 26-2 and OCC Bulletin 2026-13 as cited in the charter, to verify against current guidance before reliance). One record per model: purpose, owner, developer, independent validators, the exact version, its limits and its monitoring parameters. A model sizes nothing until a validator who did not build it has signed this exact version. Fictional people and organisations.",
+  "models": [
+    {
+      "id": "SIM-MDL-FXF-001",
+      "name": "Orvane FX flow forecaster",
+      "version": "1.0.0",
+      "spec_digest": "sha256:fb7c7e4abcf4804f",
+      "purpose": "Forecast Orvane's monthly foreign currency flows and payroll by entity, currency and month, with a 90% interval, to size cash flow hedges inside policy SIM-FXP-ORVANE.",
+      "owner": "P-ORV-TREAS",
+      "developer": "P-ORV-ANALYST",
+      "validators": ["P-ORV-MRM"],
+      "method": "Champion: least squares on trend, annual season, business days and quarter end. Challenger: the same month last year. Champion used only where it beats the challenger at that horizon. Interval: split conformal on backtest errors at the horizon.",
+      "data": "36 months of synthetic monthly actuals (data/fx_history_orvane.json) and the payroll register (data/payroll_orvane.json).",
+      "uses": ["Sizing FX cash flow hedges for Orvane under SIM-FXP-ORVANE"],
+      "not_for": [
+        "Payroll runs already in an approved payroll register: those amounts are known, not forecast",
+        "Balance sheet exposures: those are booked amounts",
+        "Any hedge beyond 12 months, or any currency that is a disabled product (B28)"
+      ],
+      "limits": [
+        "Monthly granularity only; no intraday or daily cash forecasting",
+        "Linear drivers only; a break in the business (an acquisition, a lost customer) is not anticipated",
+        "Synthetic history; calibration to any real company is not claimed"
+      ],
+      "monitoring": {
+        "unit": "Series (entity and currency) at one horizon: 1, 3, 6 or 12 months",
+        "metric": "Over-hedge rate: share of decision deadlines where the actual flow came in below the hedge the forecast would have placed",
+        "tolerance": "0.02",
+        "min_sample": 30,
+        "window": 60,
+        "reinstatement_clean": 20,
+        "coverage": "diagnostic only",
+        "critical_sources": ["erp_actuals", "payroll_register"],
+        "source_max_age_hours": 24,
+        "source": "Tolerance, minimum sample, reinstatement and coverage from D13 (charter Annex G, approved 1 Dec 2026). D13's window is 60 business days for daily sweep deadlines; for monthly FX decisions it is read as 60 deadline observations. PROPOSED, owner decision D19."
+      }
+    }
+  ]
+}

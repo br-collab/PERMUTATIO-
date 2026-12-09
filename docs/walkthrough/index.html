@@ -85,11 +85,11 @@ blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font
     <div><b>5</b><span>reasons it exists, each traced to a source</span></div>
     <div><b>2</b><span>dashboards: the bank's and the client's</span></div>
     <div><b>6</b><span>workflows, drawn from the code</span></div>
-    <div><b>340</b><span>tests passing on main</span></div>
+    <div><b>380</b><span>tests passing on main</span></div>
     <div><b>5</b><span>separate roles on a single FX trade</span></div>
   </div>
   <nav class="toc" aria-label="Contents">
-    <a href="#why">Why it exists</a><a href="#architecture">Architecture</a><a href="#howto">How to view it</a><a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
+    <a href="#why">Why it exists</a><a href="#architecture">Architecture</a><a href="#howto">How to view it</a><a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#fxforecast">FX forecasting</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
   </nav>
 </div></header>
 
@@ -230,6 +230,25 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
     </div>
   </article>
 
+  <article class="flow" id="fxforecast">
+    <div class="diagram"><a class="shot" href="flows/fx-forecast.png"><img src="flows/fx-forecast.png" alt="FX forecasting, model risk and the payroll chain feeding the order 8 controls" loading="lazy"></a></div>
+    <div>
+      <h3>4b. Forecasts, model risk and the payroll chain</h3>
+      <p class="why">A forecast is never a number alone, and a model is never trusted on its builder's word. It feeds the five roles above; it never replaces them.</p>
+      <ol>
+        <li>36 months of synthetic actuals per entity and currency. A champion model (trend, season, quarter end, business days) runs against the simplest baseline, the same month last year, and is used only where it beats it.</li>
+        <li>Each horizon (1, 3, 6, 12 months) is backtested on its own, using only what was known at each decision deadline. Accuracy counts the side that hurts: the actual flow coming in below the hedge.</li>
+        <li>Every forecast carries a 90% interval from its own errors. An active forecast never hedges more than the interval's low end, so a wide interval lowers the hedge by itself.</li>
+        <li>A validator who did not build the model signs the exact version. Below 30 backtested deadlines it is advisory and hedges stay capped; a breach stops it and sends it to the treasurer. On today's 36 months no horizon has 30 deadlines yet, so every model hedge is capped (owner decision D19 proposed).</li>
+        <li>Foreign currency payroll in the approved register is a known amount: the top of the band, with the forward settling by the funding cut-off. The chain then checks funding through the sweep engine; a missing payroll file stops all of it.</li>
+      </ol>
+      <div class="duties"><span class="duty"><b>Analyst</b> builds the model</span><span class="duty"><b>Model validation</b> signs, reinstates</span><span class="duty"><b>Treasurer</b> owns a stopped model</span><span class="duty"><b>Order 8 roles</b> decide every trade</span></div>
+      <div class="run">uv run permutatio fx-forecast</div>
+      <details><summary>What the command prints</summary><pre class="run" id="fcout">Loading the recorded output…</pre></details>
+      <p class="meta">No screen yet. Tests: <code>tests/order_10</code> (each of 27 controls disabled in turn was caught). Order: <code>docs/governance/ORDER-PERMUTATIO-10-v0_1.md</code>.</p>
+    </div>
+  </article>
+
   <article class="flow" id="correspondent">
     <div class="diagram"><a class="shot" href="flows/correspondent.png"><img src="flows/correspondent.png" alt="Correspondent banking gate" loading="lazy"></a></div>
     <div>
@@ -290,5 +309,9 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
   fetch("fx-month.txt").then(r => r.ok ? r.text() : Promise.reject(r.status))
     .then(t => { out.textContent = t; })
     .catch(() => { out.textContent = "Run: uv run permutatio fx"; });
+  const fc = document.getElementById("fcout");
+  fetch("fx-forecast.txt").then(r => r.ok ? r.text() : Promise.reject(r.status))
+    .then(t => { fc.textContent = t; })
+    .catch(() => { fc.textContent = "Run: uv run permutatio fx-forecast"; });
 }
 </script>

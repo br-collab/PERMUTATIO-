@@ -1,0 +1,86 @@
+{
+ "version": "PAYROLL-ORVANE-20270303",
+ "source_type": "synthetic",
+ "note": "The payroll register as delivered by the (fictional) payroll provider: the next three approved runs per entity, with pay date, amount and funding cut-off. A critical source (rule B16): if it is missing or stale, the payroll chain stops.",
+ "as_of": "2027-03-03T11:30:00+00:00",
+ "runs": [
+  {
+   "run_id": "SIM-PAY-US-GBP-PAY-202703",
+   "entity": "SIM-CLI-ORVANE-US",
+   "currency": "GBP",
+   "month": "2027-03",
+   "pay_date": "2027-03-25",
+   "funding_cutoff": "2027-03-24T12:00:00",
+   "funding_cutoff_tz": "Europe/London",
+   "amount": "-1181000.00",
+   "status": "APPROVED",
+   "approved_by": "Payroll provider file, signed by HR",
+   "item": "Payroll of the London branch (paid in sterling)"
+  },
+  {
+   "run_id": "SIM-PAY-US-GBP-PAY-202704",
+   "entity": "SIM-CLI-ORVANE-US",
+   "currency": "GBP",
+   "month": "2027-04",
+   "pay_date": "2027-04-23",
+   "funding_cutoff": "2027-04-22T12:00:00",
+   "funding_cutoff_tz": "Europe/London",
+   "amount": "-1228000.00",
+   "status": "APPROVED",
+   "approved_by": "Payroll provider file, signed by HR",
+   "item": "Payroll of the London branch (paid in sterling)"
+  },
+  {
+   "run_id": "SIM-PAY-US-GBP-PAY-202705",
+   "entity": "SIM-CLI-ORVANE-US",
+   "currency": "GBP",
+   "month": "2027-05",
+   "pay_date": "2027-05-25",
+   "funding_cutoff": "2027-05-24T12:00:00",
+   "funding_cutoff_tz": "Europe/London",
+   "amount": "-1228000.00",
+   "status": "APPROVED",
+   "approved_by": "Payroll provider file, signed by HR",
+   "item": "Payroll of the London branch (paid in sterling)"
+  },
+  {
+   "run_id": "SIM-PAY-UK-USD-PAY-202703",
+   "entity": "SIM-CLI-ORVANE-UK",
+   "currency": "USD",
+   "month": "2027-03",
+   "pay_date": "2027-03-25",
+   "funding_cutoff": "2027-03-24T12:00:00",
+   "funding_cutoff_tz": "America/New_York",
+   "amount": "-955000.00",
+   "status": "APPROVED",
+   "approved_by": "Payroll provider file, signed by HR",
+   "item": "Payroll of the US sales team (paid in dollars)"
+  },
+  {
+   "run_id": "SIM-PAY-UK-USD-PAY-202704",
+   "entity": "SIM-CLI-ORVANE-UK",
+   "currency": "USD",
+   "month": "2027-04",
+   "pay_date": "2027-04-23",
+   "funding_cutoff": "2027-04-22T12:00:00",
+   "funding_cutoff_tz": "America/New_York",
+   "amount": "-852000.00",
+   "status": "APPROVED",
+   "approved_by": "Payroll provider file, signed by HR",
+   "item": "Payroll of the US sales team (paid in dollars)"
+  },
+  {
+   "run_id": "SIM-PAY-UK-USD-PAY-202705",
+   "entity": "SIM-CLI-ORVANE-UK",
+   "currency": "USD",
+   "month": "2027-05",
+   "pay_date": "2027-05-25",
+   "funding_cutoff": "2027-05-24T12:00:00",
+   "funding_cutoff_tz": "America/New_York",
+   "amount": "-852000.00",
+   "status": "APPROVED",
+   "approved_by": "Payroll provider file, signed by HR",
+   "item": "Payroll of the US sales team (paid in dollars)"
+  }
+ ]
+}
