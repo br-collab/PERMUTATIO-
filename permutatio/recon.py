@@ -130,14 +130,14 @@ def reconcile(
         used.add(r.ref)
         if r.amount != e.amount:
             breaks.append(
-                Break(BreakKind.AMOUNT, e.ref, f"records {e.amount}, bank {r.amount}", owner)
+                Break(BreakKind.AMOUNT, e.ref, f"records {e.amount}, statement {r.amount}", owner)
             )
         elif r.value_date != e.value_date:
             breaks.append(
                 Break(
                     BreakKind.VALUE_DATE,
                     e.ref,
-                    f"records {e.value_date}, bank {r.value_date}",
+                    f"records {e.value_date}, statement {r.value_date}",
                     owner,
                 )
             )
@@ -196,7 +196,12 @@ def reconcile(
 
 
 def statement(
-    account: str, day: date, opening: Decimal, lines: list[Item], msg_id: str = "SIM-STMT-0001"
+    account: str,
+    day: date,
+    opening: Decimal,
+    lines: list[Item],
+    msg_id: str = "SIM-STMT-0001",
+    currency: str = "USD",
 ) -> Camt053:
     """The end-of-day statement as an ISO 20022 camt.053 message."""
     entries = tuple(
@@ -210,7 +215,7 @@ def statement(
         Bic(BANK_BIC),
         Bic(BANK_BIC),
         account,
-        Currency.USD,
+        Currency(currency),
         day,
         opening,
         closing,
@@ -220,34 +225,55 @@ def statement(
 
 @dataclass(frozen=True)
 class Day:
-    """A synthetic reconciliation day: what the records expect, what the bank reported by
-    noon (camt.054 notifications) and by the end of the day (camt.053)."""
+    """A synthetic reconciliation day: what the records expect, what the statement source
+    reported by noon (notifications) and by the end of the day (the statement)."""
 
     account: str
     day: date
     expected: list[Item]
     noon: list[Item]
     eod: list[Item]
+    currency: str = "USD"
+    planted: tuple[str, ...] = ()
+    """The breaks planted in the synthetic day, so a test can prove each is found and that
+    nothing else is reported."""
 
 
-def synthetic_day(seed: int = 20270302, day: date = date(2027, 3, 2)) -> Day:
-    """About 120 entries, with five planted breaks: a receipt keyed wrong in the records, a
-    receipt the bank values a day later, a bank fee the records do not have, an expected
-    receipt that has not arrived, and a duplicate notification."""
+ALL_BREAKS = ("AMOUNT", "VALUE_DATE", "MISSING_ON_STATEMENT", "MISSING_IN_RECORDS", "DUPLICATE")
+
+
+def synthetic_day(
+    seed: int = 20270302,
+    day: date = date(2027, 3, 2),
+    account: str = "SIM-DDA-ORVANE-US-USD",
+    currency: str = "USD",
+    breaks: tuple[str, ...] = ALL_BREAKS,
+    prefix: str = "SIM",
+    receipts: int = 70,
+    payments: int = 45,
+    labels: tuple[str, str] = ("customer receipt", "supplier payment"),
+) -> Day:
+    """About 120 entries, with the named breaks planted: AMOUNT (a receipt keyed wrong),
+    VALUE_DATE (a receipt the statement values a day later), MISSING_ON_STATEMENT (an
+    expected receipt that has not arrived), MISSING_IN_RECORDS (a charge the records do not
+    have), DUPLICATE (a notification sent twice during the day)."""
+    unknown = set(breaks) - set(ALL_BREAKS)
+    if unknown:
+        raise ValueError(f"unknown break kinds {sorted(unknown)}")
     rng = random.Random(seed)  # noqa: S311 - synthetic data, not security
     expected: list[Item] = []
-    for i in range(70):
+    for i in range(receipts):
         amt = D(rng.randrange(5_000, 90_000)).quantize(D("0.01"))
-        expected.append(Item(f"SIM-RCPT-{i:04d}", amt, day, "customer receipt"))
-    for i in range(45):
+        expected.append(Item(f"{prefix}-RCPT-{i:04d}", amt, day, labels[0]))
+    for i in range(payments):
         amt = -D(rng.randrange(10_000, 120_000)).quantize(D("0.01"))
-        expected.append(Item(f"SIM-PAYT-{i:04d}", amt, day, "supplier payment"))
+        expected.append(Item(f"{prefix}-PAYT-{i:04d}", amt, day, labels[1]))
     for i in range(5):
         amt = D(rng.randrange(1_000, 9_000)).quantize(D("0.01"))
-        expected.append(Item(f"SIM-NOREF-{i:02d}", amt, day, "card settlement, no reference"))
+        expected.append(Item(f"{prefix}-NOREF-{i:02d}", amt, day, "card settlement, no reference"))
     eod = [
         Item(
-            e.ref if not e.ref.startswith("SIM-NOREF") else f"SIM-BNK-{e.ref[-2:]}",
+            e.ref if "-NOREF-" not in e.ref else f"{prefix}-BNK-{e.ref[-2:]}",
             e.amount,
             e.value_date,
             e.what,
@@ -255,12 +281,16 @@ def synthetic_day(seed: int = 20270302, day: date = date(2027, 3, 2)) -> Day:
         for e in expected
     ]
     nxt = date.fromordinal(day.toordinal() + 1)
-    eod[3] = Item(eod[3].ref, eod[3].amount + D("100.00"), day, "customer receipt")
-    eod[10] = Item(eod[10].ref, eod[10].amount, nxt, "customer receipt")
-    eod.pop(20)
-    eod.append(Item("SIM-FEE-0001", D("-45.00"), day, "account maintenance fee"))
-    noon = eod[: len(eod) // 2] + [eod[5]]
-    return Day("SIM-DDA-ORVANE-US-USD", day, expected, noon, eod)
+    if "AMOUNT" in breaks:
+        eod[3] = Item(eod[3].ref, eod[3].amount + D("100.00"), day, eod[3].what)
+    if "VALUE_DATE" in breaks:
+        eod[10] = Item(eod[10].ref, eod[10].amount, nxt, eod[10].what)
+    if "MISSING_ON_STATEMENT" in breaks:
+        eod.pop(20)
+    if "MISSING_IN_RECORDS" in breaks:
+        eod.append(Item(f"{prefix}-FEE-0001", D("-45.00"), day, "account charge"))
+    noon = eod[: len(eod) // 2] + ([eod[5]] if "DUPLICATE" in breaks else [])
+    return Day(account, day, expected, noon, eod, currency, tuple(breaks))
 
 
 def run_day(d: Day, owner: str = "P-ORV-OPS") -> tuple[Reconciliation, Reconciliation]:
@@ -270,3 +300,162 @@ def run_day(d: Day, owner: str = "P-ORV-OPS") -> tuple[Reconciliation, Reconcili
     )
     eod = reconcile(d.account, d.expected, d.eod, owner, f"{d.day} end of day", "camt.053")
     return noon, eod
+
+
+# ---- every account, not only Orvane's dollar account (ORDER PERMUTATIO-13) -------------------
+
+
+@dataclass(frozen=True)
+class ReconAccount:
+    """One account that is reconciled, by whom, and against which external record."""
+
+    account: str
+    currency: str
+    holder: str
+    side: str
+    """CLIENT: the client's records against Talvane's statement. BANK: Talvane's own books
+    against an outside record (a central bank or a correspondent)."""
+    against: str
+    owner: str
+    breaks: tuple[str, ...]
+    """The synthetic day's planted breaks (none is a clean day)."""
+    prefix: str
+
+
+ACCOUNTS: tuple[ReconAccount, ...] = (
+    ReconAccount(
+        "SIM-DDA-ORVANE-US-USD",
+        "USD",
+        "Orvane Industries US",
+        "CLIENT",
+        "Talvane's statement (camt.053) and notifications (camt.054)",
+        "P-ORV-OPS",
+        ALL_BREAKS,
+        "SIM",
+    ),
+    ReconAccount(
+        "SIM-DDA-ORVANE-UK-GBP",
+        "GBP",
+        "Orvane Industries UK",
+        "CLIENT",
+        "Talvane's statement (camt.053) and notifications (camt.054)",
+        "P-ORV-OPS",
+        (),
+        "SIM-OUK",
+    ),
+    ReconAccount(
+        "SIM-DDA-ORVANE-DE-EUR",
+        "EUR",
+        "Orvane Industries DE",
+        "CLIENT",
+        "Talvane's statement (camt.053) and notifications (camt.054)",
+        "P-ORV-OPS",
+        ("VALUE_DATE",),
+        "SIM-ODE",
+    ),
+    ReconAccount(
+        "SIM-DDA-BRIGHTWELL-USD",
+        "USD",
+        "Brightwell Tools",
+        "CLIENT",
+        "Talvane's statement (camt.053) and notifications (camt.054)",
+        "P-BW-AP",
+        ("AMOUNT", "MISSING_IN_RECORDS"),
+        "SIM-BWT",
+    ),
+    ReconAccount(
+        "SIM-DDA-QUILLFERN-USD",
+        "USD",
+        "Quillfern Capital",
+        "CLIENT",
+        "Talvane's statement (camt.053) and notifications (camt.054)",
+        "P-QF-OFFICER",
+        ("DUPLICATE",),
+        "SIM-QFC",
+    ),
+    ReconAccount(
+        "SIM-CB-NA-USD",
+        "USD",
+        "Talvane Bank NA",
+        "BANK",
+        "the central bank's account statement (simulated, in camt.053 form)",
+        "P-ALICE",
+        ("MISSING_ON_STATEMENT",),
+        "SIM-CBNA",
+    ),
+    ReconAccount(
+        "SIM-CB-EU-EUR",
+        "EUR",
+        "Talvane Bank EU",
+        "BANK",
+        "the central bank's account statement (simulated, in camt.053 form)",
+        "P-ALICE",
+        (),
+        "SIM-CBEU",
+    ),
+    ReconAccount(
+        "SIM-CB-UK-GBP",
+        "GBP",
+        "Talvane Bank UK",
+        "BANK",
+        "the central bank's account statement (simulated, in camt.053 form)",
+        "P-ALICE",
+        (),
+        "SIM-CBUK",
+    ),
+    ReconAccount(
+        "SIM-NOS-EUR",
+        "EUR",
+        "Talvane Bank NA, euro nostro",
+        "BANK",
+        "the correspondent's statement (camt.053)",
+        "P-ALICE",
+        ("AMOUNT", "MISSING_IN_RECORDS"),
+        "SIM-NOS",
+    ),
+)
+
+
+@dataclass(frozen=True)
+class AccountRecon:
+    account: ReconAccount
+    day: Day
+    noon: Reconciliation
+    eod: Reconciliation
+    schema_valid: bool
+
+
+def reconcile_all(day: date = date(2027, 3, 2)) -> tuple[AccountRecon, ...]:
+    """Every account in ``ACCOUNTS`` reconciled for the day, each against its own outside
+    record and owned by its own person. The end-of-day statement is schema-checked."""
+    from permutatio.messages.schema import schema_errors
+
+    out = []
+    for n, a in enumerate(ACCOUNTS):
+        bank = a.side == "BANK"
+        d = synthetic_day(
+            seed=20270302 + n * 101,
+            day=day,
+            account=a.account,
+            currency=a.currency,
+            breaks=a.breaks,
+            prefix=a.prefix,
+            receipts=70 if n == 0 else 40 + 7 * n,
+            payments=45 if n == 0 else 30 + 3 * n,
+            labels=("incoming payment", "outgoing payment")
+            if bank
+            else ("customer receipt", "supplier payment"),
+        )
+        noon, eod = run_day(d, a.owner)
+        stmt = statement(
+            d.account, d.day, D("5000000.00"), d.eod, f"SIM-STMT-{n + 1:04d}", a.currency
+        )
+        out.append(AccountRecon(a, d, noon, eod, not schema_errors(stmt.render())))
+    return tuple(out)
+
+
+def overall_rate(results: tuple[AccountRecon, ...]) -> Decimal:
+    """Matched items over all items, end of day, across every account."""
+    items = sum(r.eod.items for r in results)
+    matched = sum(2 * len(r.eod.matched) for r in results)
+    return (D(matched) / items).quantize(D("0.0001")) if items else D(1)

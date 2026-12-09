@@ -855,6 +855,152 @@ def run_cash_day() -> dict[str, object]:
     return {"healthy": healthy}
 
 
+def run_intraday() -> dict[str, object]:
+    """ORDER PERMUTATIO-13 narrated: Orvane's dollar account hour by hour, and whether the cash
+    kept overnight covers the lowest hour of the day."""
+    from datetime import UTC, datetime, timedelta
+
+    from permutatio import intraday
+    from permutatio.decisions import DecisionRegister
+    from permutatio.ledger import EventStore
+    from permutatio.model_risk import ModelRecord, ModelRisk
+    from permutatio.release import AuthorityError, Directory
+
+    say = print
+    now = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
+    store, people = EventStore(), Directory.load()
+    risk = ModelRisk(
+        store,
+        people,
+        ModelRecord.load("SIM-MDL-IDY-001"),
+        DecisionRegister(store, people),
+        code_digest=intraday.intraday_digest,
+        agent="agent.liquidity",
+    )
+    rec = risk.record
+    say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: Orvane's dollar account, hour by hour\n")
+    say(f"1. The model record: {rec.version_id}")
+    try:
+        risk.validate("bank.quant", rec.spec_digest, "I built it", now)
+        own = "accepted"
+    except AuthorityError as exc:
+        own = f"refused ({exc})"
+    say(f"   The developer signs his own model: {own}")
+    r = intraday.run()
+    p, s = r.promotion, intraday.summary(r)
+    say("\n2. Backtest: each day forecast the evening before, from the daily model's total")
+    say(
+        f"   {s['days']} days tested; the lowest hour fell below the low path on "
+        f"{float(s['shortfall_rate_all']):.2%} of days ({float(s['shortfall_rate']):.2%} over "
+        f"the last 60); stress days {s['stress_days']}, {float(s['stress_rate']):.2%}"
+    )
+    say(
+        f"   Promotion: {p.decision}, because {p.reason} (error {p.champion_error:,} against "
+        f"{p.challenger_error:,})"
+    )
+    say(
+        f"   Days the cash kept was enough at the close but went below zero during the day: "
+        f"{s['overdraft_days']} of {s['days_tested']}. The daily view alone cannot see them."
+    )
+
+    pl = intraday.plan(r)
+    say(
+        f"\n3. {pl.day}, opening with the {pl.opening:,.0f} the daily model kept "
+        f"(model in use: {pl.model})"
+    )
+    say("   Hour   Receipts    Payments     Known    Expected    Low (99%)")
+    for h in pl.hours:
+        say(
+            f"   {h.hour:02d}:00 {h.receipts:>10,.0f} {h.payments:>11,.0f} {h.known:>9,.0f} "
+            f"{h.expected:>11,.0f} {h.low:>12,.0f}"
+        )
+    say(
+        f"   Lowest point {pl.trough_low:,.0f} at {pl.trough_hour}:00; below zero from "
+        f"{pl.first_negative}:00"
+        if pl.first_negative
+        else "   The low path stays above zero"
+    )
+    verdict = {"KEEP_OVERNIGHT": "too late", "REDEEM_SAME_DAY": "in time"}.get(
+        pl.action, "not needed"
+    )
+    say(f"   A same-day redemption lands at {intraday.REDEMPTION_HOUR}:00: {verdict}")
+    say(
+        f"   Keep {pl.needed:,.0f} more overnight (fund yield forgone {pl.keep_cost:,}) or cover "
+        f"it on the intraday facility ({pl.facility_cost:,}, needs a credit approval)"
+    )
+
+    fresh = {k: now - timedelta(hours=1) for k in ("payroll", "tax", "fx_funding", "erp_actuals")}
+    sources: dict[str, datetime | None] = dict(fresh)
+    st = risk.status(r.scores[r.in_use], sources, now)
+    first = intraday.apply_plan(pl, st)
+    say(f"\n4. Before validation: {first[0]}, {first[1]}")
+    risk.validate("bank.mrm", rec.spec_digest, "Backtest, hourly bounds and holdout reviewed.", now)
+    st = risk.status(r.scores[r.in_use], sources, now)
+    second = intraday.apply_plan(pl, st)
+    say(f"   After the independent validator signs: {second[0]}, {second[1]}")
+    st3 = risk.status(r.scores[r.in_use], {**sources, "payroll": None}, now)
+    third = intraday.apply_plan(pl, st3)
+    say(f"   With the payroll file missing: {third[0]}, {third[1]}")
+
+    pay = intraday.plan(r, (("payroll SIM-PAY-US-SALES", Decimal("2200000.00")),))
+    say(
+        f"\n5. What if payroll of 2,200,000 were debited at 10:00 tomorrow: the daily model "
+        f"keeps {pay.opening:,.0f}, and the lowest hour moves to {pay.trough_hour}:00 at "
+        f"{pay.trough_low:,.0f}; action {pay.action}. A known payment is kept in full, so it "
+        "moves the opening, not the gap"
+    )
+    healthy = (
+        own.startswith("refused")
+        and first[0] == "ADVISE"
+        and second[0] == "APPLY"
+        and third[0] == "ADVISE"
+        and float(s["shortfall_rate_all"]) <= 0.02
+    )
+    say(f"\n{SIMULATOR_MARKER}")
+    return {"healthy": healthy}
+
+
+def run_recon() -> dict[str, object]:
+    """ORDER PERMUTATIO-13 narrated: every account reconciled entry by entry, each against its
+    own outside record and owned by its own person."""
+    from permutatio import recon
+    from permutatio.release import Directory
+
+    say = print
+    people = Directory.load().names
+    rs = recon.reconcile_all()
+    say(
+        f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: reconciliation of every account, "
+        f"{rs[0].day.day}\n"
+    )
+    for r in rs:
+        a = r.account
+        say(
+            f"{a.account} ({a.currency}), {a.holder}: {'client' if a.side == 'CLIENT' else 'bank'}"
+            f" records against {a.against}"
+        )
+        say(
+            f"   Noon: {len(r.noon.matched)} matched, {len(r.noon.pending)} pending, "
+            f"{r.noon.match_rate:.2%}. End of day: {len(r.eod.matched)} matched, "
+            f"{r.eod.match_rate:.2%}, by reference {r.eod.by_reference:.2%}; statement "
+            f"{'valid' if r.schema_valid else 'INVALID'}"
+        )
+        who = people[a.owner]["name"]
+        for when, x in (("noon", r.noon), ("end of day", r.eod)):
+            for b in x.breaks:
+                say(f"   Break at {when}, {b.kind.value}: {b.ref}, {b.detail}; owner {who}")
+    say(
+        f"\nAll accounts, end of day: match rate {recon.overall_rate(rs):.2%}. Nothing is "
+        "posted, written off or forced to match."
+    )
+    found = all(
+        {b.kind.value for b in r.noon.breaks + r.eod.breaks} == set(r.account.breaks) for r in rs
+    )
+    healthy = found and all(r.schema_valid for r in rs)
+    say(f"\n{SIMULATOR_MARKER}")
+    return {"healthy": healthy}
+
+
 def run_fx_forecast() -> dict[str, object]:
     """ORDER PERMUTATIO-10 narrated: forecasts with intervals, model risk, and the payroll chain
     from payroll date to funding, all feeding order 8's unchanged controls."""
@@ -1068,9 +1214,15 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("token-sweep", help="a sweep into a fund whose register is on a chain")
     sub.add_parser("fx-forecast", help="FX forecasts with intervals, model risk, payroll chain")
     sub.add_parser("cash-day", help="daily cash forecast, sweep buffer, and reconciliation")
+    sub.add_parser("intraday", help="the operating account hour by hour")
+    sub.add_parser("recon", help="every account reconciled entry by entry")
     args = parser.parse_args(argv)
     if args.command == "fx":
         return 0 if run_fx()["healthy"] else 1
+    if args.command == "intraday":
+        return 0 if run_intraday()["healthy"] else 1
+    if args.command == "recon":
+        return 0 if run_recon()["healthy"] else 1
     if args.command == "cash-day":
         return 0 if run_cash_day()["healthy"] else 1
     if args.command == "fx-forecast":

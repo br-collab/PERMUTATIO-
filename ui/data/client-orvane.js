@@ -558,6 +558,26 @@ window.SNAPSHOT = {
    "group": "Reconciliation",
    "meaning": "A difference between the client's records and the bank's lines: amount, value date, missing on the statement, missing in the records, or duplicate. Each has an owner; nothing is forced to match.",
    "term": "Break"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "The position at each hour if outflows run ahead of the forecast by that hour's 99% bound. Where it goes below zero, cash is needed before that hour.",
+   "term": "Low path"
+  },
+  {
+   "group": "Forecasting",
+   "meaning": "A day that ends with enough cash but goes below zero during the day, because payments leave before receipts arrive. The daily view cannot see it.",
+   "term": "Intraday gap"
+  },
+  {
+   "group": "Sweeps",
+   "meaning": "Selling money market fund shares for cash credited the same day. It only helps if the cash lands before the gap; in the simulator that is 15:00 New York.",
+   "term": "Same-day redemption"
+  },
+  {
+   "group": "Liquidity",
+   "meaning": "Credit the bank extends within the day to cover a temporary gap. Using it needs a credit approval; the forecasting plan never draws on it by itself.",
+   "term": "Intraday facility"
   }
  ],
  "engine_version": "0.1.0",

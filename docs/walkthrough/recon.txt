@@ -1,0 +1,42 @@
+SIMULATOR, NO REAL MONEY, NOT A BANK
+PERMUTATIO 0.1.0: reconciliation of every account, 2027-03-02
+
+SIM-DDA-ORVANE-US-USD (USD), Orvane Industries US: client records against Talvane's statement (camt.053) and notifications (camt.054)
+   Noon: 58 matched, 60 pending, 95.08%. End of day: 117 matched, 97.50%, by reference 95.73%; statement valid
+   Break at noon, DUPLICATE: SIM-RCPT-0005, reported twice: 27161.00; owner Sun-hee Park
+   Break at noon, AMOUNT: SIM-RCPT-0003, records 60961.00, statement 61061.00; owner Sun-hee Park
+   Break at noon, VALUE_DATE: SIM-RCPT-0010, records 2027-03-02, statement 2027-03-03; owner Sun-hee Park
+   Break at end of day, AMOUNT: SIM-RCPT-0003, records 60961.00, statement 61061.00; owner Sun-hee Park
+   Break at end of day, VALUE_DATE: SIM-RCPT-0010, records 2027-03-02, statement 2027-03-03; owner Sun-hee Park
+   Break at end of day, MISSING_ON_STATEMENT: SIM-RCPT-0020, customer receipt 38031.00 on 2027-03-02; owner Sun-hee Park
+   Break at end of day, MISSING_IN_RECORDS: SIM-FEE-0001, account charge -45.00 on 2027-03-02; owner Sun-hee Park
+SIM-DDA-ORVANE-UK-GBP (GBP), Orvane Industries UK: client records against Talvane's statement (camt.053) and notifications (camt.054)
+   Noon: 42 matched, 43 pending, 100.00%. End of day: 85 matched, 100.00%, by reference 94.12%; statement valid
+SIM-DDA-ORVANE-DE-EUR (EUR), Orvane Industries DE: client records against Talvane's statement (camt.053) and notifications (camt.054)
+   Noon: 46 matched, 48 pending, 97.87%. End of day: 94 matched, 98.95%, by reference 94.68%; statement valid
+   Break at noon, VALUE_DATE: SIM-ODE-RCPT-0010, records 2027-03-02, statement 2027-03-03; owner Sun-hee Park
+   Break at end of day, VALUE_DATE: SIM-ODE-RCPT-0010, records 2027-03-02, statement 2027-03-03; owner Sun-hee Park
+SIM-DDA-BRIGHTWELL-USD (USD), Brightwell Tools: client records against Talvane's statement (camt.053) and notifications (camt.054)
+   Noon: 52 matched, 52 pending, 98.11%. End of day: 104 matched, 98.58%, by reference 95.19%; statement valid
+   Break at noon, AMOUNT: SIM-BWT-RCPT-0003, records 80215.00, statement 80315.00; owner Frank Mendel
+   Break at end of day, AMOUNT: SIM-BWT-RCPT-0003, records 80215.00, statement 80315.00; owner Frank Mendel
+   Break at end of day, MISSING_IN_RECORDS: SIM-BWT-FEE-0001, account charge -45.00 on 2027-03-02; owner Frank Mendel
+SIM-DDA-QUILLFERN-USD (USD), Quillfern Capital: client records against Talvane's statement (camt.053) and notifications (camt.054)
+   Noon: 57 matched, 58 pending, 98.28%. End of day: 115 matched, 100.00%, by reference 95.65%; statement valid
+   Break at noon, DUPLICATE: SIM-QFC-RCPT-0005, reported twice: 9661.00; owner Priya Nair
+SIM-CB-NA-USD (USD), Talvane Bank NA: bank records against the central bank's account statement (simulated, in camt.053 form)
+   Noon: 62 matched, 63 pending, 100.00%. End of day: 124 matched, 99.60%, by reference 95.97%; statement valid
+   Break at end of day, MISSING_ON_STATEMENT: SIM-CBNA-RCPT-0020, incoming payment 55901.00 on 2027-03-02; owner Alice Ashby
+SIM-CB-EU-EUR (EUR), Talvane Bank EU: bank records against the central bank's account statement (simulated, in camt.053 form)
+   Noon: 67 matched, 68 pending, 100.00%. End of day: 135 matched, 100.00%, by reference 96.30%; statement valid
+SIM-CB-UK-GBP (GBP), Talvane Bank UK: bank records against the central bank's account statement (simulated, in camt.053 form)
+   Noon: 72 matched, 73 pending, 100.00%. End of day: 145 matched, 100.00%, by reference 96.55%; statement valid
+SIM-NOS-EUR (EUR), Talvane Bank NA, euro nostro: bank records against the correspondent's statement (camt.053)
+   Noon: 77 matched, 77 pending, 98.72%. End of day: 154 matched, 99.04%, by reference 96.75%; statement valid
+   Break at noon, AMOUNT: SIM-NOS-RCPT-0003, records 47787.00, statement 47887.00; owner Alice Ashby
+   Break at end of day, AMOUNT: SIM-NOS-RCPT-0003, records 47787.00, statement 47887.00; owner Alice Ashby
+   Break at end of day, MISSING_IN_RECORDS: SIM-NOS-FEE-0001, account charge -45.00 on 2027-03-02; owner Alice Ashby
+
+All accounts, end of day: match rate 99.31%. Nothing is posted, written off or forced to match.
+
+SIMULATOR, NO REAL MONEY, NOT A BANK

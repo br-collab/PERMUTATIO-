@@ -135,15 +135,23 @@
 
   <section class="panel" id="mdl-sec" style="margin-top:18px" aria-labelledby="mdl-h">
     <h2 id="mdl-h">Client models and reconciliation</h2>
-    <p class="sub">Every forecasting unit that can size a hedge or a sweep for a client, in the state its monitoring rules put it in. A model is used only where it beat the simple baseline on stress cases held out of its selection. Synthetic data; Orvane is the only client with models.</p>
+    <p class="sub">Every forecasting unit that can size a hedge, a sweep or an intraday funding decision for a client, in the state its monitoring rules put it in. A model is used only where it beat the simple baseline on stress cases held out of its selection. Synthetic data; Orvane is the only client with models.</p>
     <div class="figs" id="mdl-figs"></div>
     <div class="scroll"><table class="stack">
       <thead><tr><th>Unit</th><th>State</th><th>Model in use</th><th>Accuracy, published</th><th>Why</th></tr></thead>
       <tbody id="mdl"></tbody>
     </table></div>
-    <h3 class="sub" style="margin:14px 0 6px;font-weight:700">Reconciliation, entry by entry: Orvane's dollar operating account</h3>
+    <h3 class="sub" style="margin:14px 0 6px;font-weight:700" id="hr-h">Orvane's dollar operating account, hour by hour</h3>
+    <p class="sub" id="hr-sub"></p>
+    <div id="hr-chart"></div>
     <div class="scroll"><table class="stack">
-      <thead><tr><th>When</th><th>Matched</th><th>Match rate</th><th>Breaks and owner</th></tr></thead>
+      <thead><tr><th>Hour, New York</th><th>Receipts</th><th>Payments</th><th>Known</th><th>Expected position</th><th>Low (99%)</th></tr></thead>
+      <tbody id="hr"></tbody>
+    </table></div>
+    <h3 class="sub" style="margin:14px 0 6px;font-weight:700" id="rec-h">Reconciliation, entry by entry, every account</h3>
+    <p class="sub" id="rec-sub"></p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Account</th><th>Against</th><th>Match rate</th><th>Breaks and owner</th></tr></thead>
       <tbody id="rec"></tbody>
     </table></div>
   </section>
@@ -443,11 +451,36 @@
       <td data-l="Model in use">${esc(u.model)}${u.promotion ? `<div class="sub">${esc(cap(u.promotion.why))}</div>` : ""}</td>
       <td data-l="Accuracy" class="num">${esc(pct(u.mape))} error<div class="sub">${esc(String(u.deadlines))} deadlines; over-hedged ${esc(pct(u.over_hedge_rate))}</div></td>
       <td data-l="Why" class="sub">${esc(cap(u.reason))}</td></tr>`).join("");
-    document.getElementById("rec").innerHTML = CD.recon.map(r => `<tr>
-      <td data-l="When"><b>${esc(r.as_of)}</b><div class="sub">${esc(r.channel)}${r.pending ? `, ${r.pending} not reported yet` : ""}</div></td>
-      <td data-l="Matched" class="num">${esc(String(r.matched))}</td>
-      <td data-l="Match rate" class="num">${esc(pct(r.rate))}<div class="sub">by reference ${esc(pct(r.by_reference))}</div></td>
-      <td data-l="Breaks">${r.breaks.length ? r.breaks.map(b => `<div>${chip(b.kind.replaceAll("_", " "), "hold")} <span class="sub">${esc(b.ref)}: ${esc(b.detail)}; ${esc(person(S.people.find(x => x.id === b.owner)) || b.owner)}</span></div>`).join("") : "None"}</td></tr>`).join("");
+    const RA = CD.recon_all;
+    document.getElementById("rec-sub").textContent = `${RA.day}, end of day: ${pct(RA.overall)} of entries matched across ${RA.accounts.length} accounts. Client accounts are reconciled by the client against Talvane's statement; Talvane's own accounts against the central bank or the correspondent. Nothing is posted or forced to match.`;
+    document.getElementById("rec").innerHTML = RA.accounts.map(r => `<tr>
+      <td data-l="Account"><b>${esc(r.holder)}</b><div class="sub">${esc(r.account)} (${esc(r.currency)})</div></td>
+      <td data-l="Against" class="sub">${esc(cap(r.against))}</td>
+      <td data-l="Match rate" class="num">${esc(pct(r.rate))}<div class="sub">noon ${esc(pct(r.noon_rate))}, ${esc(String(r.pending_noon))} pending</div></td>
+      <td data-l="Breaks">${r.breaks.length ? r.breaks.map(b => `<div>${chip(b.kind.replaceAll("_", " "), "hold")} <span class="sub">${esc(b.when)}, ${esc(b.ref)}: ${esc(b.detail)}</span></div>`).join("") + `<div class="sub">Owner: ${esc(person(S.people.find(x => x.id === r.owner)) || r.owner)}</div>` : chip("CLEAN", "pass")}</td></tr>`).join("");
+
+    const sshort = (v) => (Number(v) < 0 ? "\u2212" : "") + short(Math.abs(Number(v)));
+    const ID = CD.intraday, H = ID.hours.map(h => ({ ...h, e: Number(h.expected), l: Number(h.low) }));
+    const neg = ID.first_negative;
+    document.getElementById("hr-sub").textContent = `${ID.day}, opening with ${sshort(Number(ID.opening))}, the cash the daily model kept. Hourly model ${ID.model.id} v${ID.model.version}, ${ID.unit.state.toLowerCase()}. ${neg ? `The low path goes below zero from ${neg}:00, lowest ${sshort(Number(ID.trough_low))} at ${ID.trough_hour}:00; a same-day redemption lands at ${ID.redemption_hour}:00, ${ID.action === "KEEP_OVERNIGHT" ? "too late" : "in time"}. ${cap(ID.applied_why)}.` : "The low path stays above zero all day."} Backtest: ${ID.unit.overdraft_days} of ${ID.unit.days_tested} days ended with enough cash but went below zero during the day.`;
+    const W = 640, HT = 190, pad = 34, rpad = 24, lo = Math.min(0, ...H.map(h => h.l)), hi = Math.max(0, ...H.map(h => h.e));
+    const x = (k) => pad + k * (W - pad - rpad) / (H.length - 1), y = (v) => 10 + (hi - v) / ((hi - lo) || 1) * (HT - 30);
+    const line = (key) => H.map((h, k) => `${k ? "L" : "M"}${x(k).toFixed(1)},${y(h[key]).toFixed(1)}`).join("");
+    document.getElementById("hr-chart").innerHTML = `<svg viewBox="0 0 ${W} ${HT}" width="100%" role="img" aria-label="Expected position and 99% low path by hour; the table below has the figures" style="max-width:${W}px;display:block">
+      <line x1="${pad}" x2="${W - rpad}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink-2)" stroke-dasharray="3 3"/>
+      <text x="${pad - 4}" y="${y(0) + 4}" text-anchor="end" font-size="11" fill="var(--ink-2)">0</text>
+      <path d="${line("e")}" fill="none" stroke="var(--brand)" stroke-width="2.5"/>
+      <path d="${line("l")}" fill="none" stroke="var(--block)" stroke-width="2" stroke-dasharray="6 4"/>
+      ${H.map((h, k) => `<text x="${x(k)}" y="${HT - 4}" text-anchor="middle" font-size="11" fill="var(--ink-2)">${h.hour}:00</text>`).join("")}
+      <text x="${x(0) + 4}" y="${y(H[0].e) - 6}" font-size="11" fill="var(--brand)">expected</text>
+      <text x="${x(H.length - 1)}" y="${y(H[H.length - 1].l) - 6}" text-anchor="end" font-size="11" fill="var(--block)">low (99%)</text></svg>`;
+    document.getElementById("hr").innerHTML = H.map(h => `<tr>
+      <td data-l="Hour"><b>${h.hour}:00</b></td>
+      <td data-l="Receipts" class="num">${esc(sshort(Number(h.receipts)))}</td>
+      <td data-l="Payments" class="num">${esc(sshort(Number(h.payments)))}</td>
+      <td data-l="Known" class="num">${Number(h.known) ? esc(sshort(Number(h.known))) : ""}</td>
+      <td data-l="Expected" class="num">${esc(sshort(h.e))}</td>
+      <td data-l="Low (99%)" class="num">${h.l < 0 ? chip(sshort(h.l), "block") : esc(sshort(h.l))}</td></tr>`).join("");
   }
 
   document.getElementById("gaps").innerHTML = S.readiness.map(gp => `<div><b>${esc(gp.title)}</b>${esc(gp.detail)} ${gp.owner ? `Owner: ${esc(person(gp.owner))}.` : "No owner assigned yet."}</div>`).join("");
