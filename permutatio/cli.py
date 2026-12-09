@@ -715,6 +715,164 @@ def run_token_sweep() -> dict[str, object]:
     return {"healthy": ok and results == ["refused", "refused"] and held == d.total}
 
 
+def run_fx_forecast() -> dict[str, object]:
+    """ORDER PERMUTATIO-10 narrated: forecasts with intervals, model risk, and the payroll chain
+    from payroll date to funding, all feeding order 8's unchanged controls."""
+    from datetime import UTC, datetime, timedelta
+
+    from permutatio.clock import Clock
+    from permutatio.decisions import DecisionRegister
+    from permutatio.forecast import History, PayrollRegister, top_drivers
+    from permutatio.fx import FxBook, FxDesk, exposures, target
+    from permutatio.fx_forecast import apply, build_run, what_if_holiday, what_if_scale
+    from permutatio.ledger import EventStore
+    from permutatio.model_risk import ModelRecord, ModelRisk
+    from permutatio.payroll_chain import Funding, payroll_chain
+    from permutatio.release import AuthorityError, Directory
+    from permutatio.sweeps import FundRegister, SweepAgreement
+
+    say = print
+    now = datetime(2027, 3, 3, 14, 0, tzinfo=UTC)
+    book, history, payroll = FxBook.load(), History.load(), PayrollRegister.load()
+
+    def world() -> tuple[EventStore, Directory, DecisionRegister, ModelRisk]:
+        store, people = EventStore(), Directory.load()
+        reg = DecisionRegister(store, people)
+        risk = ModelRisk(store, people, ModelRecord.load(book.policy.model_id), reg)
+        return store, people, reg, risk
+
+    store, people, reg, risk = world()
+    rec = risk.record
+    say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: Orvane FX forecasting and payroll chain\n")
+    say(f"1. The model record: {rec.version_id}")
+    say(
+        f"   Owner {people.names[rec.owner]['name']}; built by "
+        f"{people.names[rec.developer]['name']}; validated only by someone else."
+    )
+    try:
+        risk.validate("orvane.analyst", rec.spec_digest, "I built it; it works", now)
+        built_signed = "accepted"
+    except AuthorityError as exc:
+        built_signed = "refused"
+        say(f"   The developer tries to sign: refused ({exc}).")
+    risk.validate("orvane.mrm", rec.spec_digest, "Backtests, intervals and limits reviewed.", now)
+    say("   Model validation signs this exact version: recorded.")
+
+    run = build_run(book, history, payroll, risk, now)
+    say(
+        f"\n2. Backtests from {len(history.series[0].actuals)} months of synthetic history "
+        "(over-hedge rate, error, model used)"
+    )
+    for key, sr in run.series.items():
+        cells = []
+        for h in (1, 3, 6, 12):
+            sc = sr.scores[(sr.in_use[h], h)]
+            cells.append(f"h{h} n{sc.sample} {sc.shortfall_rate():.0%} {sc.mape:.1%} "
+                         f"{sr.in_use[h][:5]}")  # fmt: skip
+        say(f"   {key:<11} " + " | ".join(cells))
+    states: dict[str, int] = {}
+    for u in run.status.values():
+        states[u.state.value] = states.get(u.state.value, 0) + 1
+    say(
+        f"   Units: {states}. With 36 months no horizon reaches the {rec.monitoring.min_sample} "
+        "deadlines D13 requires, so the model is advisory and hedges stay capped."
+    )
+
+    f = next(x for x in run.forecasts if x.series == "US-EUR" and x.month == "2027-04")
+    say(f"\n3. One forecast: Orvane US euro sales, April 2027 ({f.model} model)")
+    say(f"   Point {abs(f.point):,.0f}; 90% interval {abs(f.low or 0):,.0f} to "
+        f"{abs(f.high or 0):,.0f}; top drivers: "
+        + ", ".join(f"{n} {v:+,.0f}" for n, v in top_drivers(f)))  # fmt: skip
+    hol = what_if_holiday(book, history, payroll, risk, now, "US-EUR", "2027-04")
+    f2 = next(x for x in hol.forecasts if x.series == "US-EUR" and x.month == "2027-04")
+    rev = what_if_scale(book, history, payroll, risk, now, "US-EUR", Decimal("0.85"))
+    f3 = next(x for x in rev.forecasts if x.series == "US-EUR" and x.month == "2027-04")
+    say(
+        f"   What if: one more holiday in April -> {abs(f2.point):,.0f}; sales plan cut 15% -> "
+        f"{abs(f3.point):,.0f}, low end {abs(f3.low or 0):,.0f}."
+    )
+
+    desk = FxDesk(store, people, apply(book, run))
+    props = desk.propose_all("agent.fx")
+    pay = [p for p in props if p.forecast_basis == "PAYROLL_REGISTER"]
+    mdl = [p for p in props if p.forecast_basis == "MODEL"]
+    say(
+        f"\n4. The FX agent proposes {len(props)} hedges: {len(pay)} payroll runs at the top of "
+        f"the band, {len(mdl)} model forecasts capped at "
+        f"{book.policy.unreliable_forecast_max_ratio:.0%} while the model is advisory."
+    )
+    p = next(x for x in pay if x.exposure_id == "FC:SIM-CLI-ORVANE-US:GBP:2027-04")
+    say(
+        f"   {p.proposal_id}: {p.direction.value} {p.notional:,.0f} {p.currency}, value "
+        f"{p.value_date}, policy {p.policy_version}; basis {p.forecast_basis.lower()}."
+    )
+
+    agreement = SweepAgreement(
+        "SIM-SWP-ORVANE-US", "v1", "SIM-CLI-ORVANE-US", "LMNC", "SIM-DDA-ORVANE-US-USD", "TB-NA",
+        "USD", Decimal("2000000"), ("SIM-FUND-TGMF",), Decimal("50000000"), "orvane.moreau",
+        "bank.coverage",
+    )  # fmt: skip
+    fund = Funding(agreement, FundRegister.load(), Decimal("2500000"),
+                   {"SIM-FUND-TGMF": Decimal("20000000")}, Clock())  # fmt: skip
+    say("\n5. The payroll chain: London branch payroll, paid in sterling")
+    desk.approve("orvane.moreau", p.proposal_id, p.digest())
+    desk.designate("orvane.controller", p.proposal_id, p.digest(), now)
+    late = desk.execute("orvane.trader", p.proposal_id, book.market.moved({}, 26 * 60),
+                        now + timedelta(hours=26))  # fmt: skip
+    say(f"   Traded 26 hours later on the same forecast: {late.disposition.value} ({late.reason}).")
+    t = desk.execute("orvane.trader", p.proposal_id, book.market, now)
+    trade = desk.trades()[-1]
+    desk.confirm(
+        "orvane.ops",
+        t.trade_id or "",
+        {
+            k: trade[k]
+            for k in ("counterparty", "direction", "currency", "notional", "rate", "value_date")
+        },
+        now,
+    )
+    results = []
+    for rid in ("SIM-PAY-US-GBP-PAY-202703", "SIM-PAY-US-GBP-PAY-202704"):
+        res = payroll_chain(desk, run, rid, fund, now, reg)
+        results.append(res.status)
+        say(f"   {rid}: {res.status}")
+        for s in res.steps:
+            say(f"     {s.status:<4} {s.name:<12} {s.detail}")
+    _, _, reg2, risk2 = world()
+    risk2.validate("orvane.mrm", rec.spec_digest, "Reviewed.", now)
+    run2 = build_run(book, history, None, risk2, now)
+    stop = payroll_chain(FxDesk(EventStore(), people, apply(book, run2)), run2,
+                         "SIM-PAY-US-GBP-PAY-202704", fund, now, reg2)  # fmt: skip
+    say(
+        f"   If the payroll file has not landed: {stop.status} at '{stop.steps[0].name}' "
+        f"({stop.steps[0].detail}); decision {stop.decision} sent to the treasurer."
+    )
+
+    from permutatio.fx_history import generate
+
+    h48 = History.from_doc(generate(48)[0])
+    _, _, _, risk3 = world()
+    risk3.validate("orvane.mrm", rec.spec_digest, "Reviewed.", now)
+    run3 = build_run(book, h48, payroll, risk3, now)
+    book3 = apply(book, run3)
+    us = next(e for e in exposures(book3) if e.exposure_id == "FC:SIM-CLI-ORVANE-US:EUR:2027-04")
+    de = run3.status["DE-USD:h1"]
+    say("\n6. The same model on 48 months of synthetic history (a longer, labelled scenario)")
+    say(
+        f"   US euro sales, April: unit {run3.status['US-EUR:h3'].state.value}; hedge ratio "
+        f"{target(book3, us)[1]:.0%}: the interval's low end allows the band middle."
+    )
+    say(
+        f"   German dollar purchases, 1 month: {de.state.value} ({de.reason}); "
+        f"decisions {', '.join(risk3.raised)} sent to the treasurer; hedges fall back to the cap."
+    )
+    healthy = (built_signed == "refused" and results == ["PASS", "PASS"]
+               and stop.status == "STOP" and late.code == "FORECAST"
+               and de.state.value == "STOPPED")  # fmt: skip
+    say(f"\nOrder 8's five roles decided every trade. Healthy: {healthy}")
+    return {"healthy": healthy, "proposals": len(props), "chain": results}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="permutatio", description=SIMULATOR_MARKER)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -745,9 +903,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("correspondent", help="respondent banks through the correspondent gate")
     sub.add_parser("fx", help="a group treasury's currency risk, from exposure to report")
     sub.add_parser("token-sweep", help="a sweep into a fund whose register is on a chain")
+    sub.add_parser("fx-forecast", help="FX forecasts with intervals, model risk, payroll chain")
     args = parser.parse_args(argv)
     if args.command == "fx":
         return 0 if run_fx()["healthy"] else 1
+    if args.command == "fx-forecast":
+        return 0 if run_fx_forecast()["healthy"] else 1
     if args.command == "token-sweep":
         return 0 if run_token_sweep()["healthy"] else 1
     if args.command == "correspondent":

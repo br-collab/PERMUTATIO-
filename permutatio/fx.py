@@ -163,6 +163,14 @@ class Policy:
     traders: frozenset[str]
     confirmers: frozenset[str]
     designators: frozenset[str]
+    forecast_max_age_hours: int = 24
+    """ORDER 10: a proposal sized on a forecast older than this holds at the trade."""
+    model_id: str = ""
+    """ORDER 10: the forecasting model the policy allows to size hedges."""
+
+    @property
+    def version_id(self) -> str:
+        return f"{self.id} v{self.version}"
 
     def band(self, kind: Kind, months: int) -> Band | None:
         return next(
@@ -204,6 +212,7 @@ class FxBook:
             int(p["csa_required_over_months"]), int(p["market_data_max_age_minutes"]),
             frozenset(p["proposers"]), frozenset(p["approvers"]), frozenset(p["traders"]),
             frozenset(p["confirmers"]), frozenset(p["designators"]),
+            int(p.get("forecast_max_age_hours", 24)), p.get("model", ""),
         )  # fmt: skip
         return cls(
             doc["version"], doc["group"], doc["reporting_currency"],
@@ -237,6 +246,10 @@ class Exposure:
     sources: tuple[str, ...]
     enabled: bool
     """Both currencies are enabled products (B28). A disabled exposure is reported, never traded."""
+    forecast: dict[str, Any] | None = None
+    """ORDER 10: the model or payroll register row behind a forecast exposure, when there is one."""
+    value_date: date | None = None
+    """ORDER 10: a fixed settlement date (a payroll funding cut-off), when the flow has one."""
 
 
 def _months_between(as_of: date, month: str) -> int:
@@ -271,17 +284,24 @@ def exposures(book: FxBook, market: Market | None = None) -> list[Exposure]:
         add(f["entity"], f["currency"], Kind.FORECAST, f["month"], D(f["amount"]), f["item"])
 
     enabled = {c.value for c in ENABLED_CURRENCIES}
+    basis: dict[tuple[str, str, Kind, str | None], list[dict[str, Any]]] = {}
+    for f in book.forecasts:
+        if "basis" in f:
+            basis.setdefault((f["entity"], f["currency"], Kind.FORECAST, f["month"]), []).append(f)
     out = []
     for (entity, ccy, kind, month), parts in sorted(rows.items(), key=lambda kv: str(kv[0])):
         functional = book.entities[entity]["functional"]
         net = sum((a for a, _ in parts), D(0))
+        rows_behind = basis.get((entity, ccy, kind, month), [])
+        fc = rows_behind[0] if len(rows_behind) == 1 and len(parts) == 1 else None
         prefix = "BS" if kind is Kind.BALANCE_SHEET else "FC"
         out.append(Exposure(
             f"{prefix}:{entity}:{ccy}" + (f":{month}" if month else ""), entity, functional, ccy,
             kind, month, _months_between(mk.as_of.date(), month) if month else 0, net,
             sum((a for a, _ in parts if a > 0), D(0)), sum((a for a, _ in parts if a < 0), D(0)),
             (net * mk.usd(ccy)).quantize(D("0.01")), tuple(s for _, s in parts),
-            ccy in enabled and functional in enabled,
+            ccy in enabled and functional in enabled, fc,
+            date.fromisoformat(fc["value_date"]) if fc and fc.get("value_date") else None,
         ))  # fmt: skip
     return out
 
@@ -349,6 +369,13 @@ class Proposal:
     band_max: Decimal
     below_band_reason: str | None
     reasons: tuple[str, ...]
+    policy_version: str = ""
+    """ORDER 10: every proposal records the policy and model versions it was decided under."""
+    model_id: str = ""
+    model_version: str = ""
+    forecast_basis: str = ""
+    """MODEL, PAYROLL_REGISTER, or empty for an exposure the model did not size."""
+    forecast_as_of: str = ""
 
     def canonical(self) -> str:
         d = asdict(self)
@@ -371,7 +398,8 @@ class Proposal:
             Kind(d["kind"]), Direction(d["direction"]), d["instrument"], D(d["notional"]),
             int(d["tenor_months"]), date.fromisoformat(d["value_date"]), d["counterparty"],
             D(d["target_ratio"]), D(d["band_min"]), D(d["band_max"]), d["below_band_reason"],
-            tuple(d["reasons"]),
+            tuple(d["reasons"]), d.get("policy_version", ""), d.get("model_id", ""),
+            d.get("model_version", ""), d.get("forecast_basis", ""), d.get("forecast_as_of", ""),
         )  # fmt: skip
 
 
@@ -380,6 +408,8 @@ def _tenor(e: Exposure) -> int:
 
 
 def _value_date(e: Exposure, market: Market) -> date:
+    if e.value_date:
+        return e.value_date
     if e.month:
         return _month_end(e.month)
     nxt = market.as_of.date().replace(day=1) + timedelta(days=32)
@@ -428,6 +458,8 @@ def target(book: FxBook, e: Exposure) -> tuple[Band | None, Decimal, str | None]
     if band is None:
         return None, D(0), None
     ratio = ((band.min + band.max) / 2).quantize(D("0.01"))
+    if e.kind is Kind.FORECAST and e.forecast is not None:
+        return _forecast_target(book, e, band, ratio)
     if e.kind is Kind.FORECAST:
         acc = forecast_accuracy(book).get((e.entity, e.currency))
         cap = book.policy.unreliable_forecast_max_ratio
@@ -437,6 +469,39 @@ def target(book: FxBook, e: Exposure) -> tuple[Band | None, Decimal, str | None]
             reason = (f"forecast error {acc.mean_abs_error:.1%} over {acc.months} months exceeds "
                       f"the {book.policy.forecast_error_tolerance:.0%} tolerance")  # fmt: skip
             return band, min(ratio, cap), reason if cap < band.min else None
+    return band, ratio, None
+
+
+def _forecast_target(
+    book: FxBook, e: Exposure, band: Band, mid: Decimal
+) -> tuple[Band | None, Decimal, str | None]:
+    """ORDER 10: the target ratio from the forecast behind the exposure.
+
+    * An approved payroll register amount is known, not forecast: the top of the band.
+    * A held forecast (a stale source) sizes nothing.
+    * A model unit that is not active (advisory, stopped, unvalidated) falls back to the
+      capped unreliable mode of order 8.
+    * An active unit sizes from its interval: never more than the low end, the amount the
+      flow should reach at the stated level. A wide interval lowers the ratio on its own;
+      below the band minimum, the treasurer's written exception is required, as before."""
+    f, cap = e.forecast or {}, book.policy.unreliable_forecast_max_ratio
+    if f.get("basis") == "PAYROLL_REGISTER":
+        return band, band.max, None
+    state, why = f.get("unit_status", "UNVALIDATED"), f.get("unit_reason", "")
+    if state == "HELD":
+        return band, D(0), f"forecast held: {why}"
+    if state != "ACTIVE" or f.get("low") is None:
+        reason = f"forecasting model {state.lower()}: {why}" if state != "ACTIVE" else (
+            "the forecast has no interval yet")  # fmt: skip
+        capped = min(mid, cap)
+        return band, capped, reason if capped < band.min else None
+    point, low = abs(D(f["amount"])), abs(D(f["low"]))
+    if point == 0:
+        return band, D(0), None
+    ratio = min(mid, (low / point).quantize(D("0.01"), ROUND_DOWN))
+    if ratio < band.min:
+        return band, ratio, (f"the forecast interval's low end ({low:,.0f}) supports only "
+                             f"{ratio:.0%} of the {point:,.0f} forecast")  # fmt: skip
     return band, ratio, None
 
 
@@ -548,17 +613,29 @@ def propose(
     if not cps:
         raise FxError(f"no eligible counterparty for {e.exposure_id}: {'; '.join(why_not)}")
     direction = Direction.SELL if e.amount > 0 else Direction.BUY
+    f = e.forecast or {}
+    basis = []
+    if f.get("basis") == "PAYROLL_REGISTER":
+        basis = [f"approved payroll run {f.get('run_id')}: a known amount, so the top of the band"]
+    elif f.get("basis") == "MODEL":
+        rng = (f"90% interval {f['low']} to {f['high']}" if f.get("low") is not None
+               else "no interval yet")  # fmt: skip
+        basis = [f"forecast by {f['model_version']}, {f['model_in_use']} model; {rng}; unit "
+                 f"{f['unit']} {f['unit_status'].lower()}"]  # fmt: skip
     reasons = (
         f"{e.kind.value.replace('_', ' ').lower()} exposure {e.amount:,.2f} {e.currency} in "
         f"{book.entities[e.entity]['name']} (functional {e.functional})",
         f"target {ratio:.0%} of the exposure; band {band.min:.0%} to {band.max:.0%}",
+        *basis,
         f"{cps[0].name} chosen at {cps[0].spread_bps} basis points",
         *why_not,
     )
     return Proposal(
         f"FXP-{seq:04d}", e.exposure_id, e.entity, e.functional, e.currency, e.kind, direction,
         "FORWARD", notional, _tenor(e), _value_date(e, mk), cps[0].id, ratio, band.min, band.max,
-        below, reasons,
+        below, reasons, pol.version_id, f.get("model", "") if f.get("basis") == "MODEL" else "",
+        f.get("model_version", "") if f.get("basis") == "MODEL" else "", f.get("basis", ""),
+        f.get("forecast_as_of", ""),
     )  # fmt: skip
 
 
@@ -615,7 +692,16 @@ class FxDesk:
         seq = len(self.store.events("FX_PROPOSAL"))
         pending: list[dict[str, Any]] = []
         for e in exposures(self.book):
-            p = propose(self.book, e, self.trades(), seq + len(out) + 1, pending)
+            try:
+                p = propose(self.book, e, self.trades(), seq + len(out) + 1, pending)
+            except FxError as no_room:
+                # ORDER 10: one exposure with no counterparty room is held for a person; it
+                # does not abort the rest of the batch.
+                n = len(self.store.events("FX_PROPOSAL_HELD"))
+                self.store.append(f"fx-held:{e.exposure_id}:{n}", "FX_PROPOSAL_HELD",
+                                  {"exposure_id": e.exposure_id, "reason": str(no_room),
+                                   "maker": actor})  # fmt: skip
+                continue
             if p is not None:
                 pending.append(
                     {
@@ -707,6 +793,15 @@ class FxDesk:
             return FxResult(Disposition.HOLD, "RATE",
                             f"market data is {int(age.total_seconds() // 60)} minutes old; the "
                             f"policy allows {limit}")  # fmt: skip
+        if p.forecast_as_of:
+            f_age = now - datetime.fromisoformat(p.forecast_as_of)
+            f_max = timedelta(hours=self.book.policy.forecast_max_age_hours)
+            if f_age > f_max or f_age < timedelta(0):
+                return FxResult(Disposition.HOLD, "FORECAST",
+                                f"the forecast behind this proposal is "
+                                f"{f_age.total_seconds() / 3600:.1f} hours old; the policy "
+                                f"allows {self.book.policy.forecast_max_age_hours} "
+                                "(8.4 rule 5)")  # fmt: skip
         enabled = {c.value for c in ENABLED_CURRENCIES}
         if p.currency not in enabled or p.functional not in enabled:
             return FxResult(Disposition.BLOCK, "PROD", "a currency in this pair is disabled (B28)")
@@ -799,12 +894,18 @@ class FxDesk:
                 status = "ABOVE_BAND"
             else:
                 status = "WITHIN_BAND"
+            if e.forecast and e.forecast.get("unit_status") == "HELD":
+                status = "HELD"
             rows.append({"exposure_id": e.exposure_id, "entity": book_entity(book, e.entity),
                          "currency": e.currency, "functional": e.functional, "kind": e.kind.value,
                          "month": e.month, "amount": str(e.amount), "usd": str(e.usd),
                          "hedged": str(h), "ratio": str(ratio.quantize(D("0.01"))),
                          "band": f"{band.min:.0%} to {band.max:.0%}" if band else None,
-                         "status": status})  # fmt: skip
+                         "status": status,
+                         "basis": (e.forecast or {}).get("basis", ""),
+                         "model_state": (e.forecast or {}).get("unit_status", ""),
+                         "low": (e.forecast or {}).get("low"),
+                         "high": (e.forecast or {}).get("high")})  # fmt: skip
         marks = []
         for t in trades:
             e = next(x for x in exposures(book, market) if x.exposure_id == t["exposure_id"])
@@ -817,12 +918,14 @@ class FxDesk:
                           "confirmed": self.confirmed(t["trade_id"])})  # fmt: skip
         acc = forecast_accuracy(book)
         return {
-            "policy": f"{pol.id} v{pol.version}", "as_of": market.as_of.isoformat(),
+            "policy": pol.version_id, "as_of": market.as_of.isoformat(),
             "exposures": rows, "trades": marks,
             "accuracy": [{"entity": book_entity(book, a.entity), "currency": a.currency,
                           "mean_abs_error": str(a.mean_abs_error), "reliable": a.reliable}
                          for a in acc.values()],
             "unconfirmed": [m["trade_id"] for m in marks if not m["confirmed"]],
+            "held": [{"exposure_id": h["exposure_id"], "reason": h["reason"]}
+                     for h in self._payloads("FX_PROPOSAL_HELD")],
             "gross_usd": str(sum((abs(D(r["usd"])) for r in rows), D(0))),
             "unhedgeable_usd": str(sum((abs(D(r["usd"])) for r in rows
                                         if r["status"] == "UNHEDGEABLE"), D(0))),

@@ -1,6 +1,6 @@
 {
-  "version": "DICT-2026-12-05",
-  "effective_from": "2026-12-05",
+  "version": "DICT-2026-12-09",
+  "effective_from": "2026-12-09",
   "source_type": "internal_policy",
   "note": "Every status word, message type and acronym the screens use, spelled out. Definitions describe how PERMUTATIO uses the term; where a real system or standard is named, verify current details against its owner before any reliance.",
   "terms": [
@@ -359,6 +359,51 @@
       "term": "Transfer agent",
       "group": "Tokenized funds",
       "meaning": "The firm that keeps a fund's official register of who owns its shares."
+    },
+    {
+      "term": "Forecast interval",
+      "group": "Forecasting",
+      "meaning": "The range the actual is expected to fall in at a stated level, for example 90%. A hedge sized from a forecast never exceeds the interval's low end."
+    },
+    {
+      "term": "Backtest",
+      "group": "Forecasting",
+      "meaning": "Rerunning the model at past decision deadlines, using only the data that existed then, and scoring each forecast against what happened."
+    },
+    {
+      "term": "Horizon",
+      "group": "Forecasting",
+      "meaning": "How far ahead a forecast looks. Each horizon (1, 3, 6 and 12 months) is backtested and monitored on its own."
+    },
+    {
+      "term": "Over-hedge rate",
+      "group": "Forecasting",
+      "meaning": "Share of decision deadlines where the actual flow came in below the hedge the forecast would have placed: the side of forecast error that hurts a hedger."
+    },
+    {
+      "term": "Champion and challenger",
+      "group": "Forecasting",
+      "meaning": "The model in use and a simple baseline run beside it on the same data. The champion is used only where it beats the challenger."
+    },
+    {
+      "term": "Model validation",
+      "group": "Forecasting",
+      "meaning": "A person independent of the model's builder reviews it and signs the exact version. Until then, the model sizes nothing."
+    },
+    {
+      "term": "Advisory",
+      "group": "Forecasting",
+      "meaning": "A model unit that has not yet met its minimum sample: its forecasts are shown and recorded, but hedges stay capped."
+    },
+    {
+      "term": "Model stop",
+      "group": "Forecasting",
+      "meaning": "A unit that breached its tolerance or lost a critical source. It falls back to the capped mode and goes to a person until a validator reinstates it."
+    },
+    {
+      "term": "Payroll register",
+      "group": "Forecasting",
+      "meaning": "The payroll provider's file of approved runs: pay date, amount and funding cut-off. A critical source: without it, the payroll chain stops."
     }
   ]
 }

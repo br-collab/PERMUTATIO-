@@ -1,5 +1,5 @@
 {
-  "version": "PEOPLE-2026-12-02",
+  "version": "PEOPLE-2026-12-09",
   "effective_from": "2026-12-02",
   "source_type": "synthetic",
   "note": "The one register of people, agents and system identities (charter section 8, rules B6 and B7). Every login resolves to one person; two logins of one person are one person. approve_for lists the principals a person may authorize for; '*' is a bank checker who may authorize under any client mandate. Fictional people and organisations.",
@@ -182,6 +182,26 @@
       "role": "Technical accounting",
       "logins": [
         "orvane.controller"
+      ],
+      "approve_for": []
+    },
+    {
+      "id": "P-ORV-ANALYST",
+      "name": "Nadia Ferreira",
+      "org": "Orvane Industries Group",
+      "role": "Treasury analyst, forecasting model developer",
+      "logins": [
+        "orvane.analyst"
+      ],
+      "approve_for": []
+    },
+    {
+      "id": "P-ORV-MRM",
+      "name": "Kwame Osei",
+      "org": "Orvane Industries Group",
+      "role": "Model validation, independent of treasury",
+      "logins": [
+        "orvane.mrm"
       ],
       "approve_for": []
     }

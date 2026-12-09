@@ -1,0 +1,257 @@
+"""Model risk for the forecasting model (ORDER PERMUTATIO-10; charter 8.4 rules 3, 4 and 6;
+rule B16; owner decision D13).
+
+* **Inventory.** One record per model: purpose, owner, developer, validators, the exact
+  version, its limits and its monitoring parameters (``data/model_inventory.json``). The
+  record names the digest of the model as specified in code; if the code changes, the
+  record no longer matches and the model is unvalidated until someone signs again.
+* **Independent validation.** A validator who did not build the model signs the exact
+  version. An agent cannot sign; the developer cannot sign; a signature for another version
+  does not count. Until it is signed the model sizes nothing.
+* **Monitoring as code (B16, D13).** For each unit (a series at one horizon): the
+  over-hedge rate over the window, judged only once the minimum sample exists. Below the
+  minimum, the model is advisory. A missing critical source stops it at once; a stale one
+  holds it.
+* **A breach stops the model.** The stop is recorded, the unit falls back to the capped
+  "unreliable" mode of order 8, and a decision record goes to the model's owner. Stopped
+  stays stopped until a validator reinstates it after the stated run of clean deadlines.
+
+SIMULATOR, NO REAL MONEY, NOT A BANK.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from decimal import Decimal
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+from permutatio.decisions import DecisionRecord, DecisionRegister
+from permutatio.decisions import Kind as DecisionKind
+from permutatio.errors import PermutatioError
+from permutatio.forecast import UnitScore, model_digest
+from permutatio.ledger import EventStore
+from permutatio.refdata import DEFAULT_DATA_DIR
+from permutatio.release import AuthorityError, Directory
+
+D = Decimal
+
+
+class ModelRiskError(PermutatioError):
+    """A model risk action that is not allowed."""
+
+
+class UnitState(StrEnum):
+    ACTIVE = "ACTIVE"
+    """Validated, enough sample, inside tolerance: the forecast interval sizes the hedge."""
+    ADVISORY = "ADVISORY"
+    """Recorded and shown, but below the minimum sample: hedges stay capped."""
+    STOPPED = "STOPPED"
+    """Breached or lost a critical source: capped, sent to a person, until reinstated."""
+    HELD = "HELD"
+    """A source is stale: nothing is sized from it until it is fresh."""
+    UNVALIDATED = "UNVALIDATED"
+    """No independent signature for this exact version: hedges stay capped."""
+
+
+@dataclass(frozen=True)
+class Monitoring:
+    tolerance: Decimal
+    min_sample: int
+    window: int
+    reinstatement_clean: int
+    critical_sources: tuple[str, ...]
+    source_max_age: timedelta
+
+
+@dataclass(frozen=True)
+class ModelRecord:
+    id: str
+    name: str
+    version: str
+    spec_digest: str
+    purpose: str
+    owner: str
+    developer: str
+    validators: frozenset[str]
+    limits: tuple[str, ...]
+    not_for: tuple[str, ...]
+    monitoring: Monitoring
+
+    @property
+    def version_id(self) -> str:
+        return f"{self.id} v{self.version} ({self.spec_digest})"
+
+    @classmethod
+    def load(cls, model_id: str, data_dir: Path = DEFAULT_DATA_DIR) -> ModelRecord:
+        doc: dict[str, Any] = json.loads(
+            (data_dir / "model_inventory.json").read_text(encoding="utf-8")
+        )
+        m = next((x for x in doc["models"] if x["id"] == model_id), None)
+        if m is None:
+            raise ModelRiskError(f"{model_id} is not in the model inventory")
+        mon = m["monitoring"]
+        return cls(
+            m["id"], m["name"], m["version"], m["spec_digest"], m["purpose"], m["owner"],
+            m["developer"], frozenset(m["validators"]), tuple(m["limits"]), tuple(m["not_for"]),
+            Monitoring(D(mon["tolerance"]), int(mon["min_sample"]), int(mon["window"]),
+                       int(mon["reinstatement_clean"]), tuple(mon["critical_sources"]),
+                       timedelta(hours=int(mon["source_max_age_hours"]))),
+        )  # fmt: skip
+
+
+@dataclass(frozen=True)
+class UnitStatus:
+    unit: str
+    state: UnitState
+    reason: str
+    sample: int
+    shortfall_rate: Decimal
+    coverage: Decimal | None
+    mape: Decimal
+    clean_run: int
+
+    @property
+    def sizes(self) -> bool:
+        """Only an active unit sizes a hedge from its interval."""
+        return self.state is UnitState.ACTIVE
+
+
+@dataclass
+class ModelRisk:
+    store: EventStore
+    directory: Directory
+    record: ModelRecord
+    decisions: DecisionRegister | None = None
+    raised: list[str] = field(default_factory=list)
+
+    # -- validation --
+    def _person(self, actor: str, allowed: frozenset[str], role: str) -> str:
+        if self.directory.is_agent(actor):
+            raise AuthorityError(f"agent {actor} cannot act as {role}; people only")
+        person = self.directory.person(actor)
+        if person is None:
+            raise AuthorityError(f"{actor} is not a registered person")
+        if person == self.record.developer:
+            raise AuthorityError(
+                f"{actor} built {self.record.id}; the builder cannot be its {role}"
+            )
+        if person not in allowed:
+            raise AuthorityError(f"{actor} is not a {role} for {self.record.id}")
+        return person
+
+    def validate(self, actor: str, spec_digest: str, findings: str, now: datetime) -> None:
+        """A validator independent of the developer signs this exact version."""
+        person = self._person(actor, self.record.validators, "validator")
+        if spec_digest != self.record.spec_digest:
+            raise ModelRiskError("the signature is for a different version than the inventory")
+        if not findings.strip():
+            raise ModelRiskError("a validation without written findings is not a validation")
+        self.store.append(
+            f"model-validate:{self.record.id}:{spec_digest}", "MODEL_VALIDATION",
+            {"model": self.record.id, "version": self.record.version, "spec_digest": spec_digest,
+             "by": person, "findings": findings, "at": now.isoformat()},
+        )  # fmt: skip
+
+    def validated(self) -> bool:
+        if self.record.spec_digest != model_digest():
+            return False
+        return any(e.payload["model"] == self.record.id
+                   and e.payload["spec_digest"] == self.record.spec_digest
+                   for e in self.store.events("MODEL_VALIDATION"))  # fmt: skip
+
+    # -- stops --
+    def _last(self, unit: str) -> dict[str, Any] | None:
+        rows = [e.payload for e in self.store.events("MODEL_STOP") + self.store.events(
+            "MODEL_REINSTATED") if e.payload["unit"] == unit]  # fmt: skip
+        return max(rows, key=lambda p: p["seq"]) if rows else None
+
+    def stopped(self, unit: str) -> bool:
+        last = self._last(unit)
+        return bool(last and last["kind"] == "STOP")
+
+    def _seq(self) -> int:
+        return len(self.store.events("MODEL_STOP")) + len(self.store.events("MODEL_REINSTATED"))
+
+    def stop(self, unit: str, reason: str, now: datetime) -> None:
+        """Record the stop and hand the case to the model's owner. Idempotent while stopped."""
+        if self.stopped(unit):
+            return
+        seq = self._seq()
+        self.store.append(f"model-stop:{unit}:{seq}", "MODEL_STOP",
+                          {"unit": unit, "model": self.record.id, "kind": "STOP", "seq": seq,
+                           "reason": reason, "at": now.isoformat()})  # fmt: skip
+        if self.decisions is not None:
+            did = f"MDL-{seq + 1:03d}"
+            self.decisions.raise_decision("agent.fx", DecisionRecord(
+                did, f"Forecasting model stopped for {unit}: {reason}", DecisionKind.POLICY, now,
+                "agent.fx", self.record.owner, (f"model-stop:{unit}:{seq}",),
+                (("A", "Keep it stopped; hedges for this unit stay capped at the unreliable ratio"),
+                 ("B", "Ask model validation to review the breach and the data")),
+                "B", "agent.fx", "A stopped model sizes nothing until a validator reinstates it.",
+                "Hedges for this unit stay capped until the decision is taken.",
+            ))  # fmt: skip
+            self.raised.append(did)
+
+    def reinstate(self, actor: str, unit: str, score: UnitScore, now: datetime) -> None:
+        """After the stated run of clean deadlines in shadow mode, a validator reinstates."""
+        person = self._person(actor, self.record.validators, "validator")
+        if not self.stopped(unit):
+            raise ModelRiskError(f"{unit} is not stopped")
+        need = self.record.monitoring.reinstatement_clean
+        if score.clean_run() < need:
+            raise ModelRiskError(f"{score.clean_run()} clean deadlines in shadow mode; "
+                                 f"reinstatement needs {need}")  # fmt: skip
+        seq = self._seq()
+        self.store.append(f"model-reinstate:{unit}:{seq}", "MODEL_REINSTATED",
+                          {"unit": unit, "model": self.record.id, "kind": "REINSTATE", "seq": seq,
+                           "by": person, "at": now.isoformat()})  # fmt: skip
+
+    # -- the status of one unit --
+    def status(self, score: UnitScore, sources: dict[str, datetime | None],
+               now: datetime) -> UnitStatus:  # fmt: skip
+        """The unit's state under the record's monitoring rules. A breach records a stop."""
+        mon = self.record.monitoring
+        unit = f"{score.series}:h{score.horizon}"
+        rate = score.shortfall_rate(mon.window)
+
+        def st(state: UnitState, reason: str) -> UnitStatus:
+            return UnitStatus(unit, state, reason, score.sample, rate, score.coverage, score.mape,
+                              score.clean_run())  # fmt: skip
+
+        if self.record.spec_digest != model_digest():
+            return st(UnitState.UNVALIDATED, "the model in code is not the version in the "
+                      "inventory; it must be validated again")  # fmt: skip
+        if not self.validated():
+            return st(
+                UnitState.UNVALIDATED, f"no independent validation of {self.record.version_id}"
+            )
+        for name in mon.critical_sources:
+            if name not in sources:
+                continue
+            at = sources[name]
+            if at is None:
+                self.stop(unit, f"critical source {name} is missing (B16)", now)
+                return st(UnitState.STOPPED, f"critical source {name} is missing; stopped (B16)")
+            if now - at > mon.source_max_age or at > now:
+                return st(UnitState.HELD, f"{name} is {now - at} old; the limit is "
+                          f"{mon.source_max_age}")  # fmt: skip
+        if self.stopped(unit):
+            return st(
+                UnitState.STOPPED,
+                f"stopped; shadow mode, {score.clean_run()} of "
+                f"{mon.reinstatement_clean} clean deadlines, then a validator decides",
+            )
+        if score.sample < mon.min_sample:
+            return st(UnitState.ADVISORY, f"{score.sample} deadlines backtested; {mon.min_sample} "
+                      "needed before the model may size a hedge")  # fmt: skip
+        if rate > mon.tolerance:
+            reason = (f"over-hedge rate {rate:.1%} over the last {min(mon.window, score.sample)} "
+                      f"deadlines exceeds the {mon.tolerance:.0%} tolerance")  # fmt: skip
+            self.stop(unit, reason, now)
+            return st(UnitState.STOPPED, reason)
+        return st(UnitState.ACTIVE, f"validated; over-hedge rate {rate:.1%} on {score.sample} "
+                  "deadlines")  # fmt: skip

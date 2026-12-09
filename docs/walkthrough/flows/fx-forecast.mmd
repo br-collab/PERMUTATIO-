@@ -1,0 +1,19 @@
+flowchart TD
+  H["36 months of synthetic actuals<br/>trend, season, quarter end, business days"] --> B["Backtest at 1, 3, 6 and 12 months<br/>only data known at each deadline"]
+  B --> CC{"Champion beats the<br/>same-month-last-year baseline?"}
+  CC -- yes --> F["Forecast with a 90% interval<br/>and its top drivers"]
+  CC -- no --> FB["Baseline forecast<br/>with its own interval"]
+  FB --> M
+  F --> M{"Model unit: validated by someone<br/>other than its builder, sources fresh,<br/>30 deadlines, over-hedge rate within 2%?"}
+  M -- "active" --> S["Hedge sized from the interval:<br/>never above its low end"]
+  M -- "advisory, unvalidated" --> C["Capped at 25%<br/>(order 8's unreliable mode)"]
+  M -- "breach or missing source" --> ST["Stopped, recorded,<br/>decision to the treasurer"]
+  ST --> C
+  M -- "stale source" --> HD["Held: nothing proposed"]
+  P["Payroll register: approved run,<br/>pay date, amount, cut-off"] --> PB["Known amount: top of the band,<br/>forward settles by the cut-off"]
+  S --> O8["Order 8, unchanged: treasurer approves,<br/>accounting designates, trader executes,<br/>operations confirms"]
+  C --> O8
+  PB --> O8
+  O8 --> FU{"Payroll chain: funding before the cut-off?<br/>sweep redemption settles in time"}
+  FU -- yes --> OK["Funded, recorded"]
+  FU -- "no file, late, or no sweep" --> X["Stopped or held for a person"]
