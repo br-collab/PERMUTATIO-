@@ -1,0 +1,54 @@
+name: Chronos 3 synthetic treasury experiment
+on:
+  push:
+    branches: [research/chronos3-treasury-dec11]
+permissions: {}
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install chronos-forecasting==3.0.0
+      - name: Test synthetic cash forecasts
+        run: |
+          python - <<'PY'
+          import json, numpy as np, pandas as pd, torch
+          from chronos import Chronos3Pipeline
+          from chronos.chronos3.text.translation import Statement, ItemTranslation, ForecastTexts
+          torch.set_num_threads(2)
+          rng = np.random.default_rng(1211)
+          n = 24
+          history = []
+          items = {}
+          truth, hist, notice = [], [], []
+          for i in range(n):
+              dates = pd.date_range("2026-01-01", periods=169, freq="D") + pd.Timedelta(days=i)
+              noise = rng.normal(0, 4000, len(dates))
+              ordinary = np.array([50000 + (t.weekday()==4)*30000 + (t.weekday()>=5)*-35000 for t in dates]) + noise
+              add = 75000 if i%2 else 0
+              past = ordinary[:-1]
+              ident = f"acct{i:02}"
+              history.append(pd.DataFrame(dict(item_id=ident, timestamp=dates[:-1], target=past)))
+              if add:
+                  st = Statement("At <marker_0>, an upward jump of 75000 lasting one step.", "jump", episodes=((0,0),))
+                  items[ident] = ItemTranslation(dates[-2], (st,))
+              hist.append(np.quantile(past[-7::-7],[.5,.9]))
+              truth.append(ordinary[-1]+add)
+              notice.append(add)
+          df = pd.concat(history)
+          truth, hist, notice = map(np.array,(truth,hist,notice))
+          def score(name,p):
+              miss = np.maximum(truth-p[:,1],0)
+              print("RESULT",name,json.dumps(dict(mae=round(np.mean(abs(truth-p[:,0])),2), coverage=round(np.mean(truth<=p[:,1]),4), misses=int(sum(miss>0)), shortfall=round(sum(miss),2), mean_buffer=round(np.mean(p[:,1]),2))),flush=True)
+          score("calendar",hist)
+          score("calendar+notice",hist+notice[:,None])
+          p = Chronos3Pipeline.from_pretrained("amazon/chronos-3-small",revision="807c03969daac1d7048aa2af2b7dadcee11d4747",device_map="cpu",dtype=torch.float32)
+          for name,txt in [("chronos",None),("chronos+notice",ForecastTexts("D",1,1,items))]:
+              out=p.predict_df(df,prediction_length=1,quantile_levels=[.5,.9],text=txt,cross_learning=False).sort_values("item_id")
+              score(name,out[["0.5","0.9"]].to_numpy())
+          PY
