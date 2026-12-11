@@ -373,7 +373,7 @@ Open charter decisions (D15 to D18: first retail demo, first multinational flow,
 
 ## Academic context
 
-PERMUTATIO is built by Guillermo (Bill) Ravelo as independent work alongside his M.S. in Technology Management at Columbia University School of Professional Studies. It applies the program's themes (technology strategy, operating models, governance of AI and agentic systems) to transaction banking.
+Guillermo (Bill) Ravelo developed PERMUTATIO in connection with his graduate studies in Technology Management at Columbia University School of Professional Studies. It applies the program's themes (technology strategy, operating models, governance of AI and agentic systems) to transaction banking.
 
 **Why it exists, and how it fits together:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) gives the reasons behind the build, each traced to a source, the architecture with diagrams and the evidence for each design rule, and a reading path for executives, risk and compliance, and engineers.
 
@@ -383,7 +383,7 @@ How the idea began: [the Treasury-as-a-Service history and hand-off](docs/histor
 
 The interface palette follows the colors published in Columbia University's visual identity guide (Columbia Blue, Primary Blue and the supporting neutrals), as a nod to where the work was shaped. No Columbia name, crown, logo or other mark is used as branding.
 
-**This project is not affiliated with, sponsored by or endorsed by Columbia University.** Views and design choices are the author's own.
+The views and design choices are Ravelo’s own.
 
 ## License
 
