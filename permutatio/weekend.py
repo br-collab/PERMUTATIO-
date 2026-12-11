@@ -76,6 +76,9 @@ class WeekendCase:
     unscheduled_per_closed_day: Decimal
     yields: dict[str, Decimal]
     obligations: tuple[Obligation, ...]
+    allow_hypothetical: bool = False
+    """False by default: a fund whose terms no real prospectus supports is not counted. True runs
+    the labelled what-if (ORDER 14B)."""
 
     @classmethod
     def load(cls, path: Path | None = None) -> WeekendCase:
@@ -241,6 +244,12 @@ def weekend_fund_problem(case: WeekendCase, funds: Any) -> str | None:
     why = fund_check(fund, agreement, case.weekend_fund)
     if why is not None:
         return why
+    if fund.terms_basis != "PROSPECTUS" and not case.allow_hypothetical:
+        basis = (fund.terms_basis or "UNSOURCED").lower()
+        return (
+            f"the weekend fund's continuous redemption is {basis}: no prospectus read offers it, "
+            "so it is not counted (run the labelled what-if to see it)"
+        )
     if fund.settlement_hours != "CONTINUOUS":
         return "the weekend fund does not settle continuously"
     return None

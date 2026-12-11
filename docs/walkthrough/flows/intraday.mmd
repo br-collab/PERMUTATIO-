@@ -4,7 +4,7 @@ flowchart TD
   P --> L["Low path: each hour's own 99% bound;<br/>from the last posting hour,<br/>the daily model's bound"]
   L --> Q{"Does the low path<br/>go below zero?"}
   Q -- no --> N["Nothing to do"]
-  Q -- yes --> T{"Below zero before the same-day<br/>redemption lands at 15:00?"}
+  Q -- yes --> T{"Below zero before the same-day<br/>redemption is counted at 18:00<br/>(Fedwire close, per prospectus)?"}
   T -- "no, after" --> R["Redeem the same day"]
   T -- "yes, before" --> O["Keep the gap in the account overnight,<br/>or ask credit for the intraday facility"]
   R --> U{"Model unit active?<br/>validated, sources fresh"}

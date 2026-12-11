@@ -22,7 +22,7 @@
     "max_per_fund": "50000000.00"
   },
   "finality_lag_hours": 1,
-  "redemption_credit_hour": 15,
+  "redemption_credit_hour": 18,
   "unscheduled_per_closed_day": "150000.00",
   "yields": {
     "DDA": "0.0000",

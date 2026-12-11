@@ -702,10 +702,15 @@ def escrow_block() -> dict[str, Any]:
 
 def weekend_block() -> dict[str, Any]:
     """ORDER 14: the same account carried across a weekend, planned on Friday morning."""
+    from dataclasses import replace
+
     from permutatio import weekend
+    from permutatio.sweeps import FundRegister
 
     p = weekend.plan()
     c = p.case
+    hyp = weekend.plan(replace(c, allow_hypothetical=True))
+    funds = FundRegister.load()
     days: dict[str, dict[str, Any]] = {}
     for h in p.hours:
         k = h.at.strftime("%a %d %b")
@@ -735,6 +740,20 @@ def weekend_block() -> dict[str, Any]:
         "lowest_without": str(p.lowest_without),
         "lowest_with": str(p.lowest_with),
         "costs": {k: str(v) for k, v in p.costs.items()},
+        "terms": {
+            fid: {
+                "basis": funds.funds[fid].terms_basis or "UNSOURCED",
+                "source": funds.funds[fid].terms_source,
+            }
+            for fid in (c.source_fund, c.weekend_fund)
+        },
+        "what_if": {
+            "label": "HYPOTHETICAL: no fund read offers continuous redemption into deposit tokens",
+            "fund": c.weekend_fund,
+            "gap": str(hyp.gap),
+            "park": hyp.park,
+            "cost": str(hyp.costs["park_in_onchain_fund"]),
+        },
         "payments": [
             {
                 "id": s.obligation.id,

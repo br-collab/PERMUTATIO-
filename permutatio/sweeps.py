@@ -120,6 +120,10 @@ class Fund:
     """DEALING_WINDOW, or CONTINUOUS only where the fund's own terms say so."""
     finality_confirmations: int = 0
     """For a register native on a chain: confirmations before a transfer is treated as final."""
+    terms_basis: str | None = None
+    """PROSPECTUS (cash terms taken from a real fund's prospectus, named in terms_source) or
+    HYPOTHETICAL (no real fund read offers these terms). None means unsourced (ORDER 14B)."""
+    terms_source: str | None = None
 
 
 OWNERSHIP_RECORDS = frozenset({"TRANSFER_AGENT", "MIRRORED_TOKEN", "NATIVE_ONCHAIN"})
@@ -160,6 +164,8 @@ class FundRegister:
                 tuple(f.get("settlement_assets", ())),
                 f.get("settlement_hours"),
                 int(f.get("finality_confirmations", 0)),
+                f.get("terms_basis"),
+                f.get("terms_source"),
             )  # fmt: skip
             for f in doc["funds"]
         }

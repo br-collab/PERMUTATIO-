@@ -413,8 +413,11 @@ def run_sweep() -> dict[str, object]:
         a, "red", 0, now, funds, SettlementEvidence("TRANSFER_AGENT", "SIM-TFS-CONF-0001")
     )
     ans2, _ = funding(position(ledger, dda, date(2027, 3, 3)), pay)
-    say(f"15:00  The fund pays. Available {_usd(ledger.available(dda, as_of=date(2027, 3, 3)))}; "
-        f"the payment is {ans2.value}.")  # fmt: skip
+    say(
+        "18:00  The fund pays by the Fedwire close. Available "
+        f"{_usd(ledger.available(dda, as_of=date(2027, 3, 3)))}; "
+        f"the payment is {ans2.value}."
+    )
     ok = all(ledger.entity_trial_balance(e, Currency.USD) == 0 for e in ("TB-NA", "TFS"))
     say(f"\nBank books and the share register both balance: {ok}")
     return {"before": ans.value, "after": ans2.value, "healthy": ok}
@@ -963,9 +966,11 @@ def run_intraday() -> dict[str, object]:
 def run_weekend() -> dict[str, object]:
     """ORDER PERMUTATIO-14 narrated: Orvane's dollar account across a weekend, planned on
     Friday morning: which money is usable when, and what must move before Friday's cut-off."""
+    from dataclasses import replace
     from datetime import datetime
 
     from permutatio import weekend
+    from permutatio.sweeps import FundRegister
 
     say = print
     case = weekend.WeekendCase.load()
@@ -981,6 +986,10 @@ def run_weekend() -> dict[str, object]:
         f"   If nothing moves on Friday, money in {case.source_fund} is next usable "
         f"{p.locked_until:%a %H:%M}: it has a token class but deals only on business days."
     )
+    funds = FundRegister.load()
+    for fid in (case.source_fund, case.weekend_fund):
+        f = funds.funds[fid]
+        say(f"   Terms of {fid}: {(f.terms_basis or 'UNSOURCED').lower()}. {f.terms_source or ''}")
     say("\n2. The payments, and the rail each can use")
     for sc in p.scheduled:
         o = sc.obligation
@@ -993,7 +1002,7 @@ def run_weekend() -> dict[str, object]:
             say(f"      {sc.reason}")
     say(
         f"\n3. Without a plan the account reaches {p.lowest_without:,.0f}. The weekend needs "
-        f"{p.gap:,.0f} beyond the account and the on-chain fund before {p.locked_until:%a %H:%M}."
+        f"{p.gap:,.0f} beyond what is usable before {p.locked_until:%a %H:%M}."
     )
     say(f"   Park it in {p.park}: {p.park_why}. Status {p.status}.")
     say("   Instructions (each needs the treasurer's approval):")
@@ -1004,8 +1013,14 @@ def run_weekend() -> dict[str, object]:
     c = p.costs
     say(
         f"\n4. Cost of waiting money over the weekend: in the account {c['park_in_account']:,} "
-        f"of fund yield forgone; in the on-chain fund {c['park_in_onchain_fund']:,}; on the "
-        f"facility {c['facility_if_approved']:,}, and only with a credit approval."
+        f"of fund yield forgone; on the facility {c['facility_if_approved']:,}, and only with "
+        "a credit approval."
+    )
+    h = weekend.plan(replace(case, allow_hypothetical=True))
+    say(
+        f"\n   WHAT-IF, HYPOTHETICAL: if {case.weekend_fund} could redeem into deposit tokens at "
+        f"any hour (no fund read offers this), the gap would be {h.gap:,.0f}, parked in "
+        f"{h.park}, costing {h.costs['park_in_onchain_fund']:,}. Not used for any instruction."
     )
     late = weekend.plan(
         weekend.with_plan_at(
@@ -1025,6 +1040,8 @@ def run_weekend() -> dict[str, object]:
         and p.lowest_with >= 0
         and late.status == "GAP_UNCOVERED"
         and any(not sc.on_time for sc in p.scheduled)
+        and p.park == "account"
+        and h.park == case.weekend_fund
     )
     say(f"\n{SIMULATOR_MARKER}")
     return {"healthy": healthy}
