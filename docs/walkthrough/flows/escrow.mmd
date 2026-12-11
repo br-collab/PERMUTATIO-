@@ -1,0 +1,16 @@
+stateDiagram-v2
+  [*] --> HELD: payer's treasurer funds it<br/>both parties screened<br/>uninsured above the client's limit acknowledged
+  HELD --> HELD: interest accrues on the stated day count
+  HELD --> ATTESTED_HELD: only the named attestor<br/>confirms the named condition,<br/>with an evidence digest
+  ATTESTED_HELD --> RELEASED: release, the single commit point<br/>every party screened again
+  HELD --> RELEASED: two-person override with a reason<br/>(escrow officer plus a second person)<br/>screened again
+  ATTESTED_HELD --> BLOCKED: a party is now on the list
+  HELD --> BLOCKED: a party is now on the list (at release or refund)
+  HELD --> DISPUTED: payer or escrow officer disputes
+  ATTESTED_HELD --> DISPUTED: dispute
+  DISPUTED --> HELD: two people resume it
+  DISPUTED --> REFUNDED: two people refund it (screened)
+  HELD --> REFUNDED: expired, escrow officer refunds (screened)
+  BLOCKED --> [*]: decision to the sanctions officer<br/>nothing moves, report due
+  RELEASED --> [*]: principal to the payee<br/>interest where the agreement says
+  REFUNDED --> [*]: principal and interest to the payer

@@ -1030,6 +1030,113 @@ def run_weekend() -> dict[str, object]:
     return {"healthy": healthy}
 
 
+def run_escrow() -> dict[str, object]:
+    """ORDER PERMUTATIO-15 narrated: a conditional hold on a tokenized deposit that keeps
+    earning, releases only on attestation, and is screened again at release."""
+    from dataclasses import replace as _replace
+    from datetime import timedelta
+
+    from permutatio import escrow
+    from permutatio.ledger import EventStore
+    from permutatio.release import AuthorityError, Directory
+    from permutatio.screening import Entry, Watchlist
+
+    say = print
+    case = escrow.EscrowCase.load()
+    t = case.terms
+    day45 = t.opens + timedelta(days=45)
+
+    def book(wl: Watchlist | None = None) -> escrow.EscrowBook:
+        return escrow.EscrowBook(
+            EventStore(),
+            Directory.load(),
+            wl or Watchlist.load(),
+            insurance_limit=case.insurance_limit,
+        )
+
+    say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: a conditional hold that keeps earning\n")
+    say(f"1. {t.payer.name} holds {t.amount:,.0f} for {t.payee.name} until: {t.condition}.")
+    say(
+        f"   Attestor {t.attestor}; interest {t.rate:.2%} {t.day_count} to the "
+        f"{t.interest_to.lower()}; expires {t.expires:%d %b %Y}."
+    )
+    ins, unins = escrow.insurance(t.amount, case.insurance_limit)
+    say(
+        f"   Insured {ins:,.0f}; uninsured {unins:,.0f}, above the client's own limit of "
+        f"{t.client_uninsured_limit:,.0f}, so the client treasurer acknowledges it at opening."
+    )
+    b = book()
+    unack = _replace(t, client_ack_by=None)
+    try:
+        b.open("orvane.moreau", unack, t.opens)
+        first = "accepted"
+    except escrow.EscrowError as exc:
+        first = f"refused ({exc})"
+    say(f"   Opening without the acknowledgement: {first}")
+    b.open("orvane.moreau", t, t.opens)
+    say(f"   Opened and both parties screened: {b.state(t.id).status}")
+
+    say("\n2. Release")
+    checks = []
+    try:
+        b.release("bank.escrow", t.id, day45)
+    except escrow.EscrowError as exc:
+        checks.append(f"before attestation: refused ({exc})")
+    try:
+        b.attest("orvane.moreau", t.id, t.condition_id, "sha256:" + "c" * 16, day45)
+    except AuthorityError as exc:
+        checks.append(f"the payer attests its own condition: refused ({exc})")
+    try:
+        b.attest("harbor.title", t.id, "SIM-COND-OTHER", "sha256:" + "c" * 16, day45)
+    except escrow.EscrowError as exc:
+        checks.append(f"the wrong condition: refused ({exc})")
+    for c in checks:
+        say(f"   {c}")
+    b.attest("harbor.title", t.id, t.condition_id, "sha256:" + "d" * 16, day45)
+    out = b.release("bank.escrow", t.id, day45)
+    say(
+        f"   Attested and released on {day45:%a %d %b}, a weekend day: {out.principal:,.0f} to "
+        f"{out.principal_to}; interest {out.interest:,.2f} to {out.interest_to}."
+    )
+    alt = escrow.interest(t.amount, t.rate, t.opens, day45, "ACT/365")
+    say(f"   The same interest on ACT/365 would be {alt:,.2f}: the day count is an input.")
+
+    say("\n3. The payee is designated while the money is held")
+    wl = Watchlist.load()
+    listed = Watchlist(
+        wl.version + "-DAY20",
+        wl.entries
+        + (Entry(t.payee.party, t.payee.name, "SIM-LIST-A", "designated during the hold"),),
+    )
+    b2 = book()
+    b2.open("orvane.moreau", t, t.opens)
+    b2.attest("harbor.title", t.id, t.condition_id, "sha256:" + "e" * 16, day45)
+    b2.watchlist = listed
+    blocked = b2.release("bank.escrow", t.id, day45)
+    rec = b2.decisions.records()[0]
+    say(
+        f"   Release attempt after attestation: {blocked.status}. Nothing moves and nothing is "
+        "returned."
+    )
+    say(
+        f"   Decision {rec.decision_id} to the sanctions officer, report due "
+        f"{rec.due_utc:%d %b %Y}."
+    )
+
+    say("\n4. The same hold four ways, 45 days, ACT/360")
+    for r in escrow.compare(case):
+        say(f"   {r.label:<44} {r.rate:>6.2%} {r.interest:>11,.2f}  insured {r.insured:>9,.0f}")
+        say(f"      {r.release}. {r.credit}.")
+    healthy = (
+        out.status == "RELEASED"
+        and blocked.status == "BLOCKED"
+        and len(checks) == 3
+        and first.startswith("refused")
+    )
+    say(f"\n{SIMULATOR_MARKER}")
+    return {"healthy": healthy}
+
+
 def run_recon() -> dict[str, object]:
     """ORDER PERMUTATIO-13 narrated: every account reconciled entry by entry, each against its
     own outside record and owned by its own person."""
@@ -1286,10 +1393,13 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("cash-day", help="daily cash forecast, sweep buffer, and reconciliation")
     sub.add_parser("intraday", help="the operating account hour by hour")
     sub.add_parser("weekend", help="the operating account across a weekend")
+    sub.add_parser("escrow", help="a conditional hold that keeps earning")
     sub.add_parser("recon", help="every account reconciled entry by entry")
     args = parser.parse_args(argv)
     if args.command == "fx":
         return 0 if run_fx()["healthy"] else 1
+    if args.command == "escrow":
+        return 0 if run_escrow()["healthy"] else 1
     if args.command == "weekend":
         return 0 if run_weekend()["healthy"] else 1
     if args.command == "intraday":

@@ -144,6 +144,68 @@ window.SNAPSHOT = {
    "shortfall_days": 4,
    "yield": "15924"
   },
+  "escrow": {
+   "blocked": {
+    "decision": "ESC-BLK-0001",
+    "due": "30 Apr 2027",
+    "owner": "P-SANCTIONS",
+    "status": "BLOCKED"
+   },
+   "compare": [
+    {
+     "credit": "Claim on the issuer's one-for-one reserves; no deposit insurance",
+     "insured": "0",
+     "interest": "0.00",
+     "label": "x402-style stablecoin escrow",
+     "rate": "0.0000",
+     "release": "Contract terms; no re-screening unless the facilitator adds it"
+    },
+    {
+     "credit": "Fund assets; no deposit insurance",
+     "insured": "0",
+     "interest": "48125.00",
+     "label": "Tokenized money market fund held on chain",
+     "rate": "0.0385",
+     "release": "Cash only on the fund's own settlement terms; share price can move"
+    },
+    {
+     "credit": "Bank deposit; insured up to the cap, bank credit above it",
+     "insured": "250000.00",
+     "interest": "31250.00",
+     "label": "Traditional bank escrow account",
+     "rate": "0.0250",
+     "release": "Escrow agent releases manually, business hours"
+    },
+    {
+     "credit": "Bank deposit; insured up to the cap, bank credit above it",
+     "insured": "250000.00",
+     "interest": "45000.00",
+     "label": "Tokenized deposit hold (this order)",
+     "rate": "0.0360",
+     "release": "Programmable release at any hour, after attestation and re-screening"
+    }
+   ],
+   "hold": {
+    "amount": "10000000.00",
+    "attestor": "harbor.title",
+    "client_limit": "5000000.00",
+    "condition": "Deed for parcel SIM-PARCEL-77 recorded in the buyer's name",
+    "day_count": "ACT/360",
+    "id": "SIM-ESC-0001",
+    "insured": "250000.00",
+    "interest_to": "PAYER",
+    "payee": "Halden Land Partners",
+    "payer": "Orvane Industries US",
+    "rate": "0.0360",
+    "uninsured": "9750000.00"
+   },
+   "released": {
+    "at": "Sat 17 Apr",
+    "interest": "45000.00",
+    "interest_to": "SIM-CLI-ORVANE-US",
+    "principal": "10000000.00"
+   }
+  },
   "intraday": {
    "action": "KEEP_OVERNIGHT",
    "applied": "APPLY",
@@ -1547,6 +1609,26 @@ window.SNAPSHOT = {
    "group": "Rails",
    "meaning": "The largest single payment an instant rail takes (USD 10 million on RTP and FedNow in the simulator's data). A larger payment waits for a rail that can carry it; it is never split to fit.",
    "term": "Instant rail cap"
+  },
+  {
+   "group": "Escrow",
+   "meaning": "Money held in the payer's deposit for a named condition, released to the payee only when the named attestor confirms it and every party is screened again.",
+   "term": "Conditional hold"
+  },
+  {
+   "group": "Escrow",
+   "meaning": "The one person named in the hold who may confirm that its condition is met, with evidence. Nobody else's confirmation counts.",
+   "term": "Attestor"
+  },
+  {
+   "group": "Escrow",
+   "meaning": "A hold where a party is on the screening list at release or refund. Nothing moves and nothing is returned; the sanctions officer decides and reports.",
+   "term": "Blocked hold"
+  },
+  {
+   "group": "Escrow",
+   "meaning": "How interest counts the year: ACT/360 (actual days over 360) or ACT/365. The same hold earns slightly more on ACT/360.",
+   "term": "Day count"
   }
  ],
  "engine_version": "0.1.0",
@@ -3082,6 +3164,27 @@ window.SNAPSHOT = {
    "name": "Amara Nwosu",
    "org": "Talvane Bank",
    "role": "Model risk management, independent of the business"
+  },
+  {
+   "approve_for": [],
+   "id": "P-ESC-OFFICER",
+   "name": "Rafael Okonjo",
+   "org": "Talvane Bank",
+   "role": "Escrow officer"
+  },
+  {
+   "approve_for": [],
+   "id": "P-TITLE-AGENT",
+   "name": "Mira Castellan",
+   "org": "Harbor Title (fictional)",
+   "role": "Title agent, release-condition attestor"
+  },
+  {
+   "approve_for": [],
+   "id": "P-SANCTIONS",
+   "name": "Ines Albrecht",
+   "org": "Talvane Bank",
+   "role": "Sanctions officer"
   }
  ],
  "queue": [
