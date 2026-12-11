@@ -6,7 +6,7 @@
 **Who:** Bill Ravelo built PERMUTATIO, as the working form of the Treasury-as-a-Service (TaaS) thesis he has written about since July 2025.
 **What:** a payments, liquidity, correspondent banking and foreign exchange (FX) simulator in which AI agents do the work, a deterministic release engine executes, and people hold the authority.
 **Where:** this repository; the two screens under `ui/`; the walkthrough page under `docs/walkthrough/`.
-**When:** built in build orders 0 to 13 between 1 and 9 December 2026, each merged only on green continuous integration (CI), 440 tests passing on main. The 9 December Daybreak review and its fixes are recorded in `docs/governance/REVIEW-DAYBREAK-2026-12-09.md`.
+**When:** built in build orders 0 to 14 between 1 and 11 December 2026, each merged only on green continuous integration (CI), 472 tests passing on main. The 9 December Daybreak review and its fixes are recorded in `docs/governance/REVIEW-DAYBREAK-2026-12-09.md`.
 **Why:** because the hard part of moving money is not sending it. It is knowing what is truly available, who may commit it, and what evidence proves it arrived. As AI agents take over the work, those three answers have to live in code that an agent cannot talk its way around.
 
 This page has three parts. **Part 1** is the why, in Bill's words where he gave them, each with its source. **Part 2** is the architecture, and every piece of it points back to a reason in Part 1. **Part 3** is how to read the project, by who you are and how much time you have.
@@ -177,6 +177,7 @@ Each rule is code, and each has tests that fail if the rule stops holding.
 | Sweeps | `sweeps.py` | Two people sign the agreement; a person sets the mandate | Sweeps |
 | FX forecasting and payroll | `forecast.py`, `model_risk.py`, `fx_forecast.py`, `payroll_chain.py` (ORDERS 10 and 11) | Model validation signs; the treasurer owns a stopped model; order 8's five roles decide every trade | `uv run permutatio fx-forecast` |
 | Daily cash and reconciliation | `daily.py`, `recon.py`, `forecast.promote` (ORDER 12) | Bank model risk signs the daily model; treasury operations owns every reconciliation break | `uv run permutatio cash-day` |
+| Across a weekend | `weekend.py` (ORDER 14) | The treasurer approves every instruction; the payee agrees any new payment time; credit approves any facility use | `uv run permutatio weekend` |
 | Hour by hour, every account | `intraday.py`, `recon.reconcile_all` (ORDER 13) | Bank model risk signs the hourly model; credit approves any facility use; each account's own person works its breaks | `uv run permutatio intraday`, `uv run permutatio recon` |
 | Tokenized funds | `sweeps.py` (ORDER 9) | Two people consent to tokenized funds in the signed agreement; settlement waits for the official record | `uv run permutatio token-sweep` |
 | Corporate FX hedging | `fx.py` | Approve, designate, trade, confirm, each a different person | FX hedging |
@@ -214,7 +215,7 @@ Pick the path that matches you. Each path is a list of things to open in order, 
 2. Run it:
    ```bash
    uv sync
-   uv run pytest -q                                  # 440 tests
+   uv run pytest -q                                  # 472 tests
    uv run permutatio release                          # each control, tried and refused
    uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-at clearer
    uv run permutatio fx                               # the FX month, end to end

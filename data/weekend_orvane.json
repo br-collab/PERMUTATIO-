@@ -1,0 +1,38 @@
+{
+  "version": "WEEKEND-ORVANE-2026-12-11-A",
+  "note": "SIMULATOR, NO REAL MONEY, NOT A BANK. A synthetic weekend for Orvane US's dollar operating account (ORDER PERMUTATIO-14). Every amount, rate and timing below is fictional.",
+  "account": "SIM-DDA-ORVANE-US-USD",
+  "tz": "America/New_York",
+  "plan_at": "2027-03-05T09:00",
+  "start": "2027-03-05T09:00",
+  "end": "2027-03-08T18:00",
+  "opening": "950000.00",
+  "holdings": {
+    "SIM-FUND-TGMF": "20000000.00",
+    "SIM-FUND-TOCF": "2000000.00"
+  },
+  "source_fund": "SIM-FUND-TGMF",
+  "weekend_fund": "SIM-FUND-TOCF",
+  "agreement": {
+    "id": "SIM-SWP-ORVANE-US",
+    "version": "v2-weekend",
+    "tokenized_allowed": true,
+    "eligible_funds": ["SIM-FUND-TGMF", "SIM-FUND-TOCF"],
+    "target": "2000000.00",
+    "max_per_fund": "50000000.00"
+  },
+  "finality_lag_hours": 1,
+  "redemption_credit_hour": 15,
+  "unscheduled_per_closed_day": "150000.00",
+  "yields": {
+    "DDA": "0.0000",
+    "SIM-FUND-TGMF": "0.0400",
+    "SIM-FUND-TOCF": "0.0385",
+    "FACILITY": "0.0600"
+  },
+  "obligations": [
+    {"id": "SIM-WKD-001", "what": "supplier payment, weekend delivery", "amount": "1800000.00", "due": "2027-03-06T10:00", "rails": ["RTP", "FEDNOW"]},
+    {"id": "SIM-WKD-002", "what": "equipment purchase, seller asked for Sunday settlement", "amount": "12000000.00", "due": "2027-03-07T14:00", "rails": ["RTP", "FEDNOW", "FEDWIRE_FUNDS"]},
+    {"id": "SIM-WKD-003", "what": "FX settlement for the UK payroll", "amount": "3000000.00", "due": "2027-03-08T11:00", "rails": ["FEDWIRE_FUNDS"]}
+  ]
+}

@@ -581,6 +581,7 @@ def cash_day() -> dict[str, Any]:
                   for x in (noon, eod)],
         "recon_all": recon_all(),
         "intraday": intraday_block(NOW),
+        "weekend": weekend_block(),
     }  # fmt: skip
 
 
@@ -617,6 +618,68 @@ def recon_all() -> dict[str, Any]:
         "day": rs[0].day.day.isoformat(),
         "overall": str(recon.overall_rate(rs)),
         "accounts": rows,
+    }
+
+
+def weekend_block() -> dict[str, Any]:
+    """ORDER 14: the same account carried across a weekend, planned on Friday morning."""
+    from permutatio import weekend
+
+    p = weekend.plan()
+    c = p.case
+    days: dict[str, dict[str, Any]] = {}
+    for h in p.hours:
+        k = h.at.strftime("%a %d %b")
+        d = days.setdefault(
+            k,
+            {
+                "day": k,
+                "open": h.business_day,
+                "without": str(h.without_plan),
+                "with": str(h.with_plan),
+            },
+        )
+        if h.without_plan < Decimal(d["without"]):
+            d["without"] = str(h.without_plan)
+        if h.with_plan < Decimal(d["with"]):
+            d["with"] = str(h.with_plan)
+    return {
+        "planned": c.plan_at.strftime("%a %d %b %H:%M"),
+        "opening": str(c.opening),
+        "holdings": {k: str(v) for k, v in c.holdings.items()},
+        "source_fund": c.source_fund,
+        "locked_until": p.locked_until.strftime("%a %H:%M") if p.locked_until else None,
+        "gap": str(p.gap),
+        "park": p.park,
+        "park_why": p.park_why,
+        "status": p.status,
+        "lowest_without": str(p.lowest_without),
+        "lowest_with": str(p.lowest_with),
+        "costs": {k: str(v) for k, v in p.costs.items()},
+        "payments": [
+            {
+                "id": s.obligation.id,
+                "what": s.obligation.what,
+                "amount": str(s.obligation.amount),
+                "due": s.obligation.due.strftime("%a %H:%M"),
+                "at": s.at.strftime("%a %H:%M"),
+                "rail": s.rail,
+                "on_time": s.on_time,
+                "why": s.reason,
+            }
+            for s in p.scheduled
+        ],
+        "instructions": [
+            {
+                "at": i.at.strftime("%a %H:%M"),
+                "action": i.action,
+                "fund": i.fund,
+                "amount": str(i.amount),
+                "lands": i.lands.strftime("%a %H:%M") if i.lands else None,
+            }
+            for i in p.instructions
+        ],
+        "days": list(days.values()),
     }
 
 
