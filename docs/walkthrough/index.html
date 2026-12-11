@@ -85,11 +85,11 @@ blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font
     <div><b>5</b><span>reasons it exists, each traced to a source</span></div>
     <div><b>2</b><span>dashboards: the bank's and the client's</span></div>
     <div><b>6</b><span>workflows, drawn from the code</span></div>
-    <div><b>440</b><span>tests passing on main</span></div>
+    <div><b>472</b><span>tests passing on main</span></div>
     <div><b>5</b><span>separate roles on a single FX trade</span></div>
   </div>
   <nav class="toc" aria-label="Contents">
-    <a href="#why">Why it exists</a><a href="#architecture">Architecture</a><a href="#howto">How to view it</a><a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#fxforecast">FX forecasting</a><a href="#cashday">Daily cash</a><a href="#intraday">Hour by hour</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
+    <a href="#why">Why it exists</a><a href="#architecture">Architecture</a><a href="#howto">How to view it</a><a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#fxforecast">FX forecasting</a><a href="#cashday">Daily cash</a><a href="#intraday">Hour by hour</a><a href="#weekend">Weekend</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
   </nav>
 </div></header>
 
@@ -134,6 +134,7 @@ blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font
     <figure><a class="shot" href="img/p-limits.jpg"><img src="img/p-limits.jpg" alt="Client group limits" loading="lazy"></a><figcaption><b>Client group limits.</b> Outstanding exposure against each group's limit and per-payment ceiling.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-models.jpg"><img src="img/p-models.jpg" alt="Client models and reconciliation: each model unit's state, the model in use and why, published accuracy" loading="lazy"></a><figcaption><b>Client models and reconciliation.</b> Every client forecasting unit with its state, the model in use and the held-out stress test behind it, published accuracy, and the day's reconciliation breaks with their owner. See <a href="#cashday">daily cash</a>.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-hours.jpg"><img src="img/p-hours.jpg" alt="Orvane's dollar account hour by hour: expected position and 99% low path" loading="lazy"></a><figcaption><b>Hour by hour.</b> The expected position and its 99% low path through the New York day, and what the plan does about the gap. See <a href="#intraday">hour by hour</a>.</figcaption></figure>
+    <figure class="wide"><a class="shot" href="img/p-weekend.jpg"><img src="img/p-weekend.jpg" alt="The same account across a weekend: lowest position by day, payments and instructions" loading="lazy"></a><figcaption><b>Across a weekend.</b> The lowest position each day with and without the Friday plan, which rail each payment can use, and the instructions waiting for the treasurer. See <a href="#weekend">the weekend</a>.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-recon.jpg"><img src="img/p-recon.jpg" alt="Reconciliation of every account with its match rate, breaks and owner" loading="lazy"></a><figcaption><b>Every account reconciled.</b> Client accounts against Talvane's statement, Talvane's own accounts against the central bank and the correspondent, each break with its owner.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-readiness.jpg"><img src="img/p-readiness.jpg" alt="What this picture cannot see, each gap with an owner" loading="lazy"></a><figcaption><b>Readiness.</b> What the picture cannot see, each gap with a named owner or "no owner assigned yet".</figcaption></figure>
   </div>
@@ -296,6 +297,26 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
     </div>
   </article>
 
+  <article class="flow" id="weekend">
+    <div class="diagram"><a class="shot" href="flows/weekend.png"><img src="flows/weekend.png" alt="The hour-by-hour position carried across a weekend" loading="lazy"></a></div>
+    <div>
+      <h3>4e. The same account across a weekend</h3>
+      <p class="why">Payments can now leave on a Saturday. Most of a company's cash still sits in funds that deal only on business days. The question is which money is usable when.</p>
+      <ol>
+        <li>Planned on Friday at 09:00, hour by hour to Monday 18:00. Friday and Monday follow the hourly model's 99% low path; Saturday and Sunday carry a declared allowance for unplanned instant payments.</li>
+        <li>A fund's own settlement terms decide, not its label. The tokenized government fund has a token class but deals only on business days, so after Friday's 17:00 cut-off its money is locked until Monday 15:00. The on-chain fund settles at any hour, after an hour of finality, and only because the signed agreement allows it and its deposit token is a verified deposit.</li>
+        <li>A rail counts only if it is open and can carry the whole amount. The $1.8 million Saturday payment leaves on RTP. The $12 million Sunday payment is over the instant rails' $10 million cap and is never split to fit, so the plan proposes Fedwire at 21:00 Sunday, when it opens for Monday value. A new time needs the treasurer and the payee.</li>
+        <li>Without a plan the account reaches minus $17.4 million by Monday. The plan redeems $15.4 million from the business-day fund before Friday's cut-off, parks it in the on-chain fund, and redeems it just in time over the weekend. The account never goes below zero.</li>
+        <li>Waiting there costs about $193 of yield over the weekend, against $5,135 if the money waited in the account. The facility would cost more and needs a credit approval, so the plan never uses it on its own.</li>
+        <li>Planned after Friday's cut-off, the same weekend is uncovered, and the gap goes to the treasurer.</li>
+      </ol>
+      <div class="duties"><span class="duty"><b>Treasurer</b> approves every instruction</span><span class="duty"><b>Payee</b> agrees any new payment time</span><span class="duty"><b>Credit</b> approves any facility use</span></div>
+      <div class="run">uv run permutatio weekend</div>
+      <details><summary>What the command prints</summary><pre class="run" id="wkout">Loading the recorded output…</pre></details>
+      <p class="meta">On screen: PRAETORIUM's Client models panel. Tests: <code>tests/order_14</code> (each of 12 controls disabled in turn was caught). Order: <code>docs/governance/ORDER-PERMUTATIO-14-v0_1.md</code>.</p>
+    </div>
+  </article>
+
   <article class="flow" id="correspondent">
     <div class="diagram"><a class="shot" href="flows/correspondent.png"><img src="flows/correspondent.png" alt="Correspondent banking gate" loading="lazy"></a></div>
     <div>
@@ -364,6 +385,10 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
   fetch("cash-day.txt").then(r => r.ok ? r.text() : Promise.reject(r.status))
     .then(t => { cd.textContent = t; })
     .catch(() => { cd.textContent = "Run: uv run permutatio cash-day"; });
+  const wo = document.getElementById("wkout");
+  fetch("weekend.txt").then(r => r.ok ? r.text() : Promise.reject(r.status))
+    .then(t => { wo.textContent = t; })
+    .catch(() => { wo.textContent = "Run: uv run permutatio weekend"; });
   const io = document.getElementById("idout");
   Promise.all(["intraday.txt", "recon.txt"].map(f => fetch(f).then(r => r.ok ? r.text() : Promise.reject(r.status))))
     .then(([a, b]) => { io.textContent = a + "\n" + b; })

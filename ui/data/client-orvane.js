@@ -578,6 +578,26 @@ window.SNAPSHOT = {
    "group": "Liquidity",
    "meaning": "Credit the bank extends within the day to cover a temporary gap. Using it needs a credit approval; the forecasting plan never draws on it by itself.",
    "term": "Intraday facility"
+  },
+  {
+   "group": "Liquidity",
+   "meaning": "Cash a company can actually use on a Saturday or Sunday: what is in the account, plus funds that settle at any hour. Money in a fund that deals only on business days is not weekend money, even if the fund has a token class.",
+   "term": "Weekend money"
+  },
+  {
+   "group": "Sweeps",
+   "meaning": "The last time a fund takes orders for the day. After Friday's cut-off, a business-day fund's money is next usable on Monday.",
+   "term": "Dealing cut-off"
+  },
+  {
+   "group": "Sweeps",
+   "meaning": "The time an on-chain transfer needs before it cannot be reversed. Cash from an on-chain fund is usable only after it.",
+   "term": "Finality lag"
+  },
+  {
+   "group": "Rails",
+   "meaning": "The largest single payment an instant rail takes (USD 10 million on RTP and FedNow in the simulator's data). A larger payment waits for a rail that can carry it; it is never split to fit.",
+   "term": "Instant rail cap"
   }
  ],
  "engine_version": "0.1.0",

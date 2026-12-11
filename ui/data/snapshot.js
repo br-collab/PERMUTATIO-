@@ -613,6 +613,150 @@ window.SNAPSHOT = {
    "stress_deadlines": 48,
    "stress_rate": "0.0000",
    "unit": "SIM-DDA-ORVANE-US-USD:d1"
+  },
+  "weekend": {
+   "costs": {
+    "facility_if_approved": "7702.00",
+    "park_in_account": "5134.67",
+    "park_in_onchain_fund": "192.55"
+   },
+   "days": [
+    {
+     "day": "Fri 05 Mar",
+     "open": true,
+     "with": "6000.00",
+     "without": "6000.00"
+    },
+    {
+     "day": "Sat 06 Mar",
+     "open": false,
+     "with": "0.00",
+     "without": "-1310000.00"
+    },
+    {
+     "day": "Sun 07 Mar",
+     "open": false,
+     "with": "0.00",
+     "without": "-13460000.00"
+    },
+    {
+     "day": "Mon 08 Mar",
+     "open": true,
+     "with": "0.00",
+     "without": "-17404000.00"
+    }
+   ],
+   "gap": "15404000.00",
+   "holdings": {
+    "SIM-FUND-TGMF": "20000000.00",
+    "SIM-FUND-TOCF": "2000000.00"
+   },
+   "instructions": [
+    {
+     "action": "REDEEM",
+     "amount": "15404000.00",
+     "at": "Fri 09:00",
+     "fund": "SIM-FUND-TGMF",
+     "lands": "Fri 15:00"
+    },
+    {
+     "action": "SUBSCRIBE",
+     "amount": "15404000.00",
+     "at": "Fri 15:00",
+     "fund": "SIM-FUND-TOCF",
+     "lands": "Fri 16:00"
+    },
+    {
+     "action": "REDEEM",
+     "amount": "1310000.00",
+     "at": "Sat 09:00",
+     "fund": "SIM-FUND-TOCF",
+     "lands": "Sat 10:00"
+    },
+    {
+     "action": "REDEEM",
+     "amount": "150000.00",
+     "at": "Sat 23:00",
+     "fund": "SIM-FUND-TOCF",
+     "lands": "Sun 00:00"
+    },
+    {
+     "action": "REDEEM",
+     "amount": "12000000.00",
+     "at": "Sun 20:00",
+     "fund": "SIM-FUND-TOCF",
+     "lands": "Sun 21:00"
+    },
+    {
+     "action": "REDEEM",
+     "amount": "248000.00",
+     "at": "Mon 09:00",
+     "fund": "SIM-FUND-TOCF",
+     "lands": "Mon 10:00"
+    },
+    {
+     "action": "REDEEM",
+     "amount": "3391000.00",
+     "at": "Mon 10:00",
+     "fund": "SIM-FUND-TOCF",
+     "lands": "Mon 11:00"
+    },
+    {
+     "action": "REDEEM",
+     "amount": "254000.00",
+     "at": "Mon 11:00",
+     "fund": "SIM-FUND-TOCF",
+     "lands": "Mon 12:00"
+    },
+    {
+     "action": "REDEEM",
+     "amount": "51000.00",
+     "at": "Mon 12:00",
+     "fund": "SIM-FUND-TOCF",
+     "lands": "Mon 13:00"
+    }
+   ],
+   "locked_until": "Mon 15:00",
+   "lowest_with": "0.00",
+   "lowest_without": "-17404000.00",
+   "opening": "950000.00",
+   "park": "SIM-FUND-TOCF",
+   "park_why": "settles continuously and keeps earning",
+   "payments": [
+    {
+     "amount": "1800000.00",
+     "at": "Sat 10:00",
+     "due": "Sat 10:00",
+     "id": "SIM-WKD-001",
+     "on_time": true,
+     "rail": "RTP",
+     "what": "supplier payment, weekend delivery",
+     "why": "always open"
+    },
+    {
+     "amount": "12000000.00",
+     "at": "Sun 21:00",
+     "due": "Sun 14:00",
+     "id": "SIM-WKD-002",
+     "on_time": false,
+     "rail": "FEDWIRE_FUNDS",
+     "what": "equipment purchase, seller asked for Sunday settlement",
+     "why": "cannot leave at the due time (RTP: 12,000,000 is above the 10,000,000 scheme cap (SOURCED); a payment is never split to fit; FEDNOW: 12,000,000 is above the 10,000,000 scheme cap (SOURCED); a payment is never split to fit; FEDWIRE_FUNDS: 2027-03-07 is a weekend on USD_FED); earliest FEDWIRE_FUNDS at Sun 21:00, open, value 2027-03-08"
+    },
+    {
+     "amount": "3000000.00",
+     "at": "Mon 11:00",
+     "due": "Mon 11:00",
+     "id": "SIM-WKD-003",
+     "on_time": true,
+     "rail": "FEDWIRE_FUNDS",
+     "what": "FX settlement for the UK payroll",
+     "why": "open, value 2027-03-08"
+    }
+   ],
+   "planned": "Fri 05 Mar 09:00",
+   "source_fund": "SIM-FUND-TGMF",
+   "status": "COVERED"
   }
  },
  "decisions": [
@@ -1383,6 +1527,26 @@ window.SNAPSHOT = {
    "group": "Liquidity",
    "meaning": "Credit the bank extends within the day to cover a temporary gap. Using it needs a credit approval; the forecasting plan never draws on it by itself.",
    "term": "Intraday facility"
+  },
+  {
+   "group": "Liquidity",
+   "meaning": "Cash a company can actually use on a Saturday or Sunday: what is in the account, plus funds that settle at any hour. Money in a fund that deals only on business days is not weekend money, even if the fund has a token class.",
+   "term": "Weekend money"
+  },
+  {
+   "group": "Sweeps",
+   "meaning": "The last time a fund takes orders for the day. After Friday's cut-off, a business-day fund's money is next usable on Monday.",
+   "term": "Dealing cut-off"
+  },
+  {
+   "group": "Sweeps",
+   "meaning": "The time an on-chain transfer needs before it cannot be reversed. Cash from an on-chain fund is usable only after it.",
+   "term": "Finality lag"
+  },
+  {
+   "group": "Rails",
+   "meaning": "The largest single payment an instant rail takes (USD 10 million on RTP and FedNow in the simulator's data). A larger payment waits for a rail that can carry it; it is never split to fit.",
+   "term": "Instant rail cap"
   }
  ],
  "engine_version": "0.1.0",

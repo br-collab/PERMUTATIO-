@@ -1,0 +1,17 @@
+flowchart TD
+  F["Friday 09:00 New York: plan the weekend<br/>cash in the account, funds held, payments due"] --> R{"For each payment:<br/>is a named rail open at the due hour<br/>and able to carry the whole amount?"}
+  R -- yes --> OK["Leaves on time<br/>(RTP or FedNow, always open, capped)"]
+  R -- "no: over the instant cap, or Fedwire closed" --> P["Earliest hour a rail can carry it<br/>e.g. Fedwire opens 21:00 Sunday for Monday value<br/>never split to fit a cap"]
+  P --> T["Proposed new time:<br/>needs the treasurer and the payee"]
+  OK --> N["Need, hour by hour:<br/>business days from the hourly model's 99% low path,<br/>closed days a declared allowance, plus payments"]
+  T --> N
+  N --> W{"Which money is usable when?"}
+  W --> A["The account: now"]
+  W --> C["On-chain fund: any hour,<br/>after its finality lag,<br/>if the agreement allows it (B28)"]
+  W --> B["Tokenized government fund:<br/>business days only,<br/>after Friday 17:00 not until Monday 15:00"]
+  A --> G{"Gap before Monday 15:00?"}
+  C --> G
+  B --> G
+  G -- "yes, before Friday's cut-off" --> M["Redeem from the business-day fund Friday,<br/>park in the on-chain fund (keeps earning),<br/>redeem just in time over the weekend"]
+  G -- "yes, after the cut-off" --> X["Gap to the treasurer:<br/>facility with credit approval, or new payment times"]
+  M --> Q["Every instruction needs the treasurer's approval"]

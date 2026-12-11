@@ -960,6 +960,76 @@ def run_intraday() -> dict[str, object]:
     return {"healthy": healthy}
 
 
+def run_weekend() -> dict[str, object]:
+    """ORDER PERMUTATIO-14 narrated: Orvane's dollar account across a weekend, planned on
+    Friday morning: which money is usable when, and what must move before Friday's cut-off."""
+    from datetime import datetime
+
+    from permutatio import weekend
+
+    say = print
+    case = weekend.WeekendCase.load()
+    p = weekend.plan(case)
+    say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: Orvane's dollar account across a weekend\n")
+    say(
+        f"1. Planned {case.plan_at:%a %d %b %H:%M} New York, for {case.start:%a %H:%M} to "
+        f"{case.end:%a %H:%M}. Opening cash {case.opening:,.0f}."
+    )
+    for fid, amt in case.holdings.items():
+        say(f"   Held in {fid}: {amt:,.0f}")
+    say(
+        f"   If nothing moves on Friday, money in {case.source_fund} is next usable "
+        f"{p.locked_until:%a %H:%M}: it has a token class but deals only on business days."
+    )
+    say("\n2. The payments, and the rail each can use")
+    for sc in p.scheduled:
+        o = sc.obligation
+        mark = "on time" if sc.on_time else "PROPOSED NEW TIME, needs the treasurer and the payee"
+        say(
+            f"   {o.id} {o.amount:>13,.0f} due {o.due:%a %H:%M}: "
+            f"{sc.rail or 'no rail'} at {sc.at:%a %H:%M}, {mark}"
+        )
+        if not sc.on_time:
+            say(f"      {sc.reason}")
+    say(
+        f"\n3. Without a plan the account reaches {p.lowest_without:,.0f}. The weekend needs "
+        f"{p.gap:,.0f} beyond the account and the on-chain fund before {p.locked_until:%a %H:%M}."
+    )
+    say(f"   Park it in {p.park}: {p.park_why}. Status {p.status}.")
+    say("   Instructions (each needs the treasurer's approval):")
+    for i in p.instructions:
+        lands = f", usable {i.lands:%a %H:%M}" if i.lands else ""
+        say(f"   {i.at:%a %H:%M} {i.action:<9} {i.fund or '':<15} {i.amount:>13,.0f}{lands}")
+    say(f"   With the plan the lowest point is {p.lowest_with:,.0f}.")
+    c = p.costs
+    say(
+        f"\n4. Cost of waiting money over the weekend: in the account {c['park_in_account']:,} "
+        f"of fund yield forgone; in the on-chain fund {c['park_in_onchain_fund']:,}; on the "
+        f"facility {c['facility_if_approved']:,}, and only with a credit approval."
+    )
+    late = weekend.plan(
+        weekend.with_plan_at(
+            case,
+            datetime.combine(
+                case.plan_at.date(), datetime.strptime("18:00", "%H:%M").time(), case.plan_at.tzinfo
+            ),
+        )
+    )
+    say(
+        f"\n5. The same weekend planned at Friday 18:00, after the cut-off: status {late.status}, "
+        f"lowest point {late.lowest_with:,.0f}. The treasurer decides: a facility with credit "
+        "approval, or new payment times. The plan does neither by itself."
+    )
+    healthy = (
+        p.status == "COVERED"
+        and p.lowest_with >= 0
+        and late.status == "GAP_UNCOVERED"
+        and any(not sc.on_time for sc in p.scheduled)
+    )
+    say(f"\n{SIMULATOR_MARKER}")
+    return {"healthy": healthy}
+
+
 def run_recon() -> dict[str, object]:
     """ORDER PERMUTATIO-13 narrated: every account reconciled entry by entry, each against its
     own outside record and owned by its own person."""
@@ -1215,10 +1285,13 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("fx-forecast", help="FX forecasts with intervals, model risk, payroll chain")
     sub.add_parser("cash-day", help="daily cash forecast, sweep buffer, and reconciliation")
     sub.add_parser("intraday", help="the operating account hour by hour")
+    sub.add_parser("weekend", help="the operating account across a weekend")
     sub.add_parser("recon", help="every account reconciled entry by entry")
     args = parser.parse_args(argv)
     if args.command == "fx":
         return 0 if run_fx()["healthy"] else 1
+    if args.command == "weekend":
+        return 0 if run_weekend()["healthy"] else 1
     if args.command == "intraday":
         return 0 if run_intraday()["healthy"] else 1
     if args.command == "recon":
