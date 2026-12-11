@@ -13,6 +13,7 @@ One folder per build order, so every test traces back to the order that required
 | `order_4/` | PERMUTATIO-4, the sweep engine | Investment with evidence; forecast gates; two-person authority and agent changes; fund eligibility by segment, election and limits; redemption timing; pending redemptions are not cash; a 200-example property test | Passing |
 | `order_5/` | PERMUTATIO-5, the release engine and the agent boundary | Approval bound to the exact order; people not accounts; agents without authority; mandates at the commit point; screening coverage; disclosure by audience; halt; crash at the commit point; a 150-example property test | Passing |
 | `order_6/` | PERMUTATIO-6, the correspondent platform | Approval by senior management; no shell banks; nested banks; payable-through; RMA; transparency; daylight overdraft; periodic review; disabled legs; nostro reconciliation | Passing |
+| `order_otel/` | PERMUTATIO-OTEL, tracing prototype | Tracing is off unless a test turns it on. With it on, the books match a run with it off, and one payment produces the span tree in the order. Not a control. | Prototype, for review |
 | `reference/` | Reference data | Every operating window traces to a sourced, policy or labelled row in RAIL-HOURS, with matching cut-offs | Passing |
 | `fixtures/messages/` | PERMUTATIO-1 | Synthetic ISO 20022 sample messages | Generated on demand by `uv run permutatio demo --out` |
 

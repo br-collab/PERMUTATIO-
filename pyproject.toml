@@ -15,6 +15,13 @@ dependencies = [
 [project.scripts]
 permutatio = "permutatio.cli:main"
 
+[project.optional-dependencies]
+otel = [
+    "opentelemetry-api>=1.46.1",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.1",
+    "opentelemetry-sdk>=1.46.1",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8.0",
@@ -22,6 +29,9 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "types-lxml>=2026.2.16",
+    "opentelemetry-api>=1.46.1",
+    "opentelemetry-sdk>=1.46.1",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.1",
 ]
 
 [build-system]
