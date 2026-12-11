@@ -1100,16 +1100,16 @@ def run_escrow() -> dict[str, object]:
     except escrow.EscrowError as exc:
         checks.append(f"before attestation: refused ({exc})")
     try:
-        b.attest("orvane.moreau", t.id, t.condition_id, "sha256:" + "c" * 16, day45)
+        b.attest("orvane.moreau", t.id, t.condition_id, "sha256:" + "c" * 64, day45)
     except AuthorityError as exc:
         checks.append(f"the payer attests its own condition: refused ({exc})")
     try:
-        b.attest("harbor.title", t.id, "SIM-COND-OTHER", "sha256:" + "c" * 16, day45)
+        b.attest("harbor.title", t.id, "SIM-COND-OTHER", "sha256:" + "c" * 64, day45)
     except escrow.EscrowError as exc:
         checks.append(f"the wrong condition: refused ({exc})")
     for c in checks:
         say(f"   {c}")
-    b.attest("harbor.title", t.id, t.condition_id, "sha256:" + "d" * 16, day45)
+    b.attest("harbor.title", t.id, t.condition_id, "sha256:" + "d" * 64, day45)
     out = b.release("bank.escrow", t.id, day45)
     say(
         f"   Attested and released on {day45:%a %d %b}, a weekend day: {out.principal:,.0f} to "
@@ -1127,7 +1127,7 @@ def run_escrow() -> dict[str, object]:
     )
     b2 = book()
     b2.open("orvane.moreau", t, t.opens)
-    b2.attest("harbor.title", t.id, t.condition_id, "sha256:" + "e" * 16, day45)
+    b2.attest("harbor.title", t.id, t.condition_id, "sha256:" + "e" * 64, day45)
     b2.watchlist = listed
     blocked = b2.release("bank.escrow", t.id, day45)
     rec = b2.decisions.records()[0]

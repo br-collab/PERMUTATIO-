@@ -26,6 +26,7 @@ SIMULATOR, NO REAL MONEY, NOT A BANK.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -320,56 +321,73 @@ class EscrowBook:
     def open(self, actor: str, t: HoldTerms, now: datetime) -> None:
         """The payer's treasurer funds the hold. Both parties are screened first; an uninsured
         amount above the client's own limit needs that treasurer's acknowledgement."""
-        person = self.directory.require(actor, "stage")
-        if not self.directory.entitled(person, t.payer.party):
-            raise AuthorityError(f"{actor} cannot commit funds for {t.payer.party}")
-        if self._events(t.id):
-            raise EscrowError(f"hold {t.id} already exists")
-        basis(t.day_count)
-        if t.interest_to not in ("PAYER", "PAYEE"):
-            raise EscrowError("the agreement must name who receives the interest")
-        if not now < t.expires:
-            raise EscrowError("the hold expires before it opens")
-        hits = self._hits(t)
-        if hits:
-            raise EscrowError("refused at opening: " + "; ".join(hits))
-        _insured, uninsured = insurance(t.amount, self.insurance_limit)
-        if uninsured > t.client_uninsured_limit and t.client_ack_by != actor:
-            raise EscrowError(
-                f"{uninsured:,.2f} would be uninsured, above the client's own limit of "
-                f"{t.client_uninsured_limit:,.2f}; the client treasurer must acknowledge it"
-            )
-        self._append(t.id, "HELD", now, terms=t.payload(), by=person)
+        with self.store.transaction():
+            person = self.directory.require(actor, "stage")
+            if not self.directory.entitled(person, t.payer.party):
+                raise AuthorityError(f"{actor} cannot commit funds for {t.payer.party}")
+            if self._events(t.id):
+                raise EscrowError(f"hold {t.id} already exists")
+            officer = self.directory.person(t.escrow_officer)
+            if not officer or self.directory.names.get(officer, {}).get("org") != "Talvane Bank":
+                raise AuthorityError("a registered bank escrow officer is required")
+            if self.directory.person(t.attestor) is None:
+                raise AuthorityError("a registered attestor is required")
+            if not t.amount.is_finite() or t.amount <= 0:
+                raise EscrowError("the hold amount must be positive and finite")
+            basis(t.day_count)
+            if t.interest_to not in ("PAYER", "PAYEE"):
+                raise EscrowError("the agreement must name who receives the interest")
+            if not now < t.expires:
+                raise EscrowError("the hold expires before it opens")
+            hits = self._hits(t)
+            if hits:
+                raise EscrowError("refused at opening: " + "; ".join(hits))
+            _insured, uninsured = insurance(t.amount, self.insurance_limit)
+            if uninsured > t.client_uninsured_limit and t.client_ack_by != actor:
+                raise EscrowError(
+                    f"{uninsured:,.2f} would be uninsured, above the client's own limit of "
+                    f"{t.client_uninsured_limit:,.2f}; the client treasurer must acknowledge it"
+                )
+            self._append(t.id, "HELD", now, terms=t.payload(), by=person)
 
     def attest(
         self, actor: str, hold_id: str, condition_id: str, evidence_digest: str, now: datetime
     ) -> None:
-        st = self.state(hold_id)
-        t = st.terms
-        if actor != t.attestor:
-            raise AuthorityError(f"only {t.attestor} may attest {t.condition_id}")
-        if condition_id != t.condition_id:
-            raise EscrowError(f"attestation is for {condition_id}, the hold needs {t.condition_id}")
-        if not evidence_digest.startswith("sha256:") or len(evidence_digest) < 15:
-            raise EscrowError("an attestation needs an evidence digest")
-        if st.status != "HELD":
-            raise EscrowError(f"hold is {st.status}")
-        if not st.funded_at <= now <= t.expires:
-            raise EscrowError("attestation outside the hold's life")
-        self._append(
-            hold_id, "ATTESTED", now, by=actor, condition_id=condition_id, evidence=evidence_digest
-        )
+        with self.store.transaction():
+            st = self.state(hold_id)
+            t = st.terms
+            if actor != t.attestor:
+                raise AuthorityError(f"only {t.attestor} may attest {t.condition_id}")
+            if condition_id != t.condition_id:
+                raise EscrowError(
+                    f"attestation is for {condition_id}, the hold needs {t.condition_id}"
+                )
+            if re.fullmatch(r"sha256:[0-9a-fA-F]{64}", evidence_digest) is None:
+                raise EscrowError("an attestation needs an evidence digest")
+            if st.status != "HELD":
+                raise EscrowError(f"hold is {st.status}")
+            if not st.funded_at <= now <= t.expires:
+                raise EscrowError("attestation outside the hold's life")
+            self._append(
+                hold_id,
+                "ATTESTED",
+                now,
+                by=actor,
+                condition_id=condition_id,
+                evidence=evidence_digest,
+            )
 
     def dispute(self, actor: str, hold_id: str, reason: str, now: datetime) -> None:
-        st = self.state(hold_id)
-        person = self.directory.require(actor, "recommend")
-        t = st.terms
-        allowed = {self.directory.person(t.escrow_officer)}
-        if not (self.directory.entitled(person, t.payer.party) or person in allowed):
-            raise AuthorityError(f"{actor} cannot dispute hold {hold_id}")
-        if st.status != "HELD":
-            raise EscrowError(f"hold is {st.status}")
-        self._append(hold_id, "DISPUTED", now, by=person, reason=reason)
+        with self.store.transaction():
+            st = self.state(hold_id)
+            person = self.directory.require(actor, "recommend")
+            t = st.terms
+            allowed = {self.directory.person(t.escrow_officer)}
+            if not (self.directory.entitled(person, t.payer.party) or person in allowed):
+                raise AuthorityError(f"{actor} cannot dispute hold {hold_id}")
+            if st.status != "HELD":
+                raise EscrowError(f"hold is {st.status}")
+            self._append(hold_id, "DISPUTED", now, by=person, reason=reason)
 
     def _two_people(self, first: str, second: str, t: HoldTerms) -> tuple[str, str]:
         a = self.directory.require(first, "approve")
@@ -383,80 +401,91 @@ class EscrowBook:
         own = self.directory.entitled(b, t.payer.party)
         if own and "*" not in self.directory.approve_for.get(b, frozenset()):
             raise AuthorityError("the second approver cannot be the payer's own person")
+        if self.directory.names.get(b, {}).get("org") != "Talvane Bank":
+            raise AuthorityError("the second approver must be a registered bank person")
         return a, b
 
     def resolve(
         self, first: str, second: str, hold_id: str, outcome: str, note: str, now: datetime
     ) -> Outcome | None:
-        st = self.state(hold_id)
-        if st.status != "DISPUTED":
-            raise EscrowError("only a disputed hold is resolved")
-        a, b = self._two_people(first, second, st.terms)
-        self._append(hold_id, "RESUMED", now, by=[a, b], outcome=outcome, note=note)
-        if outcome == "RESUME":
-            return None
-        if outcome == "RELEASE":
-            return self.release(first, hold_id, now, override=(second, f"dispute resolved: {note}"))
-        if outcome == "REFUND":
-            return self._refund(hold_id, now, f"dispute resolved: {note}")
-        raise EscrowError(f"unknown outcome {outcome}")
+        with self.store.transaction():
+            st = self.state(hold_id)
+            if st.status != "DISPUTED":
+                raise EscrowError("only a disputed hold is resolved")
+            a, b = self._two_people(first, second, st.terms)
+            self._append(hold_id, "RESUMED", now, by=[a, b], outcome=outcome, note=note)
+            if outcome == "RESUME":
+                return None
+            if outcome == "RELEASE":
+                return self.release(
+                    first, hold_id, now, override=(second, f"dispute resolved: {note}")
+                )
+            if outcome == "REFUND":
+                return self._refund(hold_id, now, f"dispute resolved: {note}")
+            raise EscrowError(f"unknown outcome {outcome}")
 
     def release(
         self, actor: str, hold_id: str, now: datetime, override: tuple[str, str] | None = None
     ) -> Outcome:
         """The single commit point for paying the held money to the payee."""
-        st = self.state(hold_id)
-        t = st.terms
-        if st.status != "HELD":
-            raise EscrowError(f"hold is {st.status}; it cannot be released")
-        if now > t.expires:
-            raise EscrowError("the hold has expired; it can only be refunded")
-        if st.attested is None:
-            if override is None:
-                raise EscrowError(f"{t.condition_id} has not been attested by {t.attestor}")
-            second, reason = override
-            if not reason.strip():
-                raise EscrowError("an override needs a reason")
-            self._two_people(actor, second, t)
-        else:
-            self.directory.require(actor, "recommend")
-        hits = self._hits(t)
-        if hits:
-            return self._block(t, hits, now, "release")
-        accrued = interest(t.amount, t.rate, st.funded_at, now, t.day_count)
-        to = t.payee.party if t.interest_to == "PAYEE" else t.payer.party
-        self._append(
-            hold_id,
-            "RELEASED",
-            now,
-            by=actor,
-            principal=str(t.amount),
-            principal_to=t.payee.party,
-            interest=str(accrued),
-            interest_to=to,
-            override=override is not None,
-            rail="ON_US_TOKEN",
-        )
-        return Outcome(
-            "RELEASED",
-            t.payee.party,
-            t.amount,
-            accrued,
-            to,
-            "attested" if override is None else "two-person override",
-        )
+        with self.store.transaction():
+            st = self.state(hold_id)
+            t = st.terms
+            if st.status != "HELD":
+                raise EscrowError(f"hold is {st.status}; it cannot be released")
+            if now > t.expires:
+                raise EscrowError("the hold has expired; it can only be refunded")
+            if st.attested is None:
+                if override is None:
+                    raise EscrowError(f"{t.condition_id} has not been attested by {t.attestor}")
+                second, reason = override
+                if not reason.strip():
+                    raise EscrowError("an override needs a reason")
+                self._two_people(actor, second, t)
+            else:
+                self.directory.require(actor, "recommend")
+            hits = self._hits(t)
+            if hits:
+                return self._block(t, hits, now, "release")
+            accrued = interest(t.amount, t.rate, st.funded_at, now, t.day_count)
+            to = t.payee.party if t.interest_to == "PAYEE" else t.payer.party
+            self._append(
+                hold_id,
+                "RELEASED",
+                now,
+                by=actor,
+                principal=str(t.amount),
+                principal_to=t.payee.party,
+                interest=str(accrued),
+                interest_to=to,
+                override=override is not None,
+                rail="ON_US_TOKEN",
+            )
+            return Outcome(
+                "RELEASED",
+                t.payee.party,
+                t.amount,
+                accrued,
+                to,
+                "attested" if override is None else "two-person override",
+            )
 
     def refund(self, actor: str, hold_id: str, now: datetime) -> Outcome:
         """After expiry without release, the escrow officer returns the money to the payer."""
-        st = self.state(hold_id)
-        t = st.terms
-        if self.directory.person(actor) != self.directory.person(t.escrow_officer):
-            raise AuthorityError("only the escrow officer refunds an expired hold")
-        if st.status != "HELD":
-            raise EscrowError(f"hold is {st.status}")
-        if now <= t.expires:
-            raise EscrowError("the hold has not expired; a refund before expiry needs a dispute")
-        return self._refund(hold_id, now, "expired without attestation")
+        with self.store.transaction():
+            st = self.state(hold_id)
+            t = st.terms
+            if not self.directory.person(actor) or (
+                self.directory.person(actor) != self.directory.person(t.escrow_officer)
+            ):
+                raise AuthorityError("only the escrow officer refunds an expired hold")
+            if st.status != "HELD":
+                raise EscrowError(f"hold is {st.status}")
+            if now <= t.expires:
+                raise EscrowError(
+                    "the hold has not expired; a refund before expiry needs a dispute"
+                )
+            return self._refund(hold_id, now, "expired without attestation")
 
     def _refund(self, hold_id: str, now: datetime, why: str) -> Outcome:
         t = self.state(hold_id).terms

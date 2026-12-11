@@ -19,7 +19,7 @@ from permutatio.screening import Entry, Watchlist
 CASE = E.EscrowCase.load()
 T = CASE.terms
 DAY45 = T.opens + timedelta(days=45)
-EVIDENCE = "sha256:" + "f" * 16
+EVIDENCE = "sha256:" + "f" * 64
 
 
 def book(wl: Watchlist | None = None) -> E.EscrowBook:
@@ -220,3 +220,21 @@ def test_e16_a_finished_or_blocked_hold_takes_no_further_action() -> None:
         held.refund("bank.escrow", T.id, T.expires + timedelta(days=1))
     with pytest.raises(E.EscrowError, match="BLOCKED"):
         held.dispute("orvane.moreau", T.id, "unblock it", later)
+
+
+def test_failed_resolution_preserves_dispute() -> None:
+    b = opened()
+    b.dispute("bank.escrow", T.id, "review", DAY45)
+    for outcome, when in [("INVALID", DAY45), ("RELEASE", T.expires + timedelta(days=1))]:
+        with pytest.raises(E.EscrowError):
+            b.resolve("bank.escrow", "head.c", T.id, outcome, "reviewed", when)
+        assert b.state(T.id).status == "DISPUTED"
+
+
+def test_override_requires_bank_checker_and_complete_evidence_digest() -> None:
+    b = opened()
+    with pytest.raises(AuthorityError):
+        b.release("bank.escrow", T.id, DAY45, override=("harbor.title", "reviewed"))
+    with pytest.raises(E.EscrowError):
+        b.attest("harbor.title", T.id, T.condition_id, "sha256:" + "z" * 64, DAY45)
+    assert b.state(T.id).attested is None
