@@ -238,3 +238,16 @@ def test_override_requires_bank_checker_and_complete_evidence_digest() -> None:
     with pytest.raises(E.EscrowError):
         b.attest("harbor.title", T.id, T.condition_id, "sha256:" + "z" * 64, DAY45)
     assert b.state(T.id).attested is None
+
+
+def test_named_officer_releases_and_only_the_payer_can_fund() -> None:
+    with pytest.raises(AuthorityError):
+        book().open("head.c", replace(T, client_ack_by="head.c"), T.opens)
+    b = opened()
+    b.attest("harbor.title", T.id, T.condition_id, EVIDENCE, DAY45)
+    with pytest.raises(AuthorityError):
+        b.release("orvane.moreau", T.id, DAY45)
+    b.release("bank.escrow", T.id, DAY45, override=("head.c", "reviewed"))
+    record = b.store.events("ESCROW")[-1].payload
+    assert record["checker"] == b.directory.person("head.c")
+    assert record["override_reason"] == "reviewed"

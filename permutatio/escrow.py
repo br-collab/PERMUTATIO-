@@ -323,12 +323,13 @@ class EscrowBook:
         amount above the client's own limit needs that treasurer's acknowledgement."""
         with self.store.transaction():
             person = self.directory.require(actor, "stage")
-            if not self.directory.entitled(person, t.payer.party):
+            if t.payer.party not in self.directory.approve_for.get(person, frozenset()):
                 raise AuthorityError(f"{actor} cannot commit funds for {t.payer.party}")
             if self._events(t.id):
                 raise EscrowError(f"hold {t.id} already exists")
             officer = self.directory.person(t.escrow_officer)
-            if not officer or self.directory.names.get(officer, {}).get("org") != "Talvane Bank":
+            profile = self.directory.names.get(officer or "", {})
+            if profile.get("org") != "Talvane Bank" or profile.get("role") != "Escrow officer":
                 raise AuthorityError("a registered bank escrow officer is required")
             if self.directory.person(t.attestor) is None:
                 raise AuthorityError("a registered attestor is required")
@@ -435,15 +436,18 @@ class EscrowBook:
                 raise EscrowError(f"hold is {st.status}; it cannot be released")
             if now > t.expires:
                 raise EscrowError("the hold has expired; it can only be refunded")
-            if st.attested is None:
-                if override is None:
-                    raise EscrowError(f"{t.condition_id} has not been attested by {t.attestor}")
+            officer = self.directory.require(actor, "approve")
+            if officer != self.directory.person(t.escrow_officer):
+                raise AuthorityError("only the named escrow officer releases the hold")
+            audit: dict[str, Any] = {}
+            if override is not None:
                 second, reason = override
                 if not reason.strip():
                     raise EscrowError("an override needs a reason")
-                self._two_people(actor, second, t)
-            else:
-                self.directory.require(actor, "recommend")
+                _, checker = self._two_people(actor, second, t)
+                audit = {"checker": checker, "override_reason": reason}
+            elif st.attested is None:
+                raise EscrowError(f"{t.condition_id} has not been attested by {t.attestor}")
             hits = self._hits(t)
             if hits:
                 return self._block(t, hits, now, "release")
@@ -460,6 +464,7 @@ class EscrowBook:
                 interest_to=to,
                 override=override is not None,
                 rail="ON_US_TOKEN",
+                **audit,
             )
             return Outcome(
                 "RELEASED",
