@@ -35,7 +35,7 @@ jobs:
               ident = f"acct{i:02}"
               history.append(pd.DataFrame(dict(item_id=ident, timestamp=dates[:-1], target=past)))
               if add:
-                  st = Statement("At <marker_0>, an upward jump of 75000 lasting one step.", "jump", episodes=((0,0),))
+                  st = Statement("A one-off positive shock, at the first step of the forecast window, a one-step impulse, with a peak height around 75000.", "jump", episodes=((0,0),))
                   items[ident] = ItemTranslation(dates[-2], (st,))
               hist.append(np.quantile(past[-7::-7],[.5,.9]))
               truth.append(ordinary[-1]+add)
@@ -50,5 +50,7 @@ jobs:
           p = Chronos3Pipeline.from_pretrained("amazon/chronos-3-small",revision="807c03969daac1d7048aa2af2b7dadcee11d4747",device_map="cpu",dtype=torch.float32)
           for name,txt in [("chronos",None),("chronos+notice",ForecastTexts("D",1,1,items))]:
               out=p.predict_df(df,prediction_length=1,quantile_levels=[.5,.9],text=txt,cross_learning=False).sort_values("item_id")
-              score(name,out[["0.5","0.9"]].to_numpy())
+              pred = out[["0.5","0.9"]].to_numpy()
+              score(name,pred)
+              if txt is None: score("chronos+booked",pred+notice[:,None])
           PY
