@@ -43,6 +43,7 @@ jobs:
           df = pd.concat(history)
           truth, hist, notice = map(np.array,(truth,hist,notice))
           def score(name,p):
+              p = np.asarray(p, dtype=float)
               miss = np.maximum(truth-p[:,1],0)
               print("RESULT",name,json.dumps(dict(mae=round(np.mean(abs(truth-p[:,0])),2), coverage=round(np.mean(truth<=p[:,1]),4), misses=int(sum(miss>0)), shortfall=round(sum(miss),2), mean_buffer=round(np.mean(p[:,1]),2))),flush=True)
           score("calendar",hist)
