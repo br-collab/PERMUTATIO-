@@ -1,0 +1,98 @@
+name: Uncertain treasury cash flows
+on:
+  push:
+    branches: [research/chronos3-uncertain-flows]
+permissions: {}
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install chronos-forecasting==3.0.0
+      - run: |
+          python - <<'PY'
+          import numpy as np
+          import pandas as pd
+          import torch
+          from chronos import Chronos3Pipeline
+          from chronos.chronos3.text.translation import ForecastTexts, ItemTranslation, Statement
+          torch.set_num_threads(2)
+          rng=np.random.default_rng(4811)
+          days=3
+          groups=["exact","timing","amount","both"]
+          frames=[]; notes={}; histories=[]; distributions=[]; truths=[]; booked=[]
+          for g,group in enumerate(groups):
+              for k in range(48):
+                  ident=f"{g}-{k:02}"
+                  dates=pd.date_range("2026-01-01",periods=171)+pd.Timedelta(days=k)
+                  flow=(48000+30000*(dates.weekday==4)-30000*(dates.weekday>=5)
+                        +rng.normal(0,5000,len(dates)))
+                  past=flow[:168]
+                  frames.append(pd.DataFrame(dict(item_id=ident,timestamp=dates[:168],target=past)))
+                  histories.append(np.array([past[d::7] for d in range(days)]))
+                  # All accounts have an independently booked 20k payment on day 2.
+                  book=np.array([0.,20000.,0.])
+                  dates_possible=[0,2] if group in ("timing","both") else [0]
+                  sizes=[40000.,110000.] if group in ("amount","both") else [75000.]
+                  alternatives=[]
+                  for t in dates_possible:
+                      for s in sizes:
+                          v=np.zeros(days); v[t]=s; alternatives.append(v)
+                  actual=alternatives[rng.integers(len(alternatives))]
+                  truths.append(flow[168:]+book+actual)
+                  if group=="exact":
+                      book=book+actual
+                      alternatives=[np.zeros(days)]
+                  booked.append(book)
+                  distributions.append(alternatives)
+          df=pd.concat(frames,ignore_index=True)
+          truth=np.array(truths); book=np.array(booked)
+          hist=np.array(histories)
+          p=Chronos3Pipeline.from_pretrained("amazon/chronos-3-small",revision="807c03969daac1d7048aa2af2b7dadcee11d4747",device_map="cpu",dtype=torch.float32)
+          levels=np.arange(1,100)/100
+          out=p.predict_df(df,prediction_length=days,quantile_levels=levels.tolist(),cross_learning=False,batch_size=32).sort_values(["item_id","timestamp"])
+          model=out[[str(q) for q in levels]].to_numpy().reshape(-1,days,len(levels))
+          def score(method,pred):
+              for i,g in enumerate(groups):
+                  sl=slice(i*48,(i+1)*48)
+                  med,hi=pred[sl,: ,0],pred[sl,:,1]; y=truth[sl]
+                  miss=np.maximum(y-hi,0)
+                  print("SCORE",g,method,*(round(float(x),2) for x in (np.mean(abs(y-med)),hi.mean(),(y>hi).sum(),miss.sum(),np.mean(np.maximum(.9*(y-hi),-.1*(y-hi))))),flush=True)
+          for name,samples in [("weekday",hist),("chronos",model)]:
+              for aware in [False,True]:
+                  result=[]
+                  for i,base in enumerate(samples):
+                      paths=distributions[i] if aware else [np.zeros(days)]
+                      merged=np.concatenate([base+book[i,:,None]+v[:,None] for v in paths],axis=1)
+                      result.append(np.quantile(merged,[.5,.9],axis=1).T)
+                  score(name+("-notice" if aware else "-booked"),np.array(result))
+          # Conditional text scenario forecasting. Forecast each possible event separately,
+          # then mix according to the same notice probabilities as the numeric challengers.
+          parts=[]
+          for dt,amt in [(0,40000),(0,75000),(0,110000),(2,40000),(2,75000),(2,110000)]:
+              take=[]; items={}
+              for i,frame in enumerate(frames):
+                  v=np.zeros(days); v[dt]=amt
+                  if i<48 or not any(np.array_equal(x,v) for x in distributions[i]): continue
+                  ident=frame.item_id.iloc[0]; take.append(frame)
+                  sent=f"A one-off positive shock, at {dt} steps into the forecast window, a one-step impulse, with a peak height around {amt}."
+                  items[ident]=ItemTranslation(frame.timestamp.iloc[-1],(Statement(sent,"jump",episodes=((dt,dt),)),))
+              if not take: continue
+              pred=p.predict_df(pd.concat(take),prediction_length=days,quantile_levels=levels.tolist(),cross_learning=False,batch_size=16,text=ForecastTexts("D",days,1,items))
+              parts.append(pred)
+          combined=pd.concat(parts)
+          result=[]
+          for i,frame in enumerate(frames):
+              ident=frame.item_id.iloc[0]
+              if i<48: samples=model[i]
+              else:
+                  subset=combined[combined.item_id==ident]
+                  samples=np.array([f[[str(q) for q in levels]].to_numpy().ravel() for _,f in subset.groupby("timestamp",sort=True)])
+              result.append(np.quantile(samples+book[i,:,None],[.5,.9],axis=1).T)
+          score("chronos-text-mixture",np.array(result))
+          PY
