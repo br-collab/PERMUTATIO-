@@ -244,6 +244,8 @@ def weekend_fund_problem(case: WeekendCase, funds: Any) -> str | None:
     why = fund_check(fund, agreement, case.weekend_fund)
     if why is not None:
         return why
+    if fund.terms_basis == "PROSPECTUS" and not (fund.terms_source or "").strip():
+        return "the weekend fund has no prospectus source for its redemption terms"
     if fund.terms_basis != "PROSPECTUS" and not case.allow_hypothetical:
         basis = (fund.terms_basis or "UNSOURCED").lower()
         return (

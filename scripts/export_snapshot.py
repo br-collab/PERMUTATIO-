@@ -633,7 +633,7 @@ def escrow_block() -> dict[str, Any]:
     case = escrow.EscrowCase.load()
     t = case.terms
     day45 = t.opens + timedelta(days=45)
-    ev = "sha256:" + "0" * 16
+    ev = "sha256:" + "0" * 64
 
     def book() -> escrow.EscrowBook:
         return escrow.EscrowBook(

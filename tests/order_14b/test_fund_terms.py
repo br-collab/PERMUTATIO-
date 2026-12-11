@@ -41,6 +41,8 @@ def test_t3_unsourced_terms_are_treated_like_hypothetical_ones() -> None:
     funds = FUNDS.with_terms(CASE.weekend_fund, terms_basis=None, terms_source=None)
     p = W.plan(CASE, SHAPE, funds=funds)
     assert p.park == "account" and "unsourced" in p.park_why
+    missing = FUNDS.with_terms(CASE.weekend_fund, terms_basis="PROSPECTUS", terms_source=" ")
+    assert W.plan(CASE, SHAPE, funds=missing).park == "account"
     ok = FUNDS.with_terms(CASE.weekend_fund, terms_basis="PROSPECTUS")
     assert W.plan(CASE, SHAPE, funds=ok).park == CASE.weekend_fund
 
@@ -72,3 +74,12 @@ def test_t6_the_hourly_model_changed_so_its_version_and_fingerprint_changed() ->
     assert rec["version"] == "1.1.0"
     assert rec["spec_digest"] == intraday.intraday_digest()
     assert "18:00" in intraday.INTRADAY_SPEC["redemption"]
+
+
+def test_invalid_dealing_terms_do_not_produce_a_settlement_date() -> None:
+    from permutatio.sweeps import dealing_settlement
+
+    fund = FUNDS.funds[CASE.source_fund]
+    for invalid in [replace(fund, settlement_days=-1), replace(fund, dealing_window="UNKNOWN")]:
+        day, reason = dealing_settlement(invalid, Clock(), at("2027-03-05T09:00"))
+        assert day is None and reason
