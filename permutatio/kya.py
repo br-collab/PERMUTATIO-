@@ -3,13 +3,28 @@
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from .orchestration_demo import Case
-
 from hashlib import sha256
 from secrets import compare_digest, token_urlsafe
+from typing import Protocol
+
+
+class EvidenceValue(Protocol):
+    @property
+    def value(self) -> str: ...
+
+
+class HandoffCase(Protocol):
+    @property
+    def reference(self) -> str: ...
+
+    @property
+    def scope(self) -> str: ...
+
+    @property
+    def client(self) -> str: ...
+
+    @property
+    def evidence(self) -> EvidenceValue: ...
 
 
 @dataclass(frozen=True)
@@ -28,6 +43,9 @@ class Identity:
 class Credential:
     instance: str
     token: str = field(repr=False)
+
+
+HANDOFF_POLICY = "POL-001 v0.12 section 8.8 rule 5"
 
 
 class Refused(PermissionError):
@@ -114,6 +132,7 @@ class Handoff:
         self.audit.append(
             {
                 "assignment": task_id,
+                "policy": HANDOFF_POLICY,
                 "case": item.case,
                 "evidence": item.evidence,
                 "evidence_digest": digest(item.evidence),
@@ -129,11 +148,12 @@ class Handoff:
         )
 
     def assign(
-        self, case: "Case", sender_key: Credential, recipient_key: Credential, task: str
+        self, case: HandoffCase, sender_key: Credential, recipient_key: Credential, task: str
     ) -> str:
         sender = self.registry.authenticate(sender_key)
         recipient = self.registry.authenticate(recipient_key)
         routes = {
+            "quote FX": (("client treasury", case.client), ("FX pricing", self.bank)),
             "observe": (("client treasury", case.client), ("reconciliation", self.bank)),
             "investigate": (("reconciliation", self.bank), ("investigations", self.bank)),
         }

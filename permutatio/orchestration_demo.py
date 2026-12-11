@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from enum import Enum
 
 from . import SIMULATOR_MARKER
-from .kya import Handoff, Identity, Refused, Registry
+from .kya import HANDOFF_POLICY, Handoff, Identity, Refused, Registry
 
 
 class Evidence(Enum):
@@ -33,7 +33,7 @@ class Event:
     agent: str
     action: str
     evidence: str
-    policy: str = "POL-001 v0.12 section 8.3"
+    policy: str = HANDOFF_POLICY
     worker_version: str = "rules-demo-1"
 
 

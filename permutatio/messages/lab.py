@@ -1409,6 +1409,9 @@ class MessageLab:
                 "RELEASE_DECISION",
                 "MANDATE",
                 "MANDATE_REVOKED",
+                "AGENT_PAYMENT_GRANT",
+                "AGENT_PAYMENT_VERIFIED",
+                "AGENT_PAYMENT_REVOKED",
             ):
                 # People's approvals and the engine's commits are recorded facts, copied as is.
                 row = self.store.conn.execute(

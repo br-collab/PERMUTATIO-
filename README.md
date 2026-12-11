@@ -13,6 +13,17 @@ The design principle is **control by design**. Agents will do the work, a determ
 
 **Know Your Agent (KYA).** Open the [revocation case in PRAETORIUM](https://br-collab.github.io/PERMUTATIO-/praetorium.html#kya) to see who requested the investigation, which agent accepted it, and why its completed work went to a human. The example comes from the standalone advisory orchestration simulator. Run `python -m permutatio.orchestration_demo --kya-audit` to generate all four synthetic cases.
 
+**Agent-to-agent foreign exchange negotiation.** Run the signed-payment acceptance case
+with `uv run python -m unittest discover -s tests -p test_signed_payment.py -v`.
+It requires OpenSSH with Ed25519 signing support. Two registered agents negotiate
+indicative USD/EUR terms for a German supplier. Brightwell's agent signs the USD
+75,000 funding instruction with a fresh synthetic key. The tests exercise the
+ordinary human approval and release path, once with the agent mandate active and
+once revoked. The active case sends one simulated USD message. Revocation before
+release produces zero release intents and zero outbound messages, including after
+restart and replay. The euro amount is indicative. This case ends at the USD
+funding leg and does not book a currency trade or settle a euro payment.
+
 ## Why the name
 
 The Romans had a word for moving money without moving coins. As quoted by the Federal Reserve Bank of New York's *Liberty Street Economics*:
