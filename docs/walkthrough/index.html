@@ -85,11 +85,11 @@ blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font
     <div><b>5</b><span>reasons it exists, each traced to a source</span></div>
     <div><b>2</b><span>dashboards: the bank's and the client's</span></div>
     <div><b>6</b><span>workflows, drawn from the code</span></div>
-    <div><b>472</b><span>tests passing on main</span></div>
+    <div><b>489</b><span>tests passing on main</span></div>
     <div><b>5</b><span>separate roles on a single FX trade</span></div>
   </div>
   <nav class="toc" aria-label="Contents">
-    <a href="#why">Why it exists</a><a href="#architecture">Architecture</a><a href="#howto">How to view it</a><a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#fxforecast">FX forecasting</a><a href="#cashday">Daily cash</a><a href="#intraday">Hour by hour</a><a href="#weekend">Weekend</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
+    <a href="#why">Why it exists</a><a href="#architecture">Architecture</a><a href="#howto">How to view it</a><a href="#praetorium">PRAETORIUM, the bank</a><a href="#atrium">ATRIUM, the client</a><a href="#release">Payment release</a><a href="#investigation">Silent payment</a><a href="#sweeps">Sweeps</a><a href="#fx">FX hedging</a><a href="#fxforecast">FX forecasting</a><a href="#cashday">Daily cash</a><a href="#intraday">Hour by hour</a><a href="#weekend">Weekend</a><a href="#escrow">Escrow hold</a><a href="#correspondent">Correspondent gate</a><a href="#decisions">Decision register</a><a href="#duties">Who does what</a>
   </nav>
 </div></header>
 
@@ -135,6 +135,7 @@ blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font
     <figure class="wide"><a class="shot" href="img/p-models.jpg"><img src="img/p-models.jpg" alt="Client models and reconciliation: each model unit's state, the model in use and why, published accuracy" loading="lazy"></a><figcaption><b>Client models and reconciliation.</b> Every client forecasting unit with its state, the model in use and the held-out stress test behind it, published accuracy, and the day's reconciliation breaks with their owner. See <a href="#cashday">daily cash</a>.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-hours.jpg"><img src="img/p-hours.jpg" alt="Orvane's dollar account hour by hour: expected position and 99% low path" loading="lazy"></a><figcaption><b>Hour by hour.</b> The expected position and its 99% low path through the New York day, and what the plan does about the gap. See <a href="#intraday">hour by hour</a>.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-weekend.jpg"><img src="img/p-weekend.jpg" alt="The same account across a weekend: lowest position by day, payments and instructions" loading="lazy"></a><figcaption><b>Across a weekend.</b> The lowest position each day with and without the Friday plan, which rail each payment can use, and the instructions waiting for the treasurer. See <a href="#weekend">the weekend</a>.</figcaption></figure>
+    <figure class="wide"><a class="shot" href="img/p-escrow.jpg"><img src="img/p-escrow.jpg" alt="A conditional hold and the same hold held four ways" loading="lazy"></a><figcaption><b>A conditional hold.</b> The hold, its blocked twin and the comparison with x402-style escrow, a tokenized fund and a traditional escrow account. See <a href="#escrow">the escrow hold</a>.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-recon.jpg"><img src="img/p-recon.jpg" alt="Reconciliation of every account with its match rate, breaks and owner" loading="lazy"></a><figcaption><b>Every account reconciled.</b> Client accounts against Talvane's statement, Talvane's own accounts against the central bank and the correspondent, each break with its owner.</figcaption></figure>
     <figure class="wide"><a class="shot" href="img/p-readiness.jpg"><img src="img/p-readiness.jpg" alt="What this picture cannot see, each gap with an owner" loading="lazy"></a><figcaption><b>Readiness.</b> What the picture cannot see, each gap with a named owner or "no owner assigned yet".</figcaption></figure>
   </div>
@@ -317,6 +318,26 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
     </div>
   </article>
 
+  <article class="flow" id="escrow">
+    <div class="diagram"><a class="shot" href="flows/escrow.png"><img src="flows/escrow.png" alt="The states of a conditional hold" loading="lazy"></a></div>
+    <div>
+      <h3>4f. A conditional hold that keeps earning</h3>
+      <p class="why">A stablecoin held in an x402 escrow earns nothing while it waits. A bank deposit held for a condition can keep earning, but only if the bank adds what a hold needs: one person who confirms the condition, a release that screens everyone again, and a way to stop when something goes wrong.</p>
+      <ol>
+        <li>Orvane holds USD 10 million for a land seller until the deed is recorded. Its treasurer opens the hold; both parties are screened. Only USD 250,000 is insured, so the treasurer acknowledges the USD 9.75 million above her own limit.</li>
+        <li>The release is refused until the named title agent confirms the named condition with evidence. The payer cannot confirm its own condition, and the wrong condition is refused.</li>
+        <li>Released on a Saturday, 45 days in: USD 10 million to the seller, USD 45,000 of interest to Orvane, as the agreement says. On ACT/365 it would be USD 44,383.56.</li>
+        <li>In a second run the seller is designated while the money is held. The release, after attestation, is blocked: nothing moves, nothing is returned, and a decision goes to the sanctions officer with a reporting date.</li>
+        <li>A dispute freezes the hold until two bank people resolve it. Without attestation, only the escrow officer and a second person can override, with a reason, and the override is screened too.</li>
+        <li>The same hold four ways: x402-style escrow earns nothing; a tokenized money market fund earns more than the deposit hold on these rates, but its shares can move in price and it carries no deposit insurance; a traditional escrow account earns less and releases by hand.</li>
+      </ol>
+      <div class="duties"><span class="duty"><b>Client treasurer</b> opens it</span><span class="duty"><b>Title agent</b> confirms the condition</span><span class="duty"><b>Escrow officer</b> releases, refunds, overrides with a second person</span><span class="duty"><b>Sanctions officer</b> decides a blocked hold</span></div>
+      <div class="run">uv run permutatio escrow</div>
+      <details><summary>What the command prints</summary><pre class="run" id="esout">Loading the recorded output…</pre></details>
+      <p class="meta">On screen: PRAETORIUM's Client models panel. Tests: <code>tests/order_15</code> (each of 23 controls disabled in turn was caught). Order: <code>docs/governance/ORDER-PERMUTATIO-15-v0_1.md</code>.</p>
+    </div>
+  </article>
+
   <article class="flow" id="correspondent">
     <div class="diagram"><a class="shot" href="flows/correspondent.png"><img src="flows/correspondent.png" alt="Correspondent banking gate" loading="lazy"></a></div>
     <div>
@@ -385,6 +406,10 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
   fetch("cash-day.txt").then(r => r.ok ? r.text() : Promise.reject(r.status))
     .then(t => { cd.textContent = t; })
     .catch(() => { cd.textContent = "Run: uv run permutatio cash-day"; });
+  const eo = document.getElementById("esout");
+  fetch("escrow.txt").then(r => r.ok ? r.text() : Promise.reject(r.status))
+    .then(t => { eo.textContent = t; })
+    .catch(() => { eo.textContent = "Run: uv run permutatio escrow"; });
   const wo = document.getElementById("wkout");
   fetch("weekend.txt").then(r => r.ok ? r.text() : Promise.reject(r.status))
     .then(t => { wo.textContent = t; })

@@ -1,0 +1,31 @@
+SIMULATOR, NO REAL MONEY, NOT A BANK
+PERMUTATIO 0.1.0: a conditional hold that keeps earning
+
+1. Orvane Industries US holds 10,000,000 for Halden Land Partners until: Deed for parcel SIM-PARCEL-77 recorded in the buyer's name.
+   Attestor harbor.title; interest 3.60% ACT/360 to the payer; expires 30 Apr 2027.
+   Insured 250,000; uninsured 9,750,000, above the client's own limit of 5,000,000, so the client treasurer acknowledges it at opening.
+   Opening without the acknowledgement: refused (9,750,000.00 would be uninsured, above the client's own limit of 5,000,000.00; the client treasurer must acknowledge it)
+   Opened and both parties screened: HELD
+
+2. Release
+   before attestation: refused (SIM-COND-DEED-77 has not been attested by harbor.title)
+   the payer attests its own condition: refused (only harbor.title may attest SIM-COND-DEED-77)
+   the wrong condition: refused (attestation is for SIM-COND-OTHER, the hold needs SIM-COND-DEED-77)
+   Attested and released on Sat 17 Apr, a weekend day: 10,000,000 to SIM-EXT-HALDEN; interest 45,000.00 to SIM-CLI-ORVANE-US.
+   The same interest on ACT/365 would be 44,383.56: the day count is an input.
+
+3. The payee is designated while the money is held
+   Release attempt after attestation: BLOCKED. Nothing moves and nothing is returned.
+   Decision ESC-BLK-0001 to the sanctions officer, report due 30 Apr 2027.
+
+4. The same hold four ways, 45 days, ACT/360
+   x402-style stablecoin escrow                  0.00%        0.00  insured         0
+      Contract terms; no re-screening unless the facilitator adds it. Claim on the issuer's one-for-one reserves; no deposit insurance.
+   Tokenized money market fund held on chain     3.85%   48,125.00  insured         0
+      Cash only on the fund's own settlement terms; share price can move. Fund assets; no deposit insurance.
+   Traditional bank escrow account               2.50%   31,250.00  insured   250,000
+      Escrow agent releases manually, business hours. Bank deposit; insured up to the cap, bank credit above it.
+   Tokenized deposit hold (this order)           3.60%   45,000.00  insured   250,000
+      Programmable release at any hour, after attestation and re-screening. Bank deposit; insured up to the cap, bank credit above it.
+
+SIMULATOR, NO REAL MONEY, NOT A BANK

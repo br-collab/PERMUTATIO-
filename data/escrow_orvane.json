@@ -1,0 +1,36 @@
+{
+  "version": "ESCROW-ORVANE-2026-12-11-A",
+  "note": "SIMULATOR, NO REAL MONEY, NOT A BANK. A synthetic conditional hold for ORDER PERMUTATIO-15. Every party, amount, rate and term is fictional. Deposit insurance is simplified: one depositor of record, one ownership category, no pass-through coverage.",
+  "hold": {
+    "id": "SIM-ESC-0001",
+    "currency": "USD",
+    "amount": "10000000.00",
+    "account": "SIM-DDA-ORVANE-US-USD",
+    "payer": {"party": "SIM-CLI-ORVANE-US", "name": "Orvane Industries US"},
+    "payee": {"party": "SIM-EXT-HALDEN", "name": "Halden Land Partners"},
+    "condition": "Deed for parcel SIM-PARCEL-77 recorded in the buyer's name",
+    "condition_id": "SIM-COND-DEED-77",
+    "attestor": "harbor.title",
+    "escrow_officer": "bank.escrow",
+    "sanctions_officer": "bank.sanctions",
+    "opens": "2027-03-03T10:00:00-05:00",
+    "expires": "2027-04-30T17:00:00-04:00",
+    "rate": "0.0360",
+    "day_count": "ACT/360",
+    "interest_to": "PAYER",
+    "depositor_of_record": "PAYER",
+    "client_uninsured_limit": "5000000.00",
+    "client_ack_by": "orvane.moreau"
+  },
+  "insurance_limit": "250000.00",
+  "compare": {
+    "days": 45,
+    "day_count": "ACT/360",
+    "rows": [
+      {"id": "X402_ESCROW", "label": "x402-style stablecoin escrow", "rate": "0.0000", "insured": false, "release": "Contract terms; no re-screening unless the facilitator adds it", "credit": "Claim on the issuer's one-for-one reserves; no deposit insurance"},
+      {"id": "TOKENIZED_MMF", "label": "Tokenized money market fund held on chain", "rate": "0.0385", "insured": false, "release": "Cash only on the fund's own settlement terms; share price can move", "credit": "Fund assets; no deposit insurance"},
+      {"id": "BANK_ESCROW_ACCOUNT", "label": "Traditional bank escrow account", "rate": "0.0250", "insured": true, "release": "Escrow agent releases manually, business hours", "credit": "Bank deposit; insured up to the cap, bank credit above it"},
+      {"id": "TOKENIZED_DEPOSIT_HOLD", "label": "Tokenized deposit hold (this order)", "rate": "0.0360", "insured": true, "release": "Programmable release at any hour, after attestation and re-screening", "credit": "Bank deposit; insured up to the cap, bank credit above it"}
+    ]
+  }
+}

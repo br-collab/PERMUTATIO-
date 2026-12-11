@@ -582,6 +582,7 @@ def cash_day() -> dict[str, Any]:
         "recon_all": recon_all(),
         "intraday": intraday_block(NOW),
         "weekend": weekend_block(),
+        "escrow": escrow_block(),
     }  # fmt: skip
 
 
@@ -618,6 +619,84 @@ def recon_all() -> dict[str, Any]:
         "day": rs[0].day.day.isoformat(),
         "overall": str(recon.overall_rate(rs)),
         "accounts": rows,
+    }
+
+
+def escrow_block() -> dict[str, Any]:
+    """ORDER 15: one conditional hold released on attestation, the same hold blocked when the
+    payee is designated during it, and the four-way comparison."""
+    from datetime import timedelta
+
+    from permutatio import escrow
+    from permutatio.screening import Entry, Watchlist
+
+    case = escrow.EscrowCase.load()
+    t = case.terms
+    day45 = t.opens + timedelta(days=45)
+    ev = "sha256:" + "0" * 16
+
+    def book() -> escrow.EscrowBook:
+        return escrow.EscrowBook(
+            EventStore(":memory:"),
+            Directory.load(),
+            Watchlist.load(),
+            insurance_limit=case.insurance_limit,
+        )
+
+    b = book()
+    b.open("orvane.moreau", t, t.opens)
+    b.attest("harbor.title", t.id, t.condition_id, ev, day45)
+    done = b.release("bank.escrow", t.id, day45)
+    wl = Watchlist.load()
+    b2 = book()
+    b2.open("orvane.moreau", t, t.opens)
+    b2.attest("harbor.title", t.id, t.condition_id, ev, day45)
+    b2.watchlist = Watchlist(
+        wl.version + "-DAY20",
+        wl.entries
+        + (Entry(t.payee.party, t.payee.name, "SIM-LIST-A", "designated during the hold"),),
+    )
+    blocked = b2.release("bank.escrow", t.id, day45)
+    rec = b2.decisions.records()[0]
+    ins, unins = escrow.insurance(t.amount, case.insurance_limit)
+    return {
+        "hold": {
+            "id": t.id,
+            "amount": str(t.amount),
+            "payer": t.payer.name,
+            "payee": t.payee.name,
+            "condition": t.condition,
+            "attestor": t.attestor,
+            "rate": str(t.rate),
+            "day_count": t.day_count,
+            "interest_to": t.interest_to,
+            "insured": str(ins),
+            "uninsured": str(unins),
+            "client_limit": str(t.client_uninsured_limit),
+        },
+        "released": {
+            "at": day45.strftime("%a %d %b"),
+            "principal": str(done.principal),
+            "interest": str(done.interest),
+            "interest_to": done.interest_to,
+        },
+        "blocked": {
+            "status": blocked.status,
+            "decision": rec.decision_id,
+            "owner": rec.owner,
+            "due": rec.due_utc.strftime("%d %b %Y") if rec.due_utc else None,
+        },
+        "compare": [
+            {
+                "label": r.label,
+                "rate": str(r.rate),
+                "interest": str(r.interest),
+                "insured": str(r.insured),
+                "release": r.release,
+                "credit": r.credit,
+            }
+            for r in escrow.compare(case)
+        ],
     }
 
 

@@ -499,6 +499,26 @@
       "term": "Instant rail cap",
       "group": "Rails",
       "meaning": "The largest single payment an instant rail takes (USD 10 million on RTP and FedNow in the simulator's data). A larger payment waits for a rail that can carry it; it is never split to fit."
+    },
+    {
+      "term": "Conditional hold",
+      "group": "Escrow",
+      "meaning": "Money held in the payer's deposit for a named condition, released to the payee only when the named attestor confirms it and every party is screened again."
+    },
+    {
+      "term": "Attestor",
+      "group": "Escrow",
+      "meaning": "The one person named in the hold who may confirm that its condition is met, with evidence. Nobody else's confirmation counts."
+    },
+    {
+      "term": "Blocked hold",
+      "group": "Escrow",
+      "meaning": "A hold where a party is on the screening list at release or refund. Nothing moves and nothing is returned; the sanctions officer decides and reports."
+    },
+    {
+      "term": "Day count",
+      "group": "Escrow",
+      "meaning": "How interest counts the year: ACT/360 (actual days over 360) or ACT/365. The same hold earns slightly more on ACT/360."
     }
   ]
 }
