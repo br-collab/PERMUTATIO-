@@ -1,7 +1,7 @@
 SIMULATOR, NO REAL MONEY, NOT A BANK
 PERMUTATIO 0.1.0: Orvane's dollar account, hour by hour
 
-1. The model record: SIM-MDL-IDY-001 v1.0.1 (sha256:83b1261c8eedebef2235f99363cc4e2a96b36c14589a3758668c0d3210b29b76)
+1. The model record: SIM-MDL-IDY-001 v1.1.0 (sha256:b65fe41d8f99ff29975dcf21d445199b7e81c06c2b4071da8cf77fb223274ea7)
    The developer signs his own model: refused (bank.quant built SIM-MDL-IDY-001; the builder cannot be its validator)
 
 2. Backtest: each day forecast the evening before, from the daily model's total
@@ -22,11 +22,11 @@ PERMUTATIO 0.1.0: Orvane's dollar account, hour by hour
    17:00          0           0         0     664,000            0
    18:00          0           0         0     664,000            0
    Lowest point -634,000 at 13:00; below zero from 11:00
-   A same-day redemption lands at 15:00: too late
+   A same-day redemption lands at 18:00: too late
    Keep 634,000 more overnight (fund yield forgone 70.44) or cover it on the intraday facility (22.01, needs a credit approval)
 
 4. Before validation: ADVISE, unit UNVALIDATED: sent to treasury operations, not applied
-   After the independent validator signs: APPLY, keep 634,000 more in the account overnight: a same-day redemption lands at 15:00, after the gap at 11:00
+   After the independent validator signs: APPLY, keep 634,000 more in the account overnight: a same-day redemption lands at 18:00, after the gap at 11:00
    With the payroll file missing: ADVISE, unit STOPPED: sent to treasury operations, not applied
 
 5. What if payroll of 2,200,000 were debited at 10:00 tomorrow: the daily model keeps 2,510,000, and the lowest hour moves to 13:00 at -634,000; action KEEP_OVERNIGHT. A known payment is kept in full, so it moves the opening, not the gap

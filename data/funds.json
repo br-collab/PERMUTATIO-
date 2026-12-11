@@ -25,7 +25,9 @@
         "CASH"
       ],
       "settlement_hours": "DEALING_WINDOW",
-      "finality_confirmations": 0
+      "finality_confirmations": 0,
+      "terms_basis": "PROSPECTUS",
+      "terms_source": "Cash timing modelled on an institutional government money market fund: First American Government Obligations Fund, prospectus pp. 44 to 49 (orders by 3:45 p.m. Central get same-day NAV; wired proceeds are normally paid by the close of the Fedwire system, normally 5:00 p.m. Central). https://www.firstamericanfunds.com/content/dam/usbam/faf/shareholder-docs1/class-t/government-obligations/PROMMT.pdf . No tokenized fund read pays same-day cash: Franklin OnChain U.S. Government Money Fund (FOBXX) typically pays by the next business day. The token class here is a record-keeping mirror only."
     },
     {
       "id": "SIM-FUND-TOCF",
@@ -49,7 +51,8 @@
       ],
       "settlement_hours": "CONTINUOUS",
       "finality_confirmations": 12,
-      "terms_source": "Fictional fund terms, ORDER PERMUTATIO-9"
+      "terms_source": "No real fund read offers continuous redemption into deposit tokens. FOBXX (Franklin OnChain, 485BPOS 2026) prices hourly 8:00 a.m. to 5:00 p.m. Eastern on business days and typically pays redemptions by the next business day; only peer-to-peer share transfers run at any time. WisdomTree WTGXX weekend liquidity is a principal trade in USDC, subject to inventory, and expressly not a fund redemption.",
+      "terms_basis": "HYPOTHETICAL"
     },
     {
       "id": "SIM-FUND-TPIF",

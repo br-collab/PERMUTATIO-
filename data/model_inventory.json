@@ -100,6 +100,10 @@
         {
           "version": "1.0.1",
           "what": "Validation now binds the model specification and implementation. Prior signatures do not carry over."
+        },
+        {
+          "version": "1.1.0",
+          "what": "Same-day redemption proceeds counted from 18:00 (Fedwire close, per prospectus) instead of an unsourced 15:00 (ORDER 14B). Prior signatures do not carry over."
         }
       ],
       "monitoring": {
@@ -124,8 +128,8 @@
     {
       "id": "SIM-MDL-IDY-001",
       "name": "Hour-by-hour position forecaster for the operating account",
-      "version": "1.0.1",
-      "spec_digest": "sha256:83b1261c8eedebef2235f99363cc4e2a96b36c14589a3758668c0d3210b29b76",
+      "version": "1.1.0",
+      "spec_digest": "sha256:b65fe41d8f99ff29975dcf21d445199b7e81c06c2b4071da8cf77fb223274ea7",
       "purpose": "Forecast the dollar operating account's position at each hour of the New York business day, with a one-sided 99% low path, to say whether the cash kept overnight covers the lowest point of the day and whether a same-day redemption lands in time.",
       "owner": "P-HTB",
       "developer": "P-BANK-QUANT",
@@ -145,7 +149,7 @@
       "limits": [
         "Hourly checkpoints only",
         "Synthetic receipt and payment timing; no bank posting schedule is claimed",
-        "The 15:00 redemption credit time is a synthetic fund term"
+        "Same-day redemption proceeds are counted only from 18:00 New York, the Fedwire close, as the institutional government fund prospectus read promises (ORDER 14B)"
       ],
       "changes": [
         {

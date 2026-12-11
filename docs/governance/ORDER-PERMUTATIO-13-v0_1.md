@@ -77,3 +77,7 @@ Each control was disabled in turn and the order 13 suite rerun. All 11 were caug
 - Minute-level or real-time positions, and a live bank posting feed.
 - The other Orvane entities' hourly positions (sterling and euro); only the dollar account has a daily model to build on.
 - D19 and P12-4 are still open.
+
+## Annex A (11 December 2026): the redemption time is now sourced
+
+The 15:00 same-day redemption credit used in this order was not taken from any fund document. ORDER 14B replaced it with 18:00 New York, the Fedwire close, which is when the First American Government Obligations Fund prospectus says wired proceeds are normally paid (pp. 44 to 49). The hourly model becomes version 1.1.0 and needs a new sign-off. The 3 March result does not change: the account goes below zero at 11:00, before the redemption can land, so the plan still keeps USD 634,000 more overnight. Details and sources: Annex A of `ORDER-PERMUTATIO-14-v0_1.md`.

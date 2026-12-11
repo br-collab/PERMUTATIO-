@@ -209,7 +209,7 @@ window.SNAPSHOT = {
   "intraday": {
    "action": "KEEP_OVERNIGHT",
    "applied": "APPLY",
-   "applied_why": "keep 634,000 more in the account overnight: a same-day redemption lands at 15:00, after the gap at 11:00",
+   "applied_why": "keep 634,000 more in the account overnight: a same-day redemption lands at 18:00, after the gap at 11:00",
    "day": "2027-03-03",
    "facility_cost": "22.01",
    "first_negative": 11,
@@ -298,7 +298,7 @@ window.SNAPSHOT = {
    "keep_cost": "70.44",
    "model": {
     "id": "SIM-MDL-IDY-001",
-    "version": "1.0.1"
+    "version": "1.1.0"
    },
    "needed": "634000.00",
    "opening": "310000.00",
@@ -306,7 +306,7 @@ window.SNAPSHOT = {
     "decision": "champion",
     "why": "not worse than the baseline on 6 held-out stress cases"
    },
-   "redemption_hour": 15,
+   "redemption_hour": 18,
    "trough_hour": 13,
    "trough_low": "-634000.00",
    "unit": {
@@ -678,9 +678,9 @@ window.SNAPSHOT = {
   },
   "weekend": {
    "costs": {
-    "facility_if_approved": "7702.00",
-    "park_in_account": "5134.67",
-    "park_in_onchain_fund": "192.55"
+    "facility_if_approved": "8702.00",
+    "park_in_account": "5801.33",
+    "park_in_onchain_fund": "217.55"
    },
    "days": [
     {
@@ -692,13 +692,13 @@ window.SNAPSHOT = {
     {
      "day": "Sat 06 Mar",
      "open": false,
-     "with": "0.00",
+     "with": "16094000.00",
      "without": "-1310000.00"
     },
     {
      "day": "Sun 07 Mar",
      "open": false,
-     "with": "0.00",
+     "with": "3944000.00",
      "without": "-13460000.00"
     },
     {
@@ -708,7 +708,7 @@ window.SNAPSHOT = {
      "without": "-17404000.00"
     }
    ],
-   "gap": "15404000.00",
+   "gap": "17404000.00",
    "holdings": {
     "SIM-FUND-TGMF": "20000000.00",
     "SIM-FUND-TOCF": "2000000.00"
@@ -716,74 +716,18 @@ window.SNAPSHOT = {
    "instructions": [
     {
      "action": "REDEEM",
-     "amount": "15404000.00",
+     "amount": "17404000.00",
      "at": "Fri 09:00",
      "fund": "SIM-FUND-TGMF",
-     "lands": "Fri 15:00"
-    },
-    {
-     "action": "SUBSCRIBE",
-     "amount": "15404000.00",
-     "at": "Fri 15:00",
-     "fund": "SIM-FUND-TOCF",
-     "lands": "Fri 16:00"
-    },
-    {
-     "action": "REDEEM",
-     "amount": "1310000.00",
-     "at": "Sat 09:00",
-     "fund": "SIM-FUND-TOCF",
-     "lands": "Sat 10:00"
-    },
-    {
-     "action": "REDEEM",
-     "amount": "150000.00",
-     "at": "Sat 23:00",
-     "fund": "SIM-FUND-TOCF",
-     "lands": "Sun 00:00"
-    },
-    {
-     "action": "REDEEM",
-     "amount": "12000000.00",
-     "at": "Sun 20:00",
-     "fund": "SIM-FUND-TOCF",
-     "lands": "Sun 21:00"
-    },
-    {
-     "action": "REDEEM",
-     "amount": "248000.00",
-     "at": "Mon 09:00",
-     "fund": "SIM-FUND-TOCF",
-     "lands": "Mon 10:00"
-    },
-    {
-     "action": "REDEEM",
-     "amount": "3391000.00",
-     "at": "Mon 10:00",
-     "fund": "SIM-FUND-TOCF",
-     "lands": "Mon 11:00"
-    },
-    {
-     "action": "REDEEM",
-     "amount": "254000.00",
-     "at": "Mon 11:00",
-     "fund": "SIM-FUND-TOCF",
-     "lands": "Mon 12:00"
-    },
-    {
-     "action": "REDEEM",
-     "amount": "51000.00",
-     "at": "Mon 12:00",
-     "fund": "SIM-FUND-TOCF",
-     "lands": "Mon 13:00"
+     "lands": "Fri 18:00"
     }
    ],
-   "locked_until": "Mon 15:00",
+   "locked_until": "Mon 18:00",
    "lowest_with": "0.00",
    "lowest_without": "-17404000.00",
    "opening": "950000.00",
-   "park": "SIM-FUND-TOCF",
-   "park_why": "settles continuously and keeps earning",
+   "park": "account",
+   "park_why": "the weekend fund's continuous redemption is hypothetical: no prospectus read offers it, so it is not counted (run the labelled what-if to see it)",
    "payments": [
     {
      "amount": "1800000.00",
@@ -818,7 +762,24 @@ window.SNAPSHOT = {
    ],
    "planned": "Fri 05 Mar 09:00",
    "source_fund": "SIM-FUND-TGMF",
-   "status": "COVERED"
+   "status": "COVERED",
+   "terms": {
+    "SIM-FUND-TGMF": {
+     "basis": "PROSPECTUS",
+     "source": "Cash timing modelled on an institutional government money market fund: First American Government Obligations Fund, prospectus pp. 44 to 49 (orders by 3:45 p.m. Central get same-day NAV; wired proceeds are normally paid by the close of the Fedwire system, normally 5:00 p.m. Central). https://www.firstamericanfunds.com/content/dam/usbam/faf/shareholder-docs1/class-t/government-obligations/PROMMT.pdf . No tokenized fund read pays same-day cash: Franklin OnChain U.S. Government Money Fund (FOBXX) typically pays by the next business day. The token class here is a record-keeping mirror only."
+    },
+    "SIM-FUND-TOCF": {
+     "basis": "HYPOTHETICAL",
+     "source": "No real fund read offers continuous redemption into deposit tokens. FOBXX (Franklin OnChain, 485BPOS 2026) prices hourly 8:00 a.m. to 5:00 p.m. Eastern on business days and typically pays redemptions by the next business day; only peer-to-peer share transfers run at any time. WisdomTree WTGXX weekend liquidity is a principal trade in USDC, subject to inventory, and expressly not a fund redemption."
+    }
+   },
+   "what_if": {
+    "cost": "192.55",
+    "fund": "SIM-FUND-TOCF",
+    "gap": "15404000.00",
+    "label": "HYPOTHETICAL: no fund read offers continuous redemption into deposit tokens",
+    "park": "SIM-FUND-TOCF"
+   }
   }
  },
  "decisions": [

@@ -76,3 +76,30 @@ Each control was disabled in turn and the order 14 suite rerun. All 12 were caug
 - The bank's own side of the weekend: prefunding its RTP position and its Federal Reserve account balance when Fedwire is closed.
 - A forecast of weekend flows from weekend history.
 - Weekends for the sterling and euro accounts.
+
+## Annex A (11 December 2026): ORDER 14B, fund terms read from prospectuses
+
+**Why.** The owner pointed out that money market funds do not work the way this order assumed. He was right. The 15:00 credit time and the on-chain fund that redeems at any hour were never taken from a fund document. The sections above stand as the record of what was built; this annex corrects them.
+
+**What the prospectuses say.**
+
+| Fund read | Source | What it says on timing |
+|---|---|---|
+| Franklin OnChain U.S. Government Money Fund (FOBXX, the BENJI token) | Prospectus, SEC Form 485BPOS, 2026: https://www.sec.gov/Archives/edgar/data/1786958/000165558926000970/c485bpos.htm | NAV is calculated "as of each hour from 8:00 a.m. (Eastern time) until its close of business"; the fund "normally closes for business at 5:00 p.m. (Eastern time)" on days the NYSE and the New York Fed are open; "Typically, redemptions are processed by the next business day... but may take up to seven days." Peer-to-peer share transfers "can occur at any time on any given day", but that is a transfer of shares, not cash from the fund. |
+| WisdomTree Government Money Market Digital Fund (WTGXX) | WisdomTree launch note, 16 March 2026: https://www.wisdomtree.com/onchain/insights/blog/wisdomtree-launches-24-7-trading-and-instant-settlement-for-shares-of-wtgxx | Round-the-clock trading settles in USDC, with WisdomTree Securities acting as principal, "subject to inventory"; availability "may pause"; it is "Not an exchange, ATS, or continuous Fund redemption facility." Fund purchases and redemptions happen at the daily NAV on business days. |
+| First American Government Obligations Fund (institutional government fund) | Prospectus, pp. 44 to 49: https://www.firstamericanfunds.com/content/dam/usbam/faf/shareholder-docs1/class-t/government-obligations/PROMMT.pdf | Orders received by 3:45 p.m. Central get the same day's NAV; wired redemption proceeds "will normally be paid by the close of the Federal Reserve wire system" (normally 5:00 p.m. Central, 18:00 New York); later orders are processed the next business day. |
+
+**What changed.**
+
+1. **Same-day proceeds count from 18:00 New York**, the Fedwire close, not 15:00. That is the latest time the institutional fund promises them, so the plan does not count them sooner. In ORDER 13 the hourly model (SIM-MDL-IDY-001) becomes version 1.1.0, and its earlier sign-off no longer counts. Its 3 March example is unchanged in outcome: the low path goes below zero at 11:00, and the redemption lands too late, so the plan keeps USD 634,000 more overnight.
+2. **The business-day fund (SIM-FUND-TGMF) now takes its cash timing from the institutional fund.** Its token class stays a record-keeping mirror (ORDER 9). No tokenized fund read pays same-day cash, so the combination is noted in the fund's record.
+3. **The on-chain fund (SIM-FUND-TOCF) is labelled hypothetical** and is not counted by default. No fund read redeems into cash or deposit tokens on a weekend. A fund with unsourced terms is treated the same way.
+4. **The weekend plan now redeems USD 17.4 million on Friday, usable at 18:00, and keeps it in the account.** That costs about USD 5,800 of fund yield over the weekend. The old plan (USD 15.4 million through the on-chain fund, about USD 190) is shown only as a labelled what-if in the command, the snapshot and PRAETORIUM.
+
+**Evidence.** `tests/order_14b` (6 tests). Each of the 6 new controls was disabled in turn and a test caught it: the hypothetical gate, the 18:00 credit hour in the case data, the hourly model's 18:00 constant, loading the terms basis, the what-if flag's default, and the on-chain fund's basis in the fund data. Two ORDER 14 tests moved to the what-if case, and test w14 now checks the first-hour lag directly.
+
+**Decisions proposed (P14B).**
+
+- **P14B-1.** Proceeds count from the Fedwire close rather than an earlier time. Many institutional funds wire earlier in practice, but no document read promises it.
+- **P14B-2.** SIM-FUND-TGMF's dealing cut-off stays 17:00 New York; the fund read cuts off at 16:45 New York (3:45 p.m. Central). It does not change this plan, which runs at 09:00.
+- **P14B-3.** Should the what-if stay on screen? It shows what a weekend redemption product would be worth, but no fund offers one today.

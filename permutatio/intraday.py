@@ -15,7 +15,8 @@ and says whether the cash is there in time.
   the cumulative outflow ran ahead of the forecast on past days. At the close this is the
   daily buffer's own question; at noon it is the one the daily buffer cannot see.
 * **Money that lands after the trough does not count.** A same-day redemption from the
-  money market fund is credited at 15:00 (a synthetic fund term). If the low path goes below
+  money market fund is counted only from 18:00, the Fedwire close, which is the latest time an
+  institutional government fund's prospectus promises it (ORDER 14B). If the low path goes below
   zero before then, the cash has to be kept overnight or covered by the intraday facility.
 * **The same model risk rules as every other model**: an inventory record, an independent
   validator, promotion only on held-out stress days, and a stop on a missing critical file.
@@ -42,8 +43,11 @@ HOURS = (9, 10, 11, 12, 13, 14, 15, 16, 17, 18)
 OPEN_HOURS = (9, 10, 11, 12, 13, 14, 15, 16)
 """Hours in which routine receipts and payments post."""
 KNOWN_HOUR = {"payroll": 10, "tax": 13, "fx funding": 9}
-REDEMPTION_HOUR = 15
-"""Synthetic fund term: same-day redemption proceeds are credited by 15:00 New York."""
+REDEMPTION_HOUR = 18
+"""Same-day redemption proceeds are counted only from 18:00 New York: the close of the Fedwire
+system, the latest time an institutional government fund's prospectus promises them (First
+American Government Obligations Fund: "normally paid by the close of the Federal Reserve wire
+system", normally 5:00 p.m. Central). ORDER 14B replaced the unsourced 15:00 used before."""
 WINDOW = 20
 UPPER = D("0.99")
 MIN_DAYS = 120
@@ -64,7 +68,7 @@ INTRADAY_SPEC = {
     "ran ahead of the forecast on past days; from the last posting hour, the daily model's "
     "own bound",
     "promotion": "the last 6 stress days held out; champion only if no worse on them",
-    "redemption": "same-day fund redemption credited at 15:00 New York (synthetic)",
+    "redemption": "same-day fund redemption counted from 18:00 New York, the Fedwire close",
 }
 
 

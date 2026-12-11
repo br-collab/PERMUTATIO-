@@ -85,7 +85,7 @@ blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);font
     <div><b>5</b><span>reasons it exists, each traced to a source</span></div>
     <div><b>2</b><span>dashboards: the bank's and the client's</span></div>
     <div><b>6</b><span>workflows, drawn from the code</span></div>
-    <div><b>489</b><span>tests passing on main</span></div>
+    <div><b>495</b><span>tests passing on main</span></div>
     <div><b>5</b><span>separate roles on a single FX trade</span></div>
   </div>
   <nav class="toc" aria-label="Contents">
@@ -287,7 +287,7 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
         <li>Payroll posts at 10:00, tax at 13:00 and FX funding at 09:00, in full. A known payment raises the cash kept; it does not move the gap.</li>
         <li>Each hour has its own 99% low bound. At the close the daily model's bound decides, so both models give the same answer there.</li>
         <li>In the backtest, 116 of 239 days ended with enough cash but went below zero during the day. The daily view alone cannot see them. The low path missed on 0.42% of days.</li>
-        <li>For 3 March the low path goes below zero from 11:00, lowest USD 634,000 at 13:00. A same-day fund redemption lands at 15:00, too late, so the plan keeps USD 634,000 more overnight. The intraday facility would cost less but needs a credit approval, so the plan never chooses it on its own.</li>
+        <li>For 3 March the low path goes below zero from 11:00, lowest USD 634,000 at 13:00. A same-day fund redemption is counted only from 18:00, the Fedwire close, which is the latest time the institutional government fund prospectus we read promises it. That is too late, so the plan keeps USD 634,000 more overnight. The intraday facility would cost less but needs a credit approval, so the plan never chooses it on its own.</li>
         <li>Only an active, validated unit changes the sweep. Otherwise the plan goes to treasury operations as advice. A missing payroll file stops it.</li>
         <li>Nine accounts are reconciled entry by entry: five client accounts against Talvane's statement, Talvane's three central bank accounts and its euro nostro against their outside records. Every planted break is found, and each goes to that account's own person. 99.3% of entries match across all nine.</li>
       </ol>
@@ -305,16 +305,16 @@ uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-a
       <p class="why">Payments can now leave on a Saturday. Most of a company's cash still sits in funds that deal only on business days. The question is which money is usable when.</p>
       <ol>
         <li>Planned on Friday at 09:00, hour by hour to Monday 18:00. Friday and Monday follow the hourly model's 99% low path; Saturday and Sunday carry a declared allowance for unplanned instant payments.</li>
-        <li>A fund's own settlement terms decide, not its label. The tokenized government fund has a token class but deals only on business days, so after Friday's 17:00 cut-off its money is locked until Monday 15:00. The on-chain fund settles at any hour, after an hour of finality, and only because the signed agreement allows it and its deposit token is a verified deposit.</li>
+        <li>A fund's own settlement terms decide, not its label. The tokenized government fund has a token class but deals only on business days, so after Friday's 17:00 cut-off its money is locked until Monday 18:00, the Fedwire close. No real tokenized fund we read pays cash on a weekend: Franklin's FOBXX deals on business days and typically pays by the next business day, and WisdomTree's weekend WTGXX liquidity is a principal trade in USDC, not a redemption. So the on-chain fund that redeems at any hour is labelled hypothetical and is not counted.</li>
         <li>A rail counts only if it is open and can carry the whole amount. The $1.8 million Saturday payment leaves on RTP. The $12 million Sunday payment is over the instant rails' $10 million cap and is never split to fit, so the plan proposes Fedwire at 21:00 Sunday, when it opens for Monday value. A new time needs the treasurer and the payee.</li>
-        <li>Without a plan the account reaches minus $17.4 million by Monday. The plan redeems $15.4 million from the business-day fund before Friday's cut-off, parks it in the on-chain fund, and redeems it just in time over the weekend. The account never goes below zero.</li>
-        <li>Waiting there costs about $193 of yield over the weekend, against $5,135 if the money waited in the account. The facility would cost more and needs a credit approval, so the plan never uses it on its own.</li>
+        <li>Without a plan the account reaches minus $17.4 million by Monday. The plan redeems $17.4 million from the business-day fund before Friday's cut-off, usable by Friday's Fedwire close, and keeps it in the account. The account never goes below zero.</li>
+        <li>Waiting in the account costs about $5,800 of fund yield over the weekend; the facility would cost about $8,700 and needs a credit approval, so the plan never uses it on its own. A labelled what-if shows the hypothetical on-chain fund would cut the cost to about $190; no fund we read offers that today.</li>
         <li>Planned after Friday's cut-off, the same weekend is uncovered, and the gap goes to the treasurer.</li>
       </ol>
       <div class="duties"><span class="duty"><b>Treasurer</b> approves every instruction</span><span class="duty"><b>Payee</b> agrees any new payment time</span><span class="duty"><b>Credit</b> approves any facility use</span></div>
       <div class="run">uv run permutatio weekend</div>
       <details><summary>What the command prints</summary><pre class="run" id="wkout">Loading the recorded output…</pre></details>
-      <p class="meta">On screen: PRAETORIUM's Client models panel. Tests: <code>tests/order_14</code> (each of 12 controls disabled in turn was caught). Order: <code>docs/governance/ORDER-PERMUTATIO-14-v0_1.md</code>.</p>
+      <p class="meta">On screen: PRAETORIUM's Client models panel. Tests: <code>tests/order_14</code> (each of 12 controls disabled in turn was caught). Order: <code>docs/governance/ORDER-PERMUTATIO-14-v0_1.md</code>, corrected 11 December by Annex A (ORDER 14B: fund terms read from prospectuses).</p>
     </div>
   </article>
 

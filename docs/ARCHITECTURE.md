@@ -6,7 +6,7 @@
 **Who:** Bill Ravelo built PERMUTATIO, as the working form of the Treasury-as-a-Service (TaaS) thesis he has written about since July 2025.
 **What:** a payments, liquidity, correspondent banking and foreign exchange (FX) simulator in which AI agents do the work, a deterministic release engine executes, and people hold the authority.
 **Where:** this repository; the two screens under `ui/`; the walkthrough page under `docs/walkthrough/`.
-**When:** built in build orders 0 to 15 between 1 and 11 December 2026, each merged only on green continuous integration (CI), 489 tests passing on main. The 9 December Daybreak review and its fixes are recorded in `docs/governance/REVIEW-DAYBREAK-2026-12-09.md`.
+**When:** built in build orders 0 to 15 between 1 and 11 December 2026, each merged only on green continuous integration (CI), 495 tests passing on main. The 9 December Daybreak review and its fixes are recorded in `docs/governance/REVIEW-DAYBREAK-2026-12-09.md`.
 **Why:** because the hard part of moving money is not sending it. It is knowing what is truly available, who may commit it, and what evidence proves it arrived. As AI agents take over the work, those three answers have to live in code that an agent cannot talk its way around.
 
 This page has three parts. **Part 1** is the why, in Bill's words where he gave them, each with its source. **Part 2** is the architecture, and every piece of it points back to a reason in Part 1. **Part 3** is how to read the project, by who you are and how much time you have.
@@ -216,7 +216,7 @@ Pick the path that matches you. Each path is a list of things to open in order, 
 2. Run it:
    ```bash
    uv sync
-   uv run pytest -q                                  # 489 tests
+   uv run pytest -q                                  # 495 tests
    uv run permutatio release                          # each control, tried and refused
    uv run permutatio live --beneficiary "Corbel Packaging" --amount 75000 --break-at clearer
    uv run permutatio fx                               # the FX month, end to end
