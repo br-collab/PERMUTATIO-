@@ -47,9 +47,7 @@ def investigate(d: Desk) -> str:
 
 
 def narrow(d: Desk, instance: str, mandate: AgentMandate) -> None:
-    d.registry.change_mandate(
-        instance, mandate, maker="payments operations lead", checker="client treasurer"
-    )
+    d.registry.change_mandate(instance, mandate, maker="P-ALICE", checker="P-BOB")
 
 
 def test_autonomy_levels_are_the_charter_tiers_below_a4() -> None:
@@ -138,7 +136,7 @@ def test_every_change_is_kept_with_both_people_and_the_old_and_new_mandate() -> 
     new = AgentMandate(frozenset(), "A0")
     narrow(d, treasury(d), new)
     (entry,) = d.registry.mandate_history(treasury(d))
-    assert (entry["maker"], entry["checker"]) == ("payments operations lead", "client treasurer")
+    assert (entry["maker"], entry["checker"]) == ("P-ALICE", "P-BOB")
     assert (entry["old"], entry["new"]) == (old, new)
     assert d.registry.mandate_history(recon(d)) == []
 
