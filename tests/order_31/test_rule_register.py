@@ -56,7 +56,9 @@ def test_every_code_the_engine_emits_is_in_the_register() -> None:
 
 
 def test_every_code_in_the_register_is_emitted_by_the_engine() -> None:
-    assert set(RuleRegister.load().rules) <= set(_emitted()) | {"SCRN", "RAIL"}
+    # The control plane's own family (ORDER 40) is tied to kya.py in tests/order_40.
+    release = {c for c, r in RuleRegister.load().rules.items() if r.family == "release"}
+    assert release <= set(_emitted()) | {"SCRN", "RAIL"}
 
 
 def test_the_dispositions_the_engine_uses_are_in_the_register() -> None:

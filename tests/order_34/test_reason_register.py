@@ -24,7 +24,9 @@ RELEASE = Path(__file__).resolve().parents[2] / "permutatio" / "release.py"
 RAW = json.loads((DEFAULT_DATA_DIR / "rules.json").read_text(encoding="utf-8"))
 REASONS = RAW.get("reasons", [])
 # A part is one sentence a computed reason is made of (ORDER 39). It is not a done(...) call.
-WHOLE = [r for r in REASONS if "part_of" not in r]
+# The control plane's reasons (ORDER 40) are tied to kya.py in tests/order_40, not to the engine.
+_KYA_CODES = {r["code"] for r in RAW["rules"] if r.get("family") == "kya"}
+WHOLE = [r for r in REASONS if "part_of" not in r and r["code"] not in _KYA_CODES]
 
 
 def _skeleton(node: ast.expr) -> str | None:

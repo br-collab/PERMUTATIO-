@@ -127,6 +127,7 @@ def build(
         add(node, _p("code"), ("str", code))
         add(node, _p("statement"), ("str", rule["statement"]))
         add(node, _p("charterReference"), ("str", rule["charter"]))
+        add(node, _p("family"), ("str", rule.get("family", "release")))
         for d in rule["dispositions"]:
             add(node, _p("disposition"), ("str", d))
 

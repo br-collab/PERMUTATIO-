@@ -112,6 +112,14 @@ EXAMPLES: tuple[SparqlExample, ...] = (
         "ORDER BY ?id",
     ),
     SparqlExample(
+        "kya-rules",
+        "Which rules govern agents, and where does the charter state them?",
+        "SELECT ?code ?charter ?statement\n"
+        "WHERE { ?r a perm:Rule ; perm:code ?code ; perm:family 'kya' ;\n"
+        "        perm:charterReference ?charter ; perm:statement ?statement }\n"
+        "ORDER BY ?code",
+    ),
+    SparqlExample(
         "reason-parts",
         "Which registered sentences is each computed reason made of?",
         "SELECT ?parent ?part ?template\n"

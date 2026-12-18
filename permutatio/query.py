@@ -290,6 +290,8 @@ _VIEWS = (
               json_extract(payload, '$.stage') AS stage,
               json_extract(payload, '$.outcome') AS outcome,
               json_extract(payload, '$.disposition') AS disposition,
+              json_extract(payload, '$.rule_code') AS rule_code,
+              json_extract(payload, '$.reason_id') AS reason_id,
               json_extract(payload, '$.case') AS case_ref,
               json_extract(payload, '$.task') AS task,
               json_extract(payload, '$.sender.instance') AS sender,
@@ -301,8 +303,13 @@ _VIEWS = (
     """CREATE VIEW v_agent_refusals AS
        SELECT seq, json_extract(payload, '$.handoff') AS handoff,
               json_extract(payload, '$.instance') AS instance,
+              json_extract(payload, '$.rule_code') AS rule_code,
+              json_extract(payload, '$.reason_id') AS reason_id,
               json_extract(payload, '$.at') AS at
        FROM events WHERE kind = 'KYA_REFUSAL'""",
+    """CREATE VIEW v_agent_handoffs_with_reasons AS
+       SELECT h.*, r.template AS reason
+       FROM v_agent_handoffs h LEFT JOIN reasons r ON r.id = h.reason_id""",
     """CREATE VIEW v_agent_mandate_changes AS
        SELECT seq, json_extract(payload, '$.instance') AS instance,
               json_extract(payload, '$.maker') AS maker,
@@ -395,12 +402,12 @@ class QuerySession:
         conn.deserialize(store.conn.serialize())
         conn.execute(
             "CREATE TABLE rules (code TEXT PRIMARY KEY, dispositions TEXT, statement TEXT, "
-            "charter TEXT)"
+            "charter TEXT, family TEXT)"
         )
         conn.executemany(
-            "INSERT INTO rules VALUES (?, ?, ?, ?)",
+            "INSERT INTO rules VALUES (?, ?, ?, ?, ?)",
             [
-                (r.code, ",".join(r.dispositions), r.statement, r.charter)
+                (r.code, ",".join(r.dispositions), r.statement, r.charter, r.family)
                 for r in RuleRegister.load().rules.values()
             ],
         )
@@ -591,6 +598,19 @@ EXAMPLES: tuple[Example, ...] = (
         "What did the agents ask of each other, and what did the control plane decide?",
         "SELECT assignment, stage, outcome, disposition, sender, recipient, task, checked "
         "FROM v_agent_handoffs ORDER BY seq",
+    ),
+    Example(
+        "agent-decisions",
+        "What did the control plane decide on each agent request or result, and why?",
+        "SELECT seq, stage, outcome, disposition, reason_id, reason "
+        "FROM v_agent_handoffs_with_reasons ORDER BY seq",
+    ),
+    Example(
+        "agent-decisions-without-reason",
+        "Which control plane decisions have no registered reason (none is the healthy answer)?",
+        "SELECT seq, reason_id FROM v_agent_handoffs_with_reasons WHERE reason IS NULL "
+        "ORDER BY seq",
+        expect_empty=True,
     ),
     Example(
         "agent-refusals",
