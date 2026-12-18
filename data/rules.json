@@ -2,61 +2,288 @@
   "version": "E1-RULES-2026-12-17",
   "effective_from": "2026-12-17",
   "source_type": "synthetic",
-  "note": "The release engine's decision codes (permutatio/release.py, ReleaseEngine.release), each with the rule it applies in plain words. Defined by this repository (tier 2, ORDER PERMUTATIO-16). A drift test ties every code and disposition here to the code, in both directions.",
+  "note": "The release engine's decision codes (permutatio/release.py, ReleaseEngine.release), each with the rule it applies in plain words. Defined by this repository (tier 2, ORDER PERMUTATIO-16). A drift test ties every code and disposition here to the code, in both directions. The reasons list holds every reason the engine gives under a code (ORDER PERMUTATIO-34): fixed text with {} where a value is filled in, or an expression computed elsewhere, named with its origin. A drift test ties it to the code in both directions.",
   "rules": [
     {
       "code": "AUTH",
-      "dispositions": ["BLOCK", "HOLD"],
+      "dispositions": [
+        "BLOCK",
+        "HOLD"
+      ],
       "statement": "A payment is released only on the approval of a person other than its maker, bound to the exact version of the order and entitled to authorize for the client, with a second-channel confirmation above the mandate's checker threshold. An agent cannot release a payment.",
       "charter": "8.1, B1, B5, B7"
     },
     {
       "code": "MAND",
-      "dispositions": ["BLOCK"],
+      "dispositions": [
+        "BLOCK"
+      ],
       "statement": "A payment is released only under an active mandate that covers the client and the currency, within its per-payment limit and its daily limit, and unchanged up to the commit point.",
       "charter": "F08 (currency); no other section cited in the code"
     },
     {
       "code": "SHAPE",
-      "dispositions": ["BLOCK"],
+      "dispositions": [
+        "BLOCK"
+      ],
       "statement": "An order must be well formed: a finite positive amount with at most two decimal places, and a client, a debit account, a beneficiary account and a beneficiary name that are not empty.",
       "charter": "review CTRL-1, F04"
     },
     {
       "code": "NOORD",
-      "dispositions": ["BLOCK"],
+      "dispositions": [
+        "BLOCK"
+      ],
       "statement": "Nothing is released for an order that was never staged.",
       "charter": "none cited in the code"
     },
     {
       "code": "HALT",
-      "dispositions": ["HOLD"],
+      "dispositions": [
+        "HOLD"
+      ],
       "statement": "While the emergency halt is on, nothing is released, including a payment already approved.",
       "charter": "8.3 rule 7"
     },
     {
       "code": "BENE",
-      "dispositions": ["HOLD"],
+      "dispositions": [
+        "HOLD"
+      ],
       "statement": "A new beneficiary, or a change to bank details, is held until a different human has verified it after a call-back on a number already on file.",
       "charter": "8.7, 8.8 rule 3"
     },
     {
       "code": "SCRN",
-      "dispositions": ["HOLD"],
+      "dispositions": [
+        "HOLD"
+      ],
       "statement": "A payment is released only when every party of the exact order has an authoritative screening result of clear. A missing result, an extraction, or a note is not a clearance.",
       "charter": "B3"
     },
     {
       "code": "RAIL",
-      "dispositions": ["BLOCK", "HOLD", "INDETERMINATE"],
+      "dispositions": [
+        "BLOCK",
+        "HOLD",
+        "INDETERMINATE"
+      ],
       "statement": "The rail gate must find a rail that can carry the payment on its value date. Where it cannot, it reports why, and the payment is not released.",
       "charter": "8.6 (the dispositions)"
     },
     {
       "code": "ACCP",
-      "dispositions": ["PASS"],
+      "dispositions": [
+        "PASS"
+      ],
       "statement": "Every check passed. The payment is released once, at the single commit point, with its approved digest and its outbound intent recorded together.",
       "charter": "B22"
+    }
+  ],
+  "reasons": [
+    {
+      "id": "AUTH-01",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "an agent cannot release a payment (8.1)"
+    },
+    {
+      "id": "AUTH-02",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "{} is not a registered person"
+    },
+    {
+      "id": "ACCP-01",
+      "code": "ACCP",
+      "disposition": "PASS",
+      "template": "already released"
+    },
+    {
+      "id": "HALT-01",
+      "code": "HALT",
+      "disposition": "HOLD",
+      "template": "the emergency halt is on (8.3 rule 7)"
+    },
+    {
+      "id": "NOORD-01",
+      "code": "NOORD",
+      "disposition": "BLOCK",
+      "template": "no staged order"
+    },
+    {
+      "id": "MAND-01",
+      "code": "MAND",
+      "disposition": "BLOCK",
+      "template": "no mandate {}; nothing releases"
+    },
+    {
+      "id": "MAND-02",
+      "code": "MAND",
+      "disposition": "BLOCK",
+      "template": "mandate {} is {}"
+    },
+    {
+      "id": "MAND-03",
+      "code": "MAND",
+      "disposition": "BLOCK",
+      "template": "the mandate does not cover this principal"
+    },
+    {
+      "id": "MAND-04",
+      "code": "MAND",
+      "disposition": "BLOCK",
+      "template": "the mandate's limits are in {}; a {} order is refused rather than summed with unlike units (F08)"
+    },
+    {
+      "id": "SHAPE-01",
+      "code": "SHAPE",
+      "disposition": "BLOCK",
+      "expression": "'; '.join(problems)",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "problems",
+      "origin": "the order's own checks (Order.problems), joined by semicolons"
+    },
+    {
+      "id": "MAND-05",
+      "code": "MAND",
+      "disposition": "BLOCK",
+      "template": "amount above the mandate's per-payment limit"
+    },
+    {
+      "id": "AUTH-03",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "no standing instruction {}"
+    },
+    {
+      "id": "AUTH-04",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "expression": "gap",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "covers",
+      "origin": "the first way the standing instruction does not cover the order (StandingInstruction.covers)"
+    },
+    {
+      "id": "AUTH-05",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "the standing instruction lacks two people"
+    },
+    {
+      "id": "AUTH-06",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "no signer of the standing instruction is entitled for this principal"
+    },
+    {
+      "id": "AUTH-07",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "the approval was given for a different version of this order; any material change voids it (B1)"
+    },
+    {
+      "id": "AUTH-08",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "maker and checker are one person (B7)"
+    },
+    {
+      "id": "AUTH-09",
+      "code": "AUTH",
+      "disposition": "HOLD",
+      "template": "awaiting approval by a person other than the maker"
+    },
+    {
+      "id": "AUTH-10",
+      "code": "AUTH",
+      "disposition": "HOLD",
+      "template": "no approver is entitled to authorize for {}; awaiting one who is"
+    },
+    {
+      "id": "AUTH-11",
+      "code": "AUTH",
+      "disposition": "HOLD",
+      "template": "above the checker threshold: a confirmation on a second channel is required (B5)"
+    },
+    {
+      "id": "BENE-01",
+      "code": "BENE",
+      "disposition": "HOLD",
+      "template": "a new beneficiary, or changed bank details: a different human must verify it after a call-back on a number already on file (8.7, 8.8 rule 3)"
+    },
+    {
+      "id": "SCRN-01",
+      "code": "SCRN",
+      "expression": "sreason",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "_screening",
+      "origin": "the screening gate's own reason (ReleaseEngine._screening)"
+    },
+    {
+      "id": "RAIL-01",
+      "code": "RAIL",
+      "expression": "'; '.join(route.reasons)",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "assess",
+      "origin": "the rail gate's reasons (rails.assess), joined by semicolons"
+    },
+    {
+      "id": "AUTH-12",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "a different version of this order was already released; a change needs a new order"
+    },
+    {
+      "id": "HALT-02",
+      "code": "HALT",
+      "disposition": "HOLD",
+      "template": "the emergency halt came on before commit"
+    },
+    {
+      "id": "AUTH-13",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "the order changed before the commit point"
+    },
+    {
+      "id": "SCRN-02",
+      "code": "SCRN",
+      "template": "before commit: {}"
+    },
+    {
+      "id": "MAND-06",
+      "code": "MAND",
+      "disposition": "BLOCK",
+      "expression": "agent_refusal",
+      "origin_file": "permutatio/signed_payment.py",
+      "origin_symbol": "refusal",
+      "origin": "the signed payment check's refusal (signed_payment.refusal)"
+    },
+    {
+      "id": "MAND-07",
+      "code": "MAND",
+      "disposition": "BLOCK",
+      "template": "the mandate changed before the commit point"
+    },
+    {
+      "id": "AUTH-14",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "the standing instruction changed before the commit point"
+    },
+    {
+      "id": "MAND-08",
+      "code": "MAND",
+      "disposition": "BLOCK",
+      "template": "the mandate's daily limit {} would be exceeded ({} already released)"
+    },
+    {
+      "id": "ACCP-02",
+      "code": "ACCP",
+      "disposition": "PASS",
+      "template": "released"
     }
   ]
 }
