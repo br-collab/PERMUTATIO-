@@ -63,7 +63,7 @@ def test_the_call_back_is_proposed_by_the_agent_and_made_by_a_different_human() 
     (entry,) = lab.release.beneficiaries(BW)
     assert entry["maker"] == "agent.intake" and entry["maker_is_agent"] is True
     assert entry["checker"] == "P-ALICE"
-    assert entry["callback_reference"].startswith("SIM-CALLBACK-ON-FILE")
+    assert entry["callback_reference"].startswith("SIM-TEL-BRIGHTWELL")
 
 
 def test_an_agent_cannot_make_the_call_back() -> None:

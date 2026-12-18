@@ -164,6 +164,53 @@ BREAK_POINTS = ("beneficiary-bank", "clearer")
 """Where the live demo's payment goes silent (ORDER PERMUTATIO-2)."""
 
 
+def run_diversion() -> dict[str, object]:
+    """A supplier is paid, then an email says its bank details changed (charter 8.7, 8.8 rule 3).
+
+    The client's treasurer approves the second payment, and the release engine still holds it
+    (BENE) until a different human calls back on a number already on file.
+    """
+    say = print
+    lab = MessageLab.fresh(seed=13)
+    genuine = _party("Hartley Supplies")
+    changed = Party(genuine.name, genuine.address, "SIM-EXT-HARTLEY-CHANGED")
+    say(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: the supplier's bank details change\n")
+    first = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "12000.00", "USD", creditor=genuine)
+    lab.approve_as_client(first)
+    lab.send(first)
+    say(f"09:00  {genuine.name} is paid {_usd(first.amount)} at account {genuine.account}.")
+    say("       Its first payment went through the call-back (8.7), so it is a known supplier.")
+    second = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "12000.00", "USD", creditor=changed)
+    say(f"10:30  An email arrives: {genuine.name} has new bank details, account {changed.account}.")
+    say(f"       Brightwell instructs {_usd(second.amount)} to the new account.")
+    lab.authorize(second, "brightwell.treasurer")
+    say("       Brightwell's treasurer approves the exact payment. The email looked genuine.")
+    held_code = ""
+    try:
+        lab.send(second)
+    except NotReleased as held:
+        view = held.result.view("person")
+        held_code = str(view["code"])
+        say(f"10:35  The release engine did not release it: {view['status']} ({held_code}).")
+        say(f"       {view['reason']}.")
+        say("       A changed account is a new beneficiary. Nothing was sent.")
+    sent_before = len(lab.store.events("MESSAGE_OUT"))
+    lab.verify_beneficiary(second)
+    say("11:10  Talvane's payments operations call Brightwell back on a number already on file.")
+    lab.send(second)
+    sent_after = len(lab.store.events("MESSAGE_OUT"))
+    say(f"11:12  The call-back is recorded by a different person. Released and sent: {sent_after}.")
+    return {
+        "healthy": held_code == "BENE" and sent_before == 1 and sent_after == 2,
+        "held_code": held_code,
+        "approved_by_client": True,
+        "sent_before_call_back": sent_before,
+        "sent_after_call_back": sent_after,
+        "old_account": genuine.account,
+        "new_account": changed.account,
+    }
+
+
 def run_live(
     beneficiary: str, amount: str, out: Path | None = None, break_at: str = "beneficiary-bank"
 ) -> dict[str, object]:
@@ -1394,6 +1441,7 @@ def main(argv: list[str] | None = None) -> int:
         default="beneficiary-bank",
         help="where it goes silent: after the Fed settles it, or before it reaches the Fed",
     )
+    sub.add_parser("diversion", help="a supplier's bank details change and the payment is held")
     route = sub.add_parser("route", help="ask the rail gate which rail carries a payment")
     route.add_argument("--currency", required=True)
     route.add_argument("--amount", required=True)
@@ -1443,6 +1491,8 @@ def main(argv: list[str] | None = None) -> int:
             args.currency, args.amount, args.value_date, args.need, args.at, args.rail, args.on_us
         )
         return 0
+    if args.command == "diversion":
+        return 0 if run_diversion()["healthy"] else 1
     if args.command == "live":
         return (
             0 if run_live(args.beneficiary, args.amount, args.out, args.break_at)["healthy"] else 1

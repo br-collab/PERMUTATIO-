@@ -164,6 +164,38 @@ class Directory:
         return person
 
 
+@dataclass(frozen=True)
+class CallbackNumbers:
+    """The register of call-back numbers on file, one list per client (charter 8.7).
+
+    The numbers are recorded at onboarding (data/callback_numbers.json). A number that arrives
+    with a payment request, or with an email asking for a change, is never on file, and the
+    engine has no way to add one.
+    """
+
+    numbers: dict[str, frozenset[str]]
+    version: str = "inline"
+
+    @classmethod
+    def load(cls, data_dir: Path = DEFAULT_DATA_DIR) -> CallbackNumbers:
+        doc: dict[str, Any] = json.loads(
+            (data_dir / "callback_numbers.json").read_text(encoding="utf-8")
+        )
+        numbers = {k: frozenset(v) for k, v in doc["clients"].items()}
+        if any(not v for v in numbers.values()):
+            raise PermutatioError("a client has no call-back number on file")
+        return cls(numbers=numbers, version=doc["version"])
+
+    def on_file(self, principal: str, number: str) -> bool:
+        return number.strip() in self.numbers.get(principal, frozenset())
+
+    def first(self, principal: str) -> str:
+        found = sorted(self.numbers.get(principal, frozenset()))
+        if not found:
+            raise AuthorityError(f"no call-back number is on file for {principal}")
+        return found[0]
+
+
 # ---- the order and its digest --------------------------------------------------------------------
 
 
@@ -329,6 +361,8 @@ class ReleaseEngine:
     require_verified_beneficiary: bool = False
     """Charter 8.7: hold a payment to a new beneficiary, or to changed bank details, until a
     different human has verified it after a call-back. Off by default: see ORDER PERMUTATIO-21."""
+    callback_numbers: CallbackNumbers | None = None
+    """When set, a call-back reference must be a number on file for the principal (ORDER 24)."""
 
     # -- reads from the store (one truth) --
     def _latest(self, kind: str, key: str, value: str) -> dict[str, Any] | None:
@@ -456,6 +490,12 @@ class ReleaseEngine:
             raise AuthorityError(f"{who} is not entitled to verify beneficiaries for {principal}")
         if not callback_reference.strip():
             raise AuthorityError("a call-back reference to a number already on file is required")
+        if self.callback_numbers is not None and not self.callback_numbers.on_file(
+            principal, callback_reference
+        ):
+            raise AuthorityError(
+                f"{callback_reference.strip()} is not a number on file for {principal} (8.7)"
+            )
         proposals = [
             e.payload for e in self.store.events(BENEFICIARY_PROPOSED)
             if (e.payload["principal"], e.payload["account"], e.payload["name"])
