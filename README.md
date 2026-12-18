@@ -9,6 +9,17 @@ PERMUTATIO is a G5 payments, liquidity and correspondent banking simulator. It m
 
 The design principle is **control by design**. Agents will do the work, a deterministic release engine will execute, and humans hold the authority. The controls are written as code and tested as code, not written into prompts.
 
+## What it does now
+
+In one paragraph: five fictional banks in one group move money for retail, commercial, large multinational and bank clients. A payment is instructed, screened, approved by a person entitled for that client, and released once by a deterministic engine under the client's mandate. It is reserved against settled cash, sent as ISO 20022 messages, settled or rejected, reconciled to the bank's own books and replayed from the record. Agents may propose and may never release. Every refusal carries a rule and a registered reason that people see and the agent does not.
+
+- **Payments and liquidity:** rails and a rail gate, sweeps into money market funds, FX hedging for a client's group treasury, cash forecasts with intervals, weekend positions, a conditional hold on a tokenized deposit, and a correspondent bank platform.
+- **Fraud and call-back controls:** new or changed bank details are held until a different person calls back a number on file; only assigned bank staff may do it.
+- **Know Your Agent (KYA):** each agent has a mandate, signs its handoffs, and is checked against a register. A breach is refused, noticed on a separate channel, alerted by policy and quarantines the agent. Signing keys rotate every 30 days by automation.
+- **Ask it anything:** a read-only query layer (26 views, 34 worked examples) and an RDF graph with SPARQL examples.
+
+**For a reviewer:** start with the [review guide](docs/REVIEW-GUIDE.md). It says what is enforced by structure, what by convention and what only by a test, what the last red team found, and how to check each claim.
+
 **See it live:** start with [why it exists](https://br-collab.github.io/PERMUTATIO-/walkthrough/#why), then the [dashboards](https://br-collab.github.io/PERMUTATIO-/): PRAETORIUM (the bank), ATRIUM (the client) and the walkthrough, published from this repository on every change.
 
 **Know Your Agent (KYA).** Open the [revocation case in PRAETORIUM](https://br-collab.github.io/PERMUTATIO-/praetorium.html#kya) to see who requested the investigation, which agent accepted it, and why its completed work went to a human. The example comes from the standalone advisory orchestration simulator. Run `python -m permutatio.orchestration_demo --kya-audit` to generate all four synthetic cases.
@@ -121,6 +132,7 @@ Built in orders, each with must-fail tests. This README is the authoritative lis
 | **PERMUTATIO-42** | A read-only replica of the agent registry, rebuilt from the KYA events alone; it matches the live registry for every agent, status and mandate, holds no secret, and no decision module may use it (a lagging copy could show a revoked agent as active) | **Built** |
 | **PERMUTATIO-43** | Decision D22 set: a register of six refusal alert rules with a stated basis each (a mandate breach alerts every time; three signature failures in ten minutes; a spike of five refusals in ten minutes, and others), recorded for people, never returned to the agent, and never disabling an agent | **Built** |
 | **PERMUTATIO-44** | Notices on a separate channel (charter 8.8 rule 1): a mandate breach and every policy alert becomes a notice a registered bank person acknowledges; open and overdue notices are listed; agents cannot read or acknowledge them | **Built** |
+| **PERMUTATIO-46** | Fixes from the red team review: a scheduled key rotation only through the rotator and only for a known, due key; an event rotation and a mandate change need two different registered bank staff; the notice board isolation test reads real imports; an agent that breaches its mandate with a verified signature is quarantined. No way yet to lift a quarantine | **Built** |
 | **PERMUTATIO-45** | Decision D24: split key custody, automated 30 day key rotation, an event (compromise, personnel, weakened algorithm) overrides with two people and no overlap; a key past its period is refused so a failed rotation fails safe; replica and alert follow rotations | **Built** |
 | **PERMUTATIO-30** | The model-call record and citation checking (charter 8.5): every call retained exactly with versions and digests, a statement shown only if it cites a record the model was given, that exists, that is not a model output, and that holds its quote; tampering detected | **Built** |
 | **PERMUTATIO-29** | A read-only query layer (`permutatio query`): SQL over a snapshot of the event store, SELECT only (authorizer enforced), row and time caps, eight views, and a rules table, ten worked examples, table, JSON and CSV output | **Built** |
