@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from permutatio.ledger import EventStore
+from permutatio.release import RuleRegister
 
 MARKER = "SIMULATOR, NO REAL MONEY, NOT A BANK"
 MAX_ROWS = 1000
@@ -54,6 +55,9 @@ _VIEWS = (
        WHERE d.disposition != 'PASS'
          AND d.seq = (SELECT MAX(x.seq) FROM v_release_decisions x
                       WHERE x.order_id = d.order_id)""",
+    """CREATE VIEW v_decisions_with_rules AS
+       SELECT d.seq, d.order_id, d.disposition, d.code, r.statement, r.charter
+       FROM v_release_decisions d JOIN rules r ON r.code = d.code""",
     """CREATE VIEW v_approvals AS
        SELECT seq,
               json_extract(payload, '$.order_id') AS order_id,
@@ -130,6 +134,17 @@ class QuerySession:
     def snapshot(cls, store: EventStore) -> QuerySession:
         conn = sqlite3.connect(":memory:")
         conn.deserialize(store.conn.serialize())
+        conn.execute(
+            "CREATE TABLE rules (code TEXT PRIMARY KEY, dispositions TEXT, statement TEXT, "
+            "charter TEXT)"
+        )
+        conn.executemany(
+            "INSERT INTO rules VALUES (?, ?, ?, ?)",
+            [
+                (r.code, ",".join(r.dispositions), r.statement, r.charter)
+                for r in RuleRegister.load().rules.values()
+            ],
+        )
         for view in _VIEWS:
             conn.execute(view)
         conn.execute("PRAGMA query_only = ON")
@@ -177,6 +192,12 @@ EXAMPLES: tuple[Example, ...] = (
         "why-held",
         "Which payments are held, and why?",
         "SELECT order_id, code, reason FROM v_why_held ORDER BY seq",
+    ),
+    Example(
+        "decision-rules",
+        "Which rule produced each decision, in the rule's own words?",
+        "SELECT order_id, disposition, code, statement, charter FROM v_decisions_with_rules "
+        "ORDER BY seq",
     ),
     Example(
         "decisions",

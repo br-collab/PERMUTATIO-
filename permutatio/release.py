@@ -173,6 +173,46 @@ class Directory:
         return person
 
 
+class RuleUnknown(PermutatioError):
+    """A rule code the register does not hold."""
+
+
+@dataclass(frozen=True)
+class Rule:
+    code: str
+    dispositions: tuple[str, ...]
+    statement: str
+    charter: str
+
+
+@dataclass(frozen=True)
+class RuleRegister:
+    """The release engine's decision codes, each with the rule in its own words (ORDER 31).
+
+    The register is data (data/rules.json). A drift test ties it to the code in both
+    directions, so a code cannot be added or dropped without the register changing.
+    """
+
+    rules: dict[str, Rule]
+    version: str = "inline"
+
+    @classmethod
+    def load(cls, data_dir: Path = DEFAULT_DATA_DIR) -> RuleRegister:
+        doc: dict[str, Any] = json.loads((data_dir / "rules.json").read_text(encoding="utf-8"))
+        rules = {
+            r["code"]: Rule(r["code"], tuple(r["dispositions"]), r["statement"], r["charter"])
+            for r in doc["rules"]
+        }
+        if len(rules) != len(doc["rules"]):
+            raise PermutatioError("a rule code is listed twice in rules.json")
+        return cls(rules=rules, version=doc["version"])
+
+    def statement(self, code: str) -> str:
+        if code not in self.rules:
+            raise RuleUnknown(f"{code} is not in the rule register")
+        return self.rules[code].statement
+
+
 @dataclass(frozen=True)
 class CallbackNumbers:
     """The register of call-back numbers on file, one list per client (charter 8.7).
