@@ -1,0 +1,19 @@
+# Code owners for PERMUTATIO.
+# Every path below controls what the simulator may release, who may authorize,
+# or how a change is judged. A change here needs the owner's review.
+# Note: the ruleset on main does not yet require code owner review.
+# Turn that on once a second approving identity exists.
+
+/.github/                   @br-collab
+/data/                      @br-collab
+/tests/                     @br-collab
+/scripts/                   @br-collab
+/docs/governance/           @br-collab
+/permutatio/release.py      @br-collab
+/permutatio/kya.py          @br-collab
+/permutatio/key_policy.py   @br-collab
+/permutatio/alert_policy.py @br-collab
+/permutatio/notices.py      @br-collab
+/permutatio/ledger.py       @br-collab
+/pyproject.toml             @br-collab
+/uv.lock                    @br-collab
