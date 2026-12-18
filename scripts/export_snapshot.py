@@ -838,6 +838,116 @@ def intraday_block(now: datetime) -> dict[str, Any]:
     }
 
 
+def agent_control(now: datetime) -> dict[str, Any]:
+    """The agent control plane as the event store records it (ORDER PERMUTATIO-47).
+
+    Read only. Agents, alerts, notices, key rotations and quarantines are read through the
+    query layer's views, the registry replica and the notice board, from one demo day's
+    events. Nothing is decided here and nothing is typed: a status, a due time or an overdue
+    flag is what the registered code computed. No key and no secret is copied, only the
+    version, the age and who generated and who holds it.
+    """
+    from permutatio import query
+    from permutatio.alert_policy import AlertPolicy
+    from permutatio.key_policy import KeyPolicy
+    from permutatio.notices import NoticeBoard
+    from permutatio.registry_replica import RegistryReplica
+    from permutatio.release import RuleRegister
+
+    reasons = RuleRegister.load().reasons
+    lab = query.demo_day()
+    events = lab.store.events()
+    session = query.QuerySession.snapshot(lab.store, as_of=now)
+    replica = RegistryReplica.from_events(events)
+    policy = KeyPolicy.load()
+
+    def rows(sql: str) -> list[dict[str, Any]]:
+        result = session.run(sql)
+        return [dict(zip(result.columns, row, strict=True)) for row in result.rows]
+
+    quarantined = {r["instance"]: r for r in rows("SELECT * FROM v_agent_quarantines ORDER BY seq")}
+    agents: list[dict[str, Any]] = []
+    for a in rows("SELECT * FROM v_agents ORDER BY seq"):
+        known = replica.agent(a["instance"])
+        key = None
+        if a["keyed"] and known is not None and known.key_since is not None:
+            key = {
+                "version": known.key_version,
+                "since": known.key_since.isoformat(),
+                "due": (known.key_since + policy.cryptoperiod).isoformat(),
+                "rotations": known.key_rotations,
+            }
+        q = quarantined.get(a["instance"])
+        agents.append(
+            {
+                "instance": a["instance"],
+                "role": a["role"],
+                "principal": a["principal"],
+                "status": a["status_as_of"],
+                "expires": a["expires"],
+                "tools": json.loads(a["mandate_tools"] or "[]"),
+                "autonomy": a["autonomy"],
+                "disabled_by": a["disabled_by"],
+                "quarantined_at": q["at"] if q else None,
+                "quarantine_reason": q["reason_id"] if q else None,
+                "quarantine_reason_text": reasons[q["reason_id"]].template if q else None,
+                "key": key,
+            }
+        )
+    alerts = [
+        {**r, "rule_codes": json.loads(r["rule_codes"] or "[]")}
+        for r in rows("SELECT * FROM v_agent_alerts ORDER BY seq")
+    ]
+    notices = []
+    for n in NoticeBoard.from_events(events).all():
+        acknowledged = n.acknowledged_by is not None
+        notices.append(
+            {
+                "seq": n.seq,
+                "kind": n.kind,
+                "alert_id": n.alert_id,
+                "severity": n.severity,
+                "recipient": n.to,
+                "instance": n.instance,
+                "subject": n.subject,
+                "raised_at": n.raised_at.isoformat(),
+                "due": n.due.isoformat(),
+                "state": "ACKNOWLEDGED" if acknowledged else "OPEN",
+                "overdue": (not acknowledged) and now > n.due,
+                "acknowledged_by": n.acknowledged_by,
+                "acknowledged_at": n.acknowledged_at.isoformat() if n.acknowledged_at else None,
+            }
+        )
+    rotations = [
+        {**r, "approved_by": json.loads(r["approved_by"]) if r["approved_by"] else None}
+        for r in rows("SELECT * FROM v_key_rotations ORDER BY seq")
+    ]
+    return {
+        "as_of_utc": now.isoformat(),
+        "agents": agents,
+        "alerts": alerts,
+        "notices": notices,
+        "rotations": rotations,
+        "policy": {
+            "cryptoperiod_days": policy.cryptoperiod.days,
+            "overlap_seconds": int(policy.overlap.total_seconds()),
+            "acknowledge_within_seconds": {
+                k: int(v.total_seconds()) for k, v in AlertPolicy.load().acknowledge_within.items()
+            },
+        },
+        "counts": {
+            "agents": len(agents),
+            "quarantined_ever": len(quarantined),
+            "revoked": sum(1 for a in agents if a["status"] == "revoked"),
+            "alerts": len(alerts),
+            "open_notices": sum(1 for n in notices if n["state"] == "OPEN"),
+            "overdue_notices": sum(1 for n in notices if n["overdue"]),
+            "keyed": sum(1 for a in agents if a["key"]),
+            "rotations": len(rotations),
+        },
+    }
+
+
 def build() -> dict[str, Any]:
     refdata = load_reference_data()
     store = EventStore(":memory:")
@@ -1039,6 +1149,7 @@ def build() -> dict[str, Any]:
         "people": people(),
         "dictionary": dictionary(),
         "readiness": readiness(clock),
+        "agent_control": agent_control(NOW),
         "forecasting": forecasting(),
         "cash_day": cash_day(),
     }
