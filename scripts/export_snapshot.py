@@ -386,6 +386,7 @@ def release_morning() -> dict[str, Any]:
     """
     lab = MessageLab.fresh(seed=13)
     sent = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "126400.00", "USD", creditor=STREET_PARTY)
+    lab.verify_beneficiary(sent)
     lab.authorize(sent, "brightwell.treasurer")
     lab.send(sent)
     waiting = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "248900.00", "USD",
@@ -393,8 +394,10 @@ def release_morning() -> dict[str, Any]:
     big = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "300000.00", "USD", creditor=STREET_PARTY)
     lab.authorize(big, "brightwell.treasurer")
     listed = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD", creditor=VOSKAR)
+    lab.verify_beneficiary(listed)
     lab.authorize(listed, "brightwell.treasurer")
     ana = lab.instruct_and_reserve("SIM-CLI-ANA", "1850.00", "USD")
+    lab.verify_beneficiary(ana)
     lab.authorize(ana, "ana.r")
     lab.send(ana)
     for pay in (waiting, big, listed):

@@ -14,6 +14,7 @@ def test_f09_halt_between_release_and_dispatch(
     lab = MessageLab.fresh(path=path)
     operator = MessageLab.open(path)
     pay = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD")
+    lab.verify_beneficiary(pay)
     lab.authorize(pay, "brightwell.treasurer")
     dispatch = lab._apply_send
 
@@ -45,6 +46,7 @@ def test_f09_original_settles_between_release_and_replacement_dispatch(
         original.currency.value,
         replaces=original,
     )
+    lab.verify_beneficiary(replacement)
     lab.authorize(replacement, "brightwell.treasurer")
     clearer_lab = MessageLab.open(path)
     dispatch = lab._apply_send

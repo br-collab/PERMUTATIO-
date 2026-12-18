@@ -41,7 +41,7 @@ Charter 8.8 rule 3: "New beneficiaries are never added by an agent alone." Chart
 
 Switching it on for every engine broke 85 existing tests. They pay brand-new beneficiaries by design: hypothesis-generated names, and a message lab that derives a creditor account from the creditor's name. I did not seed fixtures to silence them, because a fixture that pre-verifies every payee defeats the control it is meant to exercise. The default-on test is a **strict expected failure** (`test_the_control_is_on_by_default`), so the gap stays visible, and CI turns red the day the default is flipped without removing its marker.
 
-The next increment: turn it on in the message lab and the CLI, and add the call-back step to the live demo, where it belongs, since paying a new supplier is exactly the story. The fuzz tests keep the setting off, on purpose.
+ORDER PERMUTATIO-22 turned it on in the message lab and added the call-back step to the live demo. The fuzz tests keep the setting off, on purpose, and so do directly built engines.
 
 ## 4. Limits
 

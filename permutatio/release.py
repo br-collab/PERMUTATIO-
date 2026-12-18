@@ -636,14 +636,6 @@ class ReleaseEngine:
                 order, digest, mandate, checkers, standing_version, position, now, checks, done
             )
 
-        if self.require_verified_beneficiary and not self.beneficiary_verified(
-            order.principal, order.beneficiary_account, order.beneficiary_name
-        ):
-            return done(
-                Disposition.HOLD, "BENE",
-                "a new beneficiary, or changed bank details: a different human must verify it "
-                "after a call-back on a number already on file (8.7, 8.8 rule 3)",
-            )  # fmt: skip
         approvals = [
             e.payload for e in self.store.events("APPROVAL") if e.payload["order_id"] == order_id
         ]
@@ -673,6 +665,14 @@ class ReleaseEngine:
             return done(
                 Disposition.HOLD, "AUTH",
                 "above the checker threshold: a confirmation on a second channel is required (B5)",
+            )  # fmt: skip
+        if self.require_verified_beneficiary and not self.beneficiary_verified(
+            order.principal, order.beneficiary_account, order.beneficiary_name
+        ):
+            return done(
+                Disposition.HOLD, "BENE",
+                "a new beneficiary, or changed bank details: a different human must verify it "
+                "after a call-back on a number already on file (8.7, 8.8 rule 3)",
             )  # fmt: skip
         checks.append(("approval", f"checker {sorted(checkers)} bound to the digest"))
         return self._after_approval(
