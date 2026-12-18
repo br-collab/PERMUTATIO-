@@ -85,6 +85,7 @@ agent action: it is the engine executing a person's approval or standing instruc
 
 BENEFICIARY_PROPOSED = "BENEFICIARY_PROPOSED"
 BENEFICIARY_VERIFIED = "BENEFICIARY_VERIFIED"
+BENEFICIARY_REVOKED = "BENEFICIARY_REVOKED"
 BANK_ORG = "Talvane Bank"
 """The organisation whose staff make the call-back (data/people.json, field org)."""
 CALLBACK_PROPOSED = "CALLBACK_NUMBER_PROPOSED"
@@ -508,10 +509,11 @@ class ReleaseEngine:
             raise AuthorityError(
                 f"{callback_reference.strip()} is not a number on file for {principal} (8.7)"
             )
+        since = self._last_revoked(principal, account, name)
         proposals = [
             e.payload for e in self.store.events(BENEFICIARY_PROPOSED)
             if (e.payload["principal"], e.payload["account"], e.payload["name"])
-            == (principal, account, name)
+            == (principal, account, name) and e.seq > since
         ]  # fmt: skip
         if not proposals:
             raise AuthorityError("this beneficiary was never proposed")
@@ -600,12 +602,43 @@ class ReleaseEngine:
              "checker": who},
         )  # fmt: skip
 
+    def _last_revoked(self, principal: str, account: str, name: str) -> int:
+        """The event number of the latest revocation of this beneficiary, or 0."""
+        return max(
+            (e.seq for e in self.store.events(BENEFICIARY_REVOKED)
+             if (e.payload["principal"], e.payload["account"], e.payload["name"])
+             == (principal, account, name)),
+            default=0,
+        )  # fmt: skip
+
     def beneficiaries(self, principal: str) -> list[dict[str, Any]]:
+        """The verified beneficiaries that have not been revoked since their call-back."""
         return [
             e.payload
             for e in self.store.events(BENEFICIARY_VERIFIED)
             if e.payload["principal"] == principal
+            and e.seq > self._last_revoked(principal, e.payload["account"], e.payload["name"])
         ]
+
+    def revoke_beneficiary(
+        self, actor: str, principal: str, account: str, name: str, reason: str
+    ) -> None:
+        """One bank human stops a verified beneficiary being paid, at once. Revoking reduces
+        risk, so it needs one person and a reason. Reinstating needs a new proposal and a new
+        call-back."""
+        who = self.directory.require(actor, "revoke_mandate")
+        if not self.directory.is_bank_staff(who):
+            raise AuthorityError(f"{who} is not bank staff: the bank revokes beneficiaries")
+        if not reason.strip():
+            raise PermutatioError("a revocation needs a reason")
+        if not self.beneficiary_verified(principal, account, name):
+            raise PermutatioError("this beneficiary is not verified, so there is nothing to revoke")
+        self.store.append(
+            f"beneficiary-revoked:{principal}:{account}:{len(self.store.events(BENEFICIARY_REVOKED))}",
+            BENEFICIARY_REVOKED,
+            {"principal": principal, "account": account, "name": name, "by": who,
+             "reason": reason.strip()},
+        )  # fmt: skip
 
     def beneficiary_verified(self, principal: str, account: str, name: str) -> bool:
         return any(

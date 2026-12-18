@@ -78,6 +78,7 @@ from permutatio.rails import Disposition, Position
 from permutatio.refdata import ReferenceData, load_reference_data
 from permutatio.release import (
     BENEFICIARY_PROPOSED,
+    BENEFICIARY_REVOKED,
     BENEFICIARY_VERIFIED,
     CALLBACK_CHANGED,
     CALLBACK_PROPOSED,
@@ -1465,6 +1466,7 @@ class MessageLab:
                 "AGENT_PAYMENT_REVOKED",
                 BENEFICIARY_PROPOSED,
                 BENEFICIARY_VERIFIED,
+                BENEFICIARY_REVOKED,
                 CALLBACK_PROPOSED,
                 CALLBACK_CHANGED,
             ):
