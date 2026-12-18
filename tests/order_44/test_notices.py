@@ -147,3 +147,11 @@ def test_the_demo_day_has_one_open_notice_and_one_acknowledged() -> None:
     assert len(rows) == 1 and rows[0][1] == "MANDATE"
     everything = session.run("SELECT acknowledged_by FROM v_notices ORDER BY seq").rows
     assert sorted(str(r[0]) for r in everything) == ["None", "P-ALICE"]
+
+
+def test_breach_quarantines_the_sender_only() -> None:
+    store, desk = _breach()
+    sender = desk.workers["investigations"].instance
+    assert desk.registry.key_status(sender) == "quarantined"
+    assert desk.registry.key_status(desk.workers["reconciliation"].instance) == "active"
+    assert len(store.events("KYA_QUARANTINED")) == 1
