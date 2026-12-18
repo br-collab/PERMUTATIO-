@@ -360,10 +360,10 @@ class ReleaseEngine:
     directory: Directory
     register: RailRegister = field(default_factory=RailRegister.load)
     clock: Clock = field(default_factory=Clock)
-    require_verified_beneficiary: bool = False
+    require_verified_beneficiary: bool = True
     """Charter 8.7: hold a payment to a new beneficiary, or to changed bank details, until a
     different human has verified it after a call-back. Off by default: see ORDER PERMUTATIO-21."""
-    callback_numbers: CallbackNumbers | None = None
+    callback_numbers: CallbackNumbers | None = field(default_factory=CallbackNumbers.load)
     """When set, a call-back reference must be a number on file for the principal (ORDER 24)."""
 
     # -- reads from the store (one truth) --
