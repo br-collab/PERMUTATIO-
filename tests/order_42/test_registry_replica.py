@@ -37,7 +37,7 @@ def _world() -> tuple[Registry, EventStore]:
     reg.enroll(_identity("c"), mandate=AgentMandate(frozenset({"observe"}), "A1"))
     reg.change_mandate(
         "SIM-b", AgentMandate(frozenset({"investigate", "observe"}), "A2"),
-        maker="p.one", checker="p.two",
+        maker="P-ALICE", checker="P-BOB",
     )  # fmt: skip
     reg.disable("SIM-a", "suspended", by="p.one")
     reg.disable("SIM-c", "revoked", by="p.two")
