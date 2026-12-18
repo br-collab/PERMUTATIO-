@@ -1,0 +1,36 @@
+{
+  "version": "E1-CALLBACKS-2026-12-17",
+  "effective_from": "2026-12-17",
+  "source_type": "synthetic",
+  "note": "Fictional call-back numbers on file, one list per client (charter 8.7). The numbers were recorded at onboarding. They are never taken from a payment request or from an email that asks for a change. Identifiers use the SIM- namespace.",
+  "clients": {
+    "SIM-CLI-ANA": [
+      "SIM-TEL-ANA-0001"
+    ],
+    "SIM-CLI-BRIGHTWELL": [
+      "SIM-TEL-BRIGHTWELL-0001",
+      "SIM-TEL-BRIGHTWELL-0002"
+    ],
+    "SIM-CLI-ORVANE-US": [
+      "SIM-TEL-ORVANE-US-0001"
+    ],
+    "SIM-CLI-ORVANE-DE": [
+      "SIM-TEL-ORVANE-DE-0001"
+    ],
+    "SIM-CLI-ORVANE-UK": [
+      "SIM-TEL-ORVANE-UK-0001"
+    ],
+    "SIM-CLI-ORVANE-JP": [
+      "SIM-TEL-ORVANE-JP-0001"
+    ],
+    "SIM-CLI-ORVANE-CH": [
+      "SIM-TEL-ORVANE-CH-0001"
+    ],
+    "SIM-CLI-QUILLFERN": [
+      "SIM-TEL-QUILLFERN-0001"
+    ],
+    "SIM-CLI-COSTASERENA": [
+      "SIM-TEL-COSTASERENA-0001"
+    ]
+  }
+}

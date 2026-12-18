@@ -4,6 +4,8 @@ One folder per build order, so every test traces back to the order that required
 
 | Folder | Order | What it proves | State |
 |---|---|---|---|
+| `order_24/` | PERMUTATIO-24, call-back numbers on file | A number from the email or another client is refused; the register covers every client; the lab uses a number on file | Passing |
+| `order_23/` | PERMUTATIO-23, the diverted-account demo | The changed account is held (`BENE`), one message sent until the call-back, two after; the command exits clean | Passing |
 | `order_22/` | PERMUTATIO-22, the lab requires the call-back | A new supplier is held until a different human records the call-back; a second payment needs none; the same name on a new account is held; the record names the agent proposer and the human verifier | Passing |
 | `order_21/` | PERMUTATIO-21, beneficiary verification | An agent can propose but never verify; the verifier is a different, entitled human with a call-back reference; changed account or name is a new beneficiary; an unverified beneficiary is held at release. One strict expected failure: the control is not on by default | Passing, one expected failure |
 | `order_20/` | PERMUTATIO-20, signed results and unvalidated handoffs | A keyed worker must sign its result; replay across request and result is refused; a forged completion leaves the task open; failed source checks are held; an unchecked accepted result is an incident; the seal covers the flag | Passing |

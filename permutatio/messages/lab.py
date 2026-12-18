@@ -79,6 +79,7 @@ from permutatio.refdata import ReferenceData, load_reference_data
 from permutatio.release import (
     BENEFICIARY_PROPOSED,
     BENEFICIARY_VERIFIED,
+    CallbackNumbers,
     Directory,
     Mandate,
     Order,
@@ -377,7 +378,11 @@ class MessageLab:
         self.street = Street(self)
         self.clearer = UsdClearer(self)
         self.release = ReleaseEngine(
-            self.store, Directory.load(), clock=self.rail_clock, require_verified_beneficiary=True
+            self.store,
+            Directory.load(),
+            clock=self.rail_clock,
+            require_verified_beneficiary=True,
+            callback_numbers=CallbackNumbers.load(),
         )
         self.watchlist = Watchlist.load()
 
@@ -700,8 +705,12 @@ class MessageLab:
             order.principal,
             order.beneficiary_account,
             order.beneficiary_name,
-            callback_reference or f"SIM-CALLBACK-ON-FILE-{order.principal}",
+            callback_reference or self._on_file_number(order.principal),
         )
+
+    def _on_file_number(self, principal: str) -> str:
+        numbers = self.release.callback_numbers
+        return numbers.first(principal) if numbers is not None else f"SIM-CALLBACK-{principal}"
 
     def halt(self, by: str, on: bool = True) -> None:
         """A person freezes (or resumes) every release from the lab (8.3 rule 7)."""
