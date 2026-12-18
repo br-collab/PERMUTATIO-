@@ -97,6 +97,30 @@ EXAMPLES: tuple[SparqlExample, ...] = (
         "ORDER BY ?code",
     ),
     SparqlExample(
+        "reasons-per-rule",
+        "How many reasons does each release rule give?",
+        "SELECT ?code (COUNT(?reason) AS ?reasons)\n"
+        "WHERE { ?reason a perm:Reason ; perm:ofRule ?rule . ?rule perm:code ?code }\n"
+        "GROUP BY ?code ORDER BY ?code",
+    ),
+    SparqlExample(
+        "computed-reasons",
+        "Which reasons are computed elsewhere, and from which function?",
+        "SELECT ?id ?code ?expression ?symbol\n"
+        "WHERE { ?r a perm:Reason ; perm:reasonId ?id ; perm:expression ?expression ;\n"
+        "        perm:originSymbol ?symbol ; perm:ofRule ?rule . ?rule perm:code ?code }\n"
+        "ORDER BY ?id",
+    ),
+    SparqlExample(
+        "reasons-without-rule",
+        "Is any reason attached to a rule the register lacks? (None is the healthy answer.)",
+        "SELECT ?id\n"
+        "WHERE { ?r a perm:Reason ; perm:reasonId ?id .\n"
+        "        FILTER NOT EXISTS { ?r perm:ofRule ?rule . ?rule a perm:Rule } }\n"
+        "ORDER BY ?id",
+        expect_empty=True,
+    ),
+    SparqlExample(
         "terms-without-source",
         "Is any term made up: no source and no lookup record? (None is the healthy answer.)",
         "SELECT ?term ?label\n"

@@ -88,6 +88,7 @@ def build(
         ("Term", "Ontology term"),
         ("Source", "Source of a term"),
         ("Rule", "Release engine rule"),
+        ("Reason", "Reason the release engine gives under a rule"),
     ):
         add(_p(cls), RDF_TYPE, ("iri", RDFS_CLASS))
         add(_p(cls), RDFS_LABEL, ("str", label))
@@ -128,6 +129,24 @@ def build(
         add(node, _p("charterReference"), ("str", rule["charter"]))
         for d in rule["dispositions"]:
             add(node, _p("disposition"), ("str", d))
+
+    for reason in rules.get("reasons", []):
+        rid = _safe(reason["id"], "reason id")
+        code = _safe(reason["code"], "reason code")
+        node = _p(f"reason-{rid}")
+        add(node, RDF_TYPE, ("iri", _p("Reason")))
+        add(node, _p("reasonId"), ("str", rid))
+        add(node, _p("ofRule"), ("iri", _p(f"rule-{code}")))
+        for key, pred in (
+            ("disposition", "disposition"),
+            ("template", "template"),
+            ("expression", "expression"),
+            ("origin", "origin"),
+            ("origin_file", "originFile"),
+            ("origin_symbol", "originSymbol"),
+        ):
+            if key in reason:
+                add(node, _p(pred), ("str", str(reason[key])))
 
     return sorted(out, key=_sort_key)
 
