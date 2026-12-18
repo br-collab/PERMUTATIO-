@@ -20,6 +20,7 @@ from permutatio.kya import AgentMandate, Handoff, Identity, Refused, Registry
 from permutatio.ledger import EventStore
 from permutatio.orchestration_demo import Case, Desk, Evidence
 from permutatio.query import EXAMPLES, QuerySession, demo_day, example
+from tests.approval_helpers import change_mandate
 
 NOW = datetime(2027, 3, 3, 12, tzinfo=UTC)
 SCOPE = "Commercial / USD-EUR"
@@ -90,9 +91,9 @@ def test_a_public_key_is_recorded_only_as_a_digest() -> None:
 def test_disablement_and_mandate_changes_are_recorded_with_the_people() -> None:
     store = EventStore()
     registry, _, _a, _b = _world(store)
-    registry.change_mandate(
-        "SIM-reconciliation", AgentMandate(frozenset({"investigate", "observe"}), "A2"),
-        maker="P-ALICE", checker="P-BOB",
+    change_mandate(
+        registry, "SIM-reconciliation",
+        AgentMandate(frozenset({"investigate", "observe"}), "A2"), NOW,
     )  # fmt: skip
     registry.disable("SIM-reconciliation", "suspended", by="P-BOB")
     registry.disable("SIM-reconciliation", "revoked", by="P-ALICE")
@@ -109,9 +110,10 @@ def test_a_refused_change_writes_nothing() -> None:
     registry, _, _a, _b = _world(store)
     before = len(store.events())
     with pytest.raises(ValueError):
-        registry.change_mandate(
-            "SIM-reconciliation", AgentMandate(frozenset(), "A1"), maker="P-A", checker="P-A"
-        )
+        change_mandate(
+            registry, "SIM-reconciliation", AgentMandate(frozenset(), "A1"), NOW,
+            ("P-ALICE", "P-ALICE"),
+        )  # fmt: skip
     with pytest.raises(ValueError):
         registry.disable("SIM-reconciliation", by="SIM-client treasury")
     assert len(store.events()) == before

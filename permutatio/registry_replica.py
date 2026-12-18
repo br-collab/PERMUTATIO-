@@ -23,7 +23,14 @@ from permutatio.errors import PermutatioError
 from permutatio.ledger import EventRecord
 
 KYA_KINDS = frozenset(
-    {"KYA_ENROLLED", "KYA_DISABLED", "KYA_MANDATE_CHANGED", "KYA_KEY_ROTATED", "KYA_QUARANTINED"}
+    {
+        "KYA_ENROLLED",
+        "KYA_DISABLED",
+        "KYA_MANDATE_CHANGED",
+        "KYA_KEY_ROTATED",
+        "KYA_QUARANTINED",
+        "KYA_QUARANTINE_LIFTED",
+    }
 )
 
 
@@ -111,6 +118,8 @@ class RegistryReplica:
                 )
             elif e.kind == "KYA_QUARANTINED":
                 agents[p["instance"]] = _with(current, status="quarantined")
+            elif e.kind == "KYA_QUARANTINE_LIFTED":
+                agents[p["instance"]] = _with(current, status="active")
             elif e.kind == "KYA_DISABLED":
                 agents[p["instance"]] = _with(current, status=p["status"], disabled_by=p["by"])
             else:

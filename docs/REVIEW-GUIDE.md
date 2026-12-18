@@ -22,9 +22,9 @@ Detail per order is in the README status table. In short:
 | Correspondent platform | One gate for every vostro payment, nested banks, nostro reconciliation | 6 |
 | Corporate treasury | FX exposure and hedge proposals, forecasting with intervals, daily and hourly cash positions, weekend position, a conditional hold on a tokenized deposit | 8 to 15 |
 | Beneficiary controls | Verified beneficiaries, call-back to a number on file, maker-checker on a change of number, revocation, bank-only call-back, bank staff assigned to clients | 21 to 28, 41 |
-| Know Your Agent (KYA) | An agent register with mandate, signed handoffs, a sealed audit, refusals with registered reasons, alerts, notices on a separate channel, key custody with automated 30 day rotation, a read-only replica of the register | 17 to 20, 36, 40, 42 to 48 |
+| Know Your Agent (KYA) | An agent register with mandate, signed handoffs, a sealed audit, refusals with registered reasons, alerts, notices on a separate channel, key custody with automated 30 day rotation, a read-only replica of the register | 17 to 20, 36, 40, 42 to 48b |
 | Rules and reasons | Every release decision carries a rule code and a registered reason, tied to the code by drift tests; exported as an RDF graph with SPARQL examples | 31, 33, 34, 37, 39 |
-| Ask a question | A read-only query layer: SELECT only, row and time caps, 27 views, 35 worked examples | 29, 35 |
+| Ask a question | A read-only query layer: SELECT only, row and time caps, 30 views, 38 worked examples | 29, 35 |
 
 Run it: `uv run permutatio demo --out demo-out` plays one business day and exits non-zero if anything fails to reconcile, balance or replay.
 
@@ -75,7 +75,7 @@ Five paths, cheapest first. Status checked against `main` at commit `73500b9` by
 |---|---|---|
 | 1 | No gate on `main`; one account authors and merges | **Partly closed.** Pull request, CI and linear history now required. No human approval (section 5) |
 | 2 | A scheduled key rotation with no person, one hour after enrolment | **Closed against the public API.** Refused. Still reachable from inside the process (section 4) |
-| 3 | The two-person rule accepted invented names | **Closed** for event rotations and mandate changes: both must be distinct registered bank staff. Since order 48a, disabling an agent also needs a registered person of the bank or of the agent's principal. Not signed approvals |
+| 3 | The two-person rule accepted invented names | **Closed** for event rotations and mandate changes: both must be distinct registered bank staff. Since order 48a, disabling an agent also needs a registered person of the bank or of the agent's principal. Since order 48b the approvals are signed and bound to the exact action (stand-in keys only) |
 | 4 | The notice board isolation test was a text search | **Partly closed.** An `ast` check. No process boundary |
 | 5 | Alerts end in a list nobody must read | **Partly closed.** An authenticated mandate breach quarantines the agent. No human way to lift a quarantine, and overdue notices are listed, not escalated |
 

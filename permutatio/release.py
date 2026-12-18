@@ -127,6 +127,8 @@ class Directory:
     with no entry may authorize for nobody (fail closed)."""
     names: dict[str, dict[str, str]] = field(default_factory=dict)
     """person id -> name, organisation and role, for screens and records."""
+    signing_keys: dict[str, str] = field(default_factory=dict)
+    """person id -> the public key their signed approvals verify against (ORDER 48b)."""
     version: str = "inline"
 
     @classmethod
@@ -143,6 +145,7 @@ class Directory:
             approve_for={p["id"]: frozenset(p["approve_for"]) for p in doc["people"]},
             names={p["id"]: {"name": p["name"], "org": p["org"], "role": p["role"]}
                    for p in doc["people"]},
+            signing_keys={p["id"]: p["signing_key"] for p in doc["people"] if p.get("signing_key")},
             version=doc["version"],
         )  # fmt: skip
 

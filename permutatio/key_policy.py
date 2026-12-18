@@ -105,7 +105,7 @@ class Rotator:
                 reason=SCHEDULED,
                 generated_by=SERVICE_GENERATOR,
                 held_in=SERVICE_VAULT,
-                approved_by=None,
+                approvals=None,
                 now=now,
             )
             done.append(Rotation(instance, version, SCHEDULED))

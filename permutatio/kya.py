@@ -22,6 +22,16 @@ from tempfile import TemporaryDirectory
 from typing import Protocol
 
 from permutatio.alert_policy import AlertPolicy, AlertTracker
+from permutatio.approvals import (
+    ACTION_CHANGE_MANDATE,
+    ACTION_LIFT_QUARANTINE,
+    ACTION_ROTATE_KEY,
+    Approval,
+    check_pair,
+    lift_params,
+    mandate_params,
+    rotation_params,
+)
 from permutatio.key_policy import SCHEDULED, KeyPolicy
 from permutatio.ledger import EventStore
 from permutatio.release import Directory
@@ -201,6 +211,29 @@ class Registry:
         self._mandates: dict[str, AgentMandate] = {}
         self._mandate_log: list[dict[str, object]] = []
         self._verifier = verifier
+        self.approval_verifier: Verifier = verifier
+        """Verifies a person's signed approval against the key in the people register. It is the
+        agent verifier unless a simulation replaces it (ORDER 48b)."""
+        self._used_approvals: set[str] = set()
+
+    def _consume(
+        self, pair: tuple[Approval, Approval], action: str, subject: str, now: datetime
+    ) -> None:
+        """Record each approval as used, once. Called only after the action itself is valid."""
+        for a in pair:
+            self._used_approvals.add(a.approval_id)
+            self._emit(
+                "KYA_APPROVAL_USED",
+                {
+                    "approval_id": a.approval_id,
+                    "action": action,
+                    "subject": subject,
+                    "approver": a.approver,
+                    "valid_from": a.valid_from.isoformat(),
+                    "valid_to": a.valid_to.isoformat(),
+                    "used_at": now.isoformat(),
+                },
+            )
 
     def _emit(self, kind: str, payload: Mapping[str, object]) -> None:
         if self.store is None:
@@ -273,7 +306,7 @@ class Registry:
         reason: str,
         generated_by: str,
         held_in: str,
-        approved_by: tuple[str, str] | None,
+        approvals: tuple[Approval, ...] | None,
         now: datetime,
     ) -> None:
         """Accept event rotations only. The trusted host runs Rotator for scheduled work."""
@@ -283,7 +316,7 @@ class Registry:
             reason=reason,
             generated_by=generated_by,
             held_in=held_in,
-            approved_by=approved_by,
+            approvals=approvals,
             now=now,
             automated=False,
         )
@@ -296,7 +329,7 @@ class Registry:
         reason: str,
         generated_by: str,
         held_in: str,
-        approved_by: tuple[str, str] | None,
+        approvals: tuple[Approval, ...] | None,
         now: datetime,
         automated: bool,
     ) -> None:
@@ -326,18 +359,21 @@ class Registry:
             raise ValueError(
                 "custody is split: the generator and the holder differ and are not agents"
             )
+        pair: tuple[Approval, Approval] | None = None
         if reason == SCHEDULED:
-            if approved_by is not None:
+            if approvals:
                 raise ValueError("a scheduled rotation is automated and names no approver")
-        elif (
-            approved_by is None
-            or not isinstance(approved_by, tuple)
-            or len(approved_by) != 2
-            or approved_by[0] == approved_by[1]
-            or any(who in self._entries for who in approved_by)
-            or not self._bank_pair(*approved_by)
-        ):
-            raise ValueError("an event rotation needs two different people, never an agent")
+        else:
+            pair = check_pair(
+                approvals or (),
+                action=ACTION_ROTATE_KEY,
+                subject=instance,
+                params=rotation_params(new_public_key, reason),
+                now=now,
+                directory=Directory.load(),
+                verifier=self.approval_verifier,
+                used=self._used_approvals,
+            )
         if not new_public_key.strip() or digest(new_public_key) in self._key_digests:
             raise ValueError("a key is never reused")
         if reason == SCHEDULED:
@@ -347,6 +383,8 @@ class Registry:
             if since is None or now - since < self.key_policy.cryptoperiod:
                 raise ValueError("scheduled rotation requires a known, due key")
             retire_by = since + self.key_policy.cryptoperiod + self.key_policy.overlap
+        if pair is not None:
+            self._consume(pair, ACTION_ROTATE_KEY, instance, now)
         old = self._keys[instance]
         version = self._key_version[instance] + 1
         if reason == SCHEDULED:
@@ -370,7 +408,7 @@ class Registry:
                 "new_key_digest": digest(new_public_key),
                 "generated_by": generated_by,
                 "held_in": held_in,
-                "approved_by": list(approved_by) if approved_by else None,
+                "approved_by": [a.approver for a in pair] if pair else None,
                 "overlap_seconds": int(self.key_policy.overlap.total_seconds())
                 if reason == SCHEDULED
                 else 0,
@@ -387,6 +425,46 @@ class Registry:
         self._emit(
             "KYA_QUARANTINED",
             {"instance": instance, "at": now.isoformat(), "reason": reason},
+        )
+
+    def lift_quarantine(
+        self,
+        instance: str,
+        *,
+        reason: str,
+        approvals: tuple[Approval, ...],
+        now: datetime,
+    ) -> None:
+        """Restore a quarantined agent. Two signed approvals bound to this agent and this reason.
+
+        Only a quarantine can be lifted. An agent a person suspended or revoked stays as it is.
+        """
+        if not reason.strip():
+            raise ValueError("lifting a quarantine needs a stated reason")
+        identity, secret, status = self._entries[instance]
+        if status != "quarantined":
+            raise ValueError(f"{instance} is not quarantined")
+        pair = check_pair(
+            approvals,
+            action=ACTION_LIFT_QUARANTINE,
+            subject=instance,
+            params=lift_params(reason),
+            now=now,
+            directory=Directory.load(),
+            verifier=self.approval_verifier,
+            used=self._used_approvals,
+        )
+        self._consume(pair, ACTION_LIFT_QUARANTINE, instance, now)
+        self._entries[instance] = (identity, secret, "active")
+        self._emit(
+            "KYA_QUARANTINE_LIFTED",
+            {
+                "instance": instance,
+                "at": now.isoformat(),
+                "reason": reason,
+                "approvers": [a.approver for a in pair],
+                "approvals": [a.approval_id for a in pair],
+            },
         )
 
     def disable(self, instance: str, status: str = "revoked", *, by: str) -> None:
@@ -427,19 +505,33 @@ class Registry:
     def mandate_history(self, instance: str) -> list[dict[str, object]]:
         return [entry for entry in self._mandate_log if entry["instance"] == instance]
 
-    @staticmethod
-    def _bank_pair(first: str, second: str) -> bool:
-        directory = Directory.load()
-        return first != second and all(directory.is_bank_staff(p) for p in (first, second))
+    def change_mandate(
+        self,
+        instance: str,
+        new: AgentMandate,
+        *,
+        approvals: tuple[Approval, ...],
+        now: datetime,
+    ) -> None:
+        """Two different registered bank people sign this exact change (charter 8.8 rule 2).
 
-    def change_mandate(self, instance: str, new: AgentMandate, *, maker: str, checker: str) -> None:
-        """Maker-checker by two different people, never an agent (charter 8.8 rule 2)."""
-        if any(not who.strip() or who in self._entries for who in (maker, checker)):
-            raise ValueError("a person must be named; an agent cannot change a mandate")
-        if not self._bank_pair(maker, checker):
-            raise ValueError("the maker and the checker must be different people")
+        Each approval is bound to the agent and to the full new mandate, is valid only inside its
+        own window, and is used once (ORDER 48b). A person's name alone is no longer enough.
+        """
         if self._entries[instance][2] == "revoked":
             raise ValueError("a revoked agent cannot be given a mandate")
+        pair = check_pair(
+            approvals,
+            action=ACTION_CHANGE_MANDATE,
+            subject=instance,
+            params=mandate_params(new.tools, new.autonomy),
+            now=now,
+            directory=Directory.load(),
+            verifier=self.approval_verifier,
+            used=self._used_approvals,
+        )
+        self._consume(pair, ACTION_CHANGE_MANDATE, instance, now)
+        maker, checker = pair[0].approver, pair[1].approver
         self._mandate_log.append(
             {
                 "instance": instance,

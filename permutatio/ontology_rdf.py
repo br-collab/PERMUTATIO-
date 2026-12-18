@@ -13,8 +13,11 @@ Vocabulary, kept deliberately small:
 - our own names under ``https://permutatio.invalid/ontology#``. The ``.invalid`` top level
   domain never resolves, so these IRIs name things without claiming a web address.
 
-No outside ontology (FIBO, PROV-O and the rest) is imported here. Importing one is a tier 1
-act under ORDER 16 and needs its own lookup record first.
+Two PROV-O terms (``prov:SoftwareAgent`` and ``prov:actedOnBehalfOf``) are tier 1 terms with
+their lookup record (ORDER 48b). Their IRIs appear only as the object of ``externalIri``, and a
+repository term points to them through a mapping that says it is a builder claim. No other
+outside ontology (FIBO and the rest) is imported. Importing one is a tier 1 act under ORDER 16
+and needs its own lookup record first.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ from permutatio.errors import PermutatioError
 from permutatio.refdata import DEFAULT_DATA_DIR
 
 MARKER = "SIMULATOR, NO REAL MONEY, NOT A BANK"
+MAPPING_STATUS = "builder claim, open to challenge (rule B14)"
 NS = "https://permutatio.invalid/ontology#"
 RDF_NS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 RDFS_NS = "http://www.w3.org/2000/01/rdf-schema#"
@@ -89,6 +93,7 @@ def build(
         ("Source", "Source of a term"),
         ("Rule", "Release engine rule"),
         ("Reason", "Reason the release engine gives under a rule"),
+        ("Mapping", "Claim that a repository term corresponds to an external term"),
     ):
         add(_p(cls), RDF_TYPE, ("iri", RDFS_CLASS))
         add(_p(cls), RDFS_LABEL, ("str", label))
@@ -109,6 +114,15 @@ def build(
         for key, pred in _TIER1_FIELDS:
             if key in term:
                 add(node, _p(pred), ("str", str(term[key])))
+        if term["tier"] == 1 and str(term["identifier"]).startswith("http"):
+            add(node, _p("externalIri"), ("iri", str(term["identifier"])))
+        for i, m in enumerate(term.get("maps_to", []), start=1):
+            mnode = _p(f"{tid}-map-{i}")
+            add(node, _p("mapping"), ("iri", mnode))
+            add(mnode, RDF_TYPE, ("iri", _p("Mapping")))
+            add(mnode, _p("mapsTo"), ("iri", _p(_safe(m["term"], "term id"))))
+            add(mnode, _p("claim"), ("str", m["claim"]))
+            add(mnode, _p("status"), ("str", MAPPING_STATUS))
         for h in term.get("homonyms", []):
             add(node, _p("homonym"), ("str", h))
         for i, src in enumerate(term.get("sources", []), start=1):

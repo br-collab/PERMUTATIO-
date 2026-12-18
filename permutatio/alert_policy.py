@@ -58,10 +58,17 @@ class AlertPolicy:
         }
     )
     """How long a notice may wait for a person to acknowledge it, by severity (ORDER 44)."""
+    escalate_severities: frozenset[str] = frozenset({"CRITICAL"})
+    escalate_to: str = "bank senior management"
+    """An overdue notice of these severities is escalated once to this route (ORDER 48b)."""
 
     @classmethod
     def load(cls, data_dir: Path = DEFAULT_DATA_DIR) -> AlertPolicy:
         doc: dict[str, Any] = json.loads((data_dir / "alert_policy.json").read_text("utf-8"))
+        return cls.from_doc(doc)
+
+    @classmethod
+    def from_doc(cls, doc: dict[str, Any]) -> AlertPolicy:
         rules = tuple(
             AlertRule(
                 id=r["id"], name=r["name"], rule_codes=frozenset(r["rule_codes"]),
@@ -81,12 +88,26 @@ class AlertPolicy:
                 raise PermutatioError(f"{r.id}: unknown severity or rearm")
             if not r.basis.strip() or not r.route.strip():
                 raise PermutatioError(f"{r.id}: a rule needs a basis and a route")
+        esc = doc.get("escalation") or {}
+        severities = frozenset(esc.get("severities", ()))
+        if (
+            not severities
+            or not severities <= set(SEVERITIES)
+            or not str(esc.get("to", "")).strip()
+        ):
+            raise PermutatioError("escalation needs known severities and a route")
         ack = {k: timedelta(seconds=int(v)) for k, v in doc["acknowledge_within_seconds"].items()}
         if set(ack) != set(SEVERITIES) or any(v <= timedelta(0) for v in ack.values()):
             raise PermutatioError(
                 "acknowledge_within_seconds needs a positive time for each severity"
             )
-        return cls(rules=rules, version=doc["version"], acknowledge_within=ack)
+        return cls(
+            rules=rules,
+            version=doc["version"],
+            acknowledge_within=ack,
+            escalate_severities=severities,
+            escalate_to=str(esc["to"]),
+        )
 
 
 class AlertTracker:

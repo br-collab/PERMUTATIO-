@@ -248,9 +248,11 @@ _VIEWS = (
                         ORDER BY m.seq DESC LIMIT 1),
                        json_extract(e.payload, '$.mandate_tools')) AS mandate_tools,
               COALESCE((SELECT CASE d.kind WHEN 'KYA_QUARANTINED' THEN 'quarantined'
+                                  WHEN 'KYA_QUARANTINE_LIFTED' THEN 'active'
                                   ELSE json_extract(d.payload, '$.status') END
                         FROM events d
-                        WHERE d.kind IN ('KYA_DISABLED', 'KYA_QUARANTINED')
+                        WHERE d.kind IN ('KYA_DISABLED', 'KYA_QUARANTINED',
+                                         'KYA_QUARANTINE_LIFTED')
                           AND json_extract(d.payload, '$.registry')
                               = json_extract(e.payload, '$.registry')
                           AND json_extract(d.payload, '$.instance')
@@ -334,6 +336,33 @@ _VIEWS = (
               json_extract(payload, '$.reason') AS reason_id,
               json_extract(payload, '$.at') AS at
        FROM events WHERE kind = 'KYA_QUARANTINED'""",
+    """CREATE VIEW v_authority AS
+       SELECT seq, json_extract(payload, '$.action') AS action,
+              json_extract(payload, '$.subject') AS subject,
+              json_extract(payload, '$.approver') AS approver,
+              json_extract(payload, '$.approval_id') AS approval_id,
+              json_extract(payload, '$.valid_from') AS valid_from,
+              json_extract(payload, '$.valid_to') AS valid_to,
+              json_extract(payload, '$.used_at') AS used_at,
+              recorded_at,
+              CASE WHEN json_extract(payload, '$.used_at') >= json_extract(payload, '$.valid_from')
+                    AND json_extract(payload, '$.used_at') < json_extract(payload, '$.valid_to')
+                   THEN 1 ELSE 0 END AS within_window
+       FROM events WHERE kind = 'KYA_APPROVAL_USED'""",
+    """CREATE VIEW v_quarantine_lifts AS
+       SELECT seq, json_extract(payload, '$.instance') AS instance,
+              json_extract(payload, '$.at') AS at,
+              json_extract(payload, '$.reason') AS reason,
+              json_extract(payload, '$.approvers') AS approvers
+       FROM events WHERE kind = 'KYA_QUARANTINE_LIFTED'""",
+    """CREATE VIEW v_notice_escalations AS
+       SELECT seq, json_extract(payload, '$.notice') AS notice,
+              json_extract(payload, '$.instance') AS instance,
+              json_extract(payload, '$.severity') AS severity,
+              json_extract(payload, '$.to') AS escalated_to,
+              json_extract(payload, '$.at') AS escalated_at,
+              json_extract(payload, '$.overdue_seconds') AS overdue_seconds
+       FROM events WHERE kind = 'KYA_NOTICE_ESCALATED'""",
     """CREATE VIEW v_notices AS
        SELECT e.seq,
               CASE e.kind WHEN 'KYA_NOTICE' THEN 'MANDATE_BREACH' ELSE 'ALERT' END AS kind,
@@ -679,6 +708,24 @@ EXAMPLES: tuple[Example, ...] = (
         "SELECT instance, reason_id, at FROM v_agent_quarantines ORDER BY seq",
     ),
     Example(
+        "authority-record",
+        "Who authorised each administrative action, for which agent, inside which window, "
+        "and was it used inside that window?",
+        "SELECT action, subject, approver, valid_from, valid_to, used_at, within_window "
+        "FROM v_authority ORDER BY seq",
+    ),
+    Example(
+        "quarantine-lifts",
+        "Which quarantines were lifted, by whom, and why?",
+        "SELECT instance, at, approvers, reason FROM v_quarantine_lifts ORDER BY seq",
+    ),
+    Example(
+        "notice-escalations",
+        "Which overdue notices were escalated, to whom, and how late were they?",
+        "SELECT notice, instance, severity, escalated_to, overdue_seconds "
+        "FROM v_notice_escalations ORDER BY seq",
+    ),
+    Example(
         "agent-refusals",
         "How often was each agent refused?",
         "SELECT instance, COUNT(*) AS refusals FROM v_agent_refusals "
@@ -805,6 +852,7 @@ def _scripted_agent_desk(lab: Any) -> None:
     from permutatio.alert_policy import AlertPolicy
     from permutatio.kya import AgentMandate, Refused
     from permutatio.orchestration_demo import Case, Desk, Evidence
+    from permutatio.release import Directory
 
     desk = Desk("Commercial / USD-EUR", store=lab.store, policy=AlertPolicy.load())
     case = Case("SIM-DESK-CASE-1", "Commercial / USD-EUR", Evidence.CLEARER_RECEIPT_MISSING)
@@ -813,13 +861,62 @@ def _scripted_agent_desk(lab: Any) -> None:
         desk.control.assign(
             case, desk.workers["investigations"], desk.workers["reconciliation"], "observe"
         )
+    from datetime import timedelta as _td
+
+    from permutatio.approvals import (
+        ACTION_CHANGE_MANDATE,
+        make_approval,
+        mandate_params,
+        stand_in_signer,
+        stand_in_verify,
+    )
+
+    widened = AgentMandate(frozenset({"investigate", "observe"}), "A1")
+    at = datetime(2027, 3, 3, 12, 0, tzinfo=UTC)
+    keys = Directory.load().signing_keys
+    desk.registry.approval_verifier = stand_in_verify  # no private key exists in the repository
     desk.registry.change_mandate(
         "SIM-reconciliation",
-        AgentMandate(frozenset({"investigate", "observe"}), "A1"),
-        maker="P-ALICE",
-        checker="P-BOB",
+        widened,
+        approvals=tuple(
+            make_approval(
+                action=ACTION_CHANGE_MANDATE,
+                subject="SIM-reconciliation",
+                params=mandate_params(widened.tools, widened.autonomy),
+                approver=person,
+                valid_from=at - _td(minutes=5),
+                valid_to=at + _td(hours=1),
+                sign=stand_in_signer(keys[person]),
+            )
+            for person in ("P-ALICE", "P-BOB")
+        ),
+        now=at,
     )
     desk.registry.disable("SIM-investigations", "revoked", by="P-BOB")
+    # The system stops the client treasury agent for a request outside its mandate, and two
+    # registered bank people later lift it, each signing the exact action (ORDER 48b).
+    from permutatio.approvals import ACTION_LIFT_QUARANTINE, lift_params
+
+    desk.registry.quarantine("SIM-client treasury", at + _td(minutes=2), "KYAM-02")
+    lifted_at = at + _td(minutes=40)
+    why = "mandate reviewed, the request was a data entry mistake"
+    desk.registry.lift_quarantine(
+        "SIM-client treasury",
+        reason=why,
+        approvals=tuple(
+            make_approval(
+                action=ACTION_LIFT_QUARANTINE,
+                subject="SIM-client treasury",
+                params=lift_params(why),
+                approver=person,
+                valid_from=lifted_at - _td(minutes=5),
+                valid_to=lifted_at + _td(hours=1),
+                sign=stand_in_signer(keys[person]),
+            )
+            for person in ("P-CARA", "P-HTB")
+        ),
+        now=lifted_at,
+    )
     from dataclasses import replace as _replace
 
     from permutatio.key_policy import KeyPolicy, Rotator
@@ -850,6 +947,11 @@ def _scripted_agent_desk(lab: Any) -> None:
         "P-ALICE",
         datetime(2027, 3, 3, 12, 5, tzinfo=UTC),
     )
+    # The bank's own deadline for a critical notice has passed by 14:00 with nobody answering the
+    # mandate breach, so it goes up to the escalation route in the alert policy (ORDER 48b).
+    from permutatio.notices import escalate_overdue
+
+    escalate_overdue(lab.store, datetime(2027, 3, 3, 14, 0, tzinfo=UTC))
 
 
 def _scripted_explanation(lab: Any) -> None:

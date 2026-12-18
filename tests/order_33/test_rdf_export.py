@@ -107,10 +107,11 @@ def test_the_versions_and_the_marker_travel_with_the_graph() -> None:
 def test_no_vocabulary_outside_the_three_published_and_our_own() -> None:
     g = _g()
     allowed = (PERM, rdf.RDF_NS, rdf.RDFS_NS, rdf.XSD_INTEGER)
+    looked_up = {str(t["identifier"]) for t in CORE["terms"] if t["tier"] == 1}
     for s, p, o in g:
         for node in (s, p, o):
             if isinstance(node, URIRef):
-                assert str(node).startswith(allowed), node
+                assert str(node).startswith(allowed) or str(node) in looked_up, node
 
 
 # ---- the two serializations ---------------------------------------------------------------
@@ -216,7 +217,10 @@ def test_every_worked_example_runs_and_the_defect_finders_find_nothing() -> None
 
 def test_the_counts_match_the_data_files() -> None:
     by_tier = dict(sparql.run(sparql.example("tier-counts").sparql).rows)
-    assert by_tier == {2: len(CORE["terms"])}
+    expected: dict[int, int] = {}
+    for t in CORE["terms"]:
+        expected[t["tier"]] = expected.get(t["tier"], 0) + 1
+    assert by_tier == expected
     kinds: dict[str, int] = {}
     for t in CORE["terms"]:
         kinds[t["kind"]] = kinds.get(t["kind"], 0) + 1
