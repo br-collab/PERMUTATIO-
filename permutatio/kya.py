@@ -375,6 +375,17 @@ class Registry:
             },
         )
 
+    def quarantine(self, instance: str, now: datetime, reason: str) -> None:
+        """Stop an active agent for this session. Never overwrite a human disable."""
+        identity, secret, status = self._entries[instance]
+        if status != "active":
+            return
+        self._entries[instance] = (identity, secret, "quarantined")
+        self._emit(
+            "KYA_QUARANTINED",
+            {"instance": instance, "at": now.isoformat(), "reason": reason},
+        )
+
     def disable(self, instance: str, status: str = "revoked", *, by: str) -> None:
         """Revoke or suspend at once, and record who did it. Only a person may (charter 8.8)."""
         if status not in {"revoked", "suspended"}:
@@ -740,6 +751,8 @@ class Handoff:
         self._record(task_id, item, now, "dispatch", states, outcome, reason_id=reason_id)
         self._counts[sender.instance]["requests"] += 1
         if outcome == "blocked":
+            if signature_ok:
+                self.registry.quarantine(sender.instance, now, reason_id)
             self._notify(item, now)
         if outcome != "assigned":
             self._refused(sender.instance, now, reason_id)
