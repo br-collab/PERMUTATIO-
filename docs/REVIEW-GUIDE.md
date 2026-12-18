@@ -22,9 +22,9 @@ Detail per order is in the README status table. In short:
 | Correspondent platform | One gate for every vostro payment, nested banks, nostro reconciliation | 6 |
 | Corporate treasury | FX exposure and hedge proposals, forecasting with intervals, daily and hourly cash positions, weekend position, a conditional hold on a tokenized deposit | 8 to 15 |
 | Beneficiary controls | Verified beneficiaries, call-back to a number on file, maker-checker on a change of number, revocation, bank-only call-back, bank staff assigned to clients | 21 to 28, 41 |
-| Know Your Agent (KYA) | An agent register with mandate, signed handoffs, a sealed audit, refusals with registered reasons, alerts, notices on a separate channel, key custody with automated 30 day rotation, a read-only replica of the register | 17 to 20, 36, 40, 42 to 46 |
+| Know Your Agent (KYA) | An agent register with mandate, signed handoffs, a sealed audit, refusals with registered reasons, alerts, notices on a separate channel, key custody with automated 30 day rotation, a read-only replica of the register | 17 to 20, 36, 40, 42 to 47 |
 | Rules and reasons | Every release decision carries a rule code and a registered reason, tied to the code by drift tests; exported as an RDF graph with SPARQL examples | 31, 33, 34, 37, 39 |
-| Ask a question | A read-only query layer: SELECT only, row and time caps, 26 views, 34 worked examples | 29, 35 |
+| Ask a question | A read-only query layer: SELECT only, row and time caps, 27 views, 35 worked examples | 29, 35 |
 
 Run it: `uv run permutatio demo --out demo-out` plays one business day and exits non-zero if anything fails to reconcile, balance or replay.
 
@@ -111,12 +111,12 @@ The CI workflow is `.github/workflows/ci.yml`. It runs on every pull request and
 
 - Repository: https://github.com/br-collab/PERMUTATIO-
 - Dashboards (published by `.github/workflows/pages.yml`): https://br-collab.github.io/PERMUTATIO-/ with PRAETORIUM (the bank) and ATRIUM (the client). This address comes from the README. It was not opened when this guide was written.
-- The Pages workflow runs only when `ui/`, `docs/walkthrough/`, `site/` or the workflow itself changes. The last run in the Actions history is 11 Dec 2026. The screens read a snapshot of the engine. PRAETORIUM has the KYA revocation case, but nothing for notices, alerts, quarantine or key rotation (orders 43 to 46). Run the **pages** workflow from the Actions tab to republish.
+- The Pages workflow runs only when `ui/`, `docs/walkthrough/`, `site/` or the workflow itself changes. The last run in the Actions history is 11 Dec 2026. The screens read a snapshot of the engine. Since order 47 PRAETORIUM has an **Agents** panel (read only) with agent status, quarantine, notices and overdue flags, alerts and key rotations, for the demo day only. Run the **pages** workflow from the Actions tab to republish.
 
 ## 10. Where I would push next
 
 1. Get one required human approval back, from a second GitHub identity, with code owner review on `.github/`, `data/`, `tests/` and `permutatio/release.py`.
 2. Make approvals signed objects over the exact action, verified against the people register.
 3. Put the control plane in a separate process from the agents.
-4. Give a person a way to lift a quarantine, and escalate overdue critical notices.
+4. Give a person a way to lift a quarantine, and escalate overdue critical notices. The Agents panel shows both but cannot act on them.
 5. Check `data/people.json`: a wildcard `approve_for` makes one person a checker for every client.

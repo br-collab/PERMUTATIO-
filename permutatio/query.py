@@ -247,8 +247,10 @@ _VIEWS = (
                               = json_extract(e.payload, '$.instance')
                         ORDER BY m.seq DESC LIMIT 1),
                        json_extract(e.payload, '$.mandate_tools')) AS mandate_tools,
-              COALESCE((SELECT json_extract(d.payload, '$.status') FROM events d
-                        WHERE d.kind = 'KYA_DISABLED'
+              COALESCE((SELECT CASE d.kind WHEN 'KYA_QUARANTINED' THEN 'quarantined'
+                                  ELSE json_extract(d.payload, '$.status') END
+                        FROM events d
+                        WHERE d.kind IN ('KYA_DISABLED', 'KYA_QUARANTINED')
                           AND json_extract(d.payload, '$.registry')
                               = json_extract(e.payload, '$.registry')
                           AND json_extract(d.payload, '$.instance')
@@ -327,6 +329,11 @@ _VIEWS = (
               json_extract(payload, '$.overlap_seconds') AS overlap_seconds,
               json_extract(payload, '$.at') AS at
        FROM events WHERE kind = 'KYA_KEY_ROTATED'""",
+    """CREATE VIEW v_agent_quarantines AS
+       SELECT seq, json_extract(payload, '$.instance') AS instance,
+              json_extract(payload, '$.reason') AS reason_id,
+              json_extract(payload, '$.at') AS at
+       FROM events WHERE kind = 'KYA_QUARANTINED'""",
     """CREATE VIEW v_notices AS
        SELECT e.seq,
               CASE e.kind WHEN 'KYA_NOTICE' THEN 'MANDATE_BREACH' ELSE 'ALERT' END AS kind,
@@ -665,6 +672,11 @@ EXAMPLES: tuple[Example, ...] = (
         "Which agent keys were rotated, why, and who generated and who holds them?",
         "SELECT instance, version, reason, generated_by, held_in, approved_by, at "
         "FROM v_key_rotations ORDER BY seq",
+    ),
+    Example(
+        "agent-quarantines",
+        "Which agents were stopped by the system, when, and under which reason?",
+        "SELECT instance, reason_id, at FROM v_agent_quarantines ORDER BY seq",
     ),
     Example(
         "agent-refusals",
