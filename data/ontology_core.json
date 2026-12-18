@@ -1,0 +1,621 @@
+{
+  "version": "ONT-2026-12-17-A",
+  "effective_from": "2026-12-17",
+  "source_type": "internal_policy",
+  "note": "The core terms of PERMUTATIO, each tied to a code symbol or a charter heading (ORDER PERMUTATIO-16). Tier 2 means defined by this repository. Tier 1 means defined by an external standard and imported by its published identifier; no tier 1 term exists yet, because none has been looked up in its published source. A term with no source is a defect. Names defined in more than one module are listed as homonyms and are never merged. SIMULATOR, NO REAL MONEY, NOT A BANK.",
+  "tier_definitions": {
+    "1": "External standard. Requires standard, identifier, source_url and retrieved_on, recorded after a lookup in the standard's own published source.",
+    "2": "Defined by this repository. Requires at least one source: a code symbol that exists, or a document heading that exists."
+  },
+  "terms": [
+    {
+      "id": "ONT-001",
+      "tier": 2,
+      "kind": "enumeration",
+      "label": "Authority tier",
+      "sources": [
+        {
+          "file": "permutatio/release.py",
+          "symbol": "Tier"
+        },
+        {
+          "file": "docs/governance/PERMUTATIO-POL-001-v0_12.md",
+          "anchor": "### 8.1 Authority tiers"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-002",
+      "tier": 2,
+      "kind": "enumeration",
+      "label": "Disposition",
+      "sources": [
+        {
+          "file": "permutatio/rails.py",
+          "symbol": "Disposition"
+        },
+        {
+          "file": "docs/governance/PERMUTATIO-POL-001-v0_12.md",
+          "anchor": "### 8.6 The exception message standard"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-003",
+      "tier": 2,
+      "kind": "enumeration",
+      "label": "Funding disposition",
+      "sources": [
+        {
+          "file": "permutatio/rails.py",
+          "symbol": "Funding"
+        },
+        {
+          "file": "docs/governance/PERMUTATIO-POL-001-v0_12.md",
+          "anchor": "### 8.6 The exception message standard"
+        }
+      ],
+      "homonyms": [
+        "permutatio/payroll_chain.py:Funding"
+      ]
+    },
+    {
+      "id": "ONT-004",
+      "tier": 2,
+      "kind": "table",
+      "label": "Agent role",
+      "sources": [
+        {
+          "file": "docs/governance/PERMUTATIO-POL-001-v0_12.md",
+          "anchor": "### 8.2 The workforce"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-005",
+      "tier": 2,
+      "kind": "rule_set",
+      "label": "Agent hard rule",
+      "sources": [
+        {
+          "file": "docs/governance/PERMUTATIO-POL-001-v0_12.md",
+          "anchor": "### 8.3 Hard rules for agents"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-006",
+      "tier": 2,
+      "kind": "standard",
+      "label": "Know Your Agent standard",
+      "sources": [
+        {
+          "file": "docs/governance/PERMUTATIO-POL-001-v0_12.md",
+          "anchor": "### 8.8 Know Your Agent (KYA)"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-007",
+      "tier": 2,
+      "kind": "class",
+      "label": "KYA identity",
+      "sources": [
+        {
+          "file": "permutatio/kya.py",
+          "symbol": "Identity"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-008",
+      "tier": 2,
+      "kind": "class",
+      "label": "KYA credential",
+      "sources": [
+        {
+          "file": "permutatio/kya.py",
+          "symbol": "Credential"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-009",
+      "tier": 2,
+      "kind": "class",
+      "label": "KYA registry",
+      "sources": [
+        {
+          "file": "permutatio/kya.py",
+          "symbol": "Registry"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-010",
+      "tier": 2,
+      "kind": "class",
+      "label": "KYA assignment",
+      "sources": [
+        {
+          "file": "permutatio/kya.py",
+          "symbol": "Assignment"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-011",
+      "tier": 2,
+      "kind": "class",
+      "label": "KYA handoff",
+      "sources": [
+        {
+          "file": "permutatio/kya.py",
+          "symbol": "Handoff"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-012",
+      "tier": 2,
+      "kind": "class",
+      "label": "Mandate",
+      "sources": [
+        {
+          "file": "permutatio/release.py",
+          "symbol": "Mandate"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-013",
+      "tier": 2,
+      "kind": "class",
+      "label": "Standing instruction",
+      "sources": [
+        {
+          "file": "permutatio/release.py",
+          "symbol": "StandingInstruction"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-014",
+      "tier": 2,
+      "kind": "class",
+      "label": "Directory of people and agents",
+      "sources": [
+        {
+          "file": "permutatio/release.py",
+          "symbol": "Directory"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-015",
+      "tier": 2,
+      "kind": "class",
+      "label": "Order (canonical, B1)",
+      "sources": [
+        {
+          "file": "permutatio/release.py",
+          "symbol": "Order"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-016",
+      "tier": 2,
+      "kind": "enumeration",
+      "label": "Reservation authority",
+      "sources": [
+        {
+          "file": "permutatio/reservations.py",
+          "symbol": "Authority"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-017",
+      "tier": 2,
+      "kind": "class",
+      "label": "Reservation decision",
+      "sources": [
+        {
+          "file": "permutatio/reservations.py",
+          "symbol": "Decision"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-018",
+      "tier": 2,
+      "kind": "class",
+      "label": "Decision record",
+      "sources": [
+        {
+          "file": "permutatio/decisions.py",
+          "symbol": "DecisionRecord"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-019",
+      "tier": 2,
+      "kind": "enumeration",
+      "label": "Decision status",
+      "sources": [
+        {
+          "file": "permutatio/decisions.py",
+          "symbol": "Status"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-020",
+      "tier": 2,
+      "kind": "enumeration",
+      "label": "Decision kind",
+      "sources": [
+        {
+          "file": "permutatio/decisions.py",
+          "symbol": "Kind"
+        }
+      ],
+      "homonyms": [
+        "permutatio/fx.py:Kind"
+      ]
+    },
+    {
+      "id": "ONT-021",
+      "tier": 2,
+      "kind": "policy",
+      "label": "Explainability policy",
+      "sources": [
+        {
+          "file": "docs/governance/PERMUTATIO-POL-001-v0_12.md",
+          "anchor": "### 8.5 Explainability (XAI) policy"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-022",
+      "tier": 2,
+      "kind": "class",
+      "label": "Model record",
+      "sources": [
+        {
+          "file": "permutatio/model_risk.py",
+          "symbol": "ModelRecord"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-023",
+      "tier": 2,
+      "kind": "class",
+      "label": "Sweep forecast",
+      "sources": [
+        {
+          "file": "permutatio/sweeps.py",
+          "symbol": "Forecast"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-024",
+      "tier": 2,
+      "kind": "class",
+      "label": "Event store",
+      "sources": [
+        {
+          "file": "permutatio/ledger.py",
+          "symbol": "EventStore"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-025",
+      "tier": 2,
+      "kind": "class",
+      "label": "Ledger",
+      "sources": [
+        {
+          "file": "permutatio/ledger.py",
+          "symbol": "Ledger"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-026",
+      "tier": 2,
+      "kind": "class",
+      "label": "Account",
+      "sources": [
+        {
+          "file": "permutatio/ledger.py",
+          "symbol": "Account"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-027",
+      "tier": 2,
+      "kind": "class",
+      "label": "Posting",
+      "sources": [
+        {
+          "file": "permutatio/ledger.py",
+          "symbol": "Posting"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-028",
+      "tier": 2,
+      "kind": "enumeration",
+      "label": "Position state",
+      "sources": [
+        {
+          "file": "permutatio/ledger.py",
+          "symbol": "PositionState"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-029",
+      "tier": 2,
+      "kind": "class",
+      "label": "Money",
+      "sources": [
+        {
+          "file": "permutatio/money.py",
+          "symbol": "Money"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-030",
+      "tier": 2,
+      "kind": "enumeration",
+      "label": "Currency",
+      "sources": [
+        {
+          "file": "permutatio/money.py",
+          "symbol": "Currency"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-031",
+      "tier": 2,
+      "kind": "class",
+      "label": "Rail",
+      "sources": [
+        {
+          "file": "permutatio/rails.py",
+          "symbol": "Rail"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-032",
+      "tier": 2,
+      "kind": "enumeration",
+      "label": "Finality class",
+      "sources": [
+        {
+          "file": "permutatio/rails.py",
+          "symbol": "Finality"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-033",
+      "tier": 2,
+      "kind": "class",
+      "label": "Funding position",
+      "sources": [
+        {
+          "file": "permutatio/rails.py",
+          "symbol": "Position"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-034",
+      "tier": 2,
+      "kind": "class",
+      "label": "Operating window",
+      "sources": [
+        {
+          "file": "permutatio/clock.py",
+          "symbol": "Window"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-035",
+      "tier": 2,
+      "kind": "class",
+      "label": "Segment",
+      "sources": [
+        {
+          "file": "permutatio/refdata.py",
+          "symbol": "Segment"
+        },
+        {
+          "file": "README.md",
+          "anchor": "## Segments and limits"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-036",
+      "tier": 2,
+      "kind": "class",
+      "label": "Payment (message lab)",
+      "sources": [
+        {
+          "file": "permutatio/messages/lab.py",
+          "symbol": "Payment"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-037",
+      "tier": 2,
+      "kind": "class",
+      "label": "Party (message model)",
+      "sources": [
+        {
+          "file": "permutatio/messages/model.py",
+          "symbol": "Party"
+        }
+      ],
+      "homonyms": [
+        "permutatio/correspondent.py:Party",
+        "permutatio/escrow.py:Party"
+      ]
+    },
+    {
+      "id": "ONT-038",
+      "tier": 2,
+      "kind": "class",
+      "label": "Party (correspondent)",
+      "sources": [
+        {
+          "file": "permutatio/correspondent.py",
+          "symbol": "Party"
+        }
+      ],
+      "homonyms": [
+        "permutatio/escrow.py:Party",
+        "permutatio/messages/model.py:Party"
+      ]
+    },
+    {
+      "id": "ONT-039",
+      "tier": 2,
+      "kind": "class",
+      "label": "Party (escrow)",
+      "sources": [
+        {
+          "file": "permutatio/escrow.py",
+          "symbol": "Party"
+        }
+      ],
+      "homonyms": [
+        "permutatio/correspondent.py:Party",
+        "permutatio/messages/model.py:Party"
+      ]
+    },
+    {
+      "id": "ONT-040",
+      "tier": 2,
+      "kind": "class",
+      "label": "Orchestration desk",
+      "sources": [
+        {
+          "file": "permutatio/orchestration_demo.py",
+          "symbol": "Desk"
+        },
+        {
+          "file": "docs/governance/ORDER-TREASURY-ORCHESTRATION-DRAFT.md",
+          "anchor": "## Managed dispatch contract"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-041",
+      "tier": 2,
+      "kind": "class",
+      "label": "Orchestration case",
+      "sources": [
+        {
+          "file": "permutatio/orchestration_demo.py",
+          "symbol": "Case"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-042",
+      "tier": 2,
+      "kind": "enumeration",
+      "label": "Orchestration evidence",
+      "sources": [
+        {
+          "file": "permutatio/orchestration_demo.py",
+          "symbol": "Evidence"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-043",
+      "tier": 2,
+      "kind": "table",
+      "label": "Orchestration principal",
+      "sources": [
+        {
+          "file": "docs/governance/ORDER-TREASURY-ORCHESTRATION-DRAFT.md",
+          "anchor": "## Management and authority"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-044",
+      "tier": 2,
+      "kind": "rule_set",
+      "label": "Binding rule",
+      "sources": [
+        {
+          "file": "docs/governance/PERMUTATIO-POL-001-v0_12.md",
+          "anchor": "# Annex B. New binding rules"
+        },
+        {
+          "file": "docs/governance/PERMUTATIO-POL-001-v0_12.md",
+          "anchor": "## F2. New rules (B20 to B33)"
+        }
+      ],
+      "homonyms": []
+    }
+  ]
+}
