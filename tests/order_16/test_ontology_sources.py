@@ -203,12 +203,8 @@ def test_the_inventory_script_cites_only_files_that_exist() -> None:
     assert {"Party", "Kind", "Funding"} <= set(homes)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Charter 8.8 lists Operator in the register (who runs the agent, and where). "
-    "kya.Identity has no such field yet. Proposed name, owner decision D21.",
-)
 def test_kya_identity_records_the_operator() -> None:
+    """Charter 8.8 lists Operator in the register. Built in ORDER PERMUTATIO-17 (was D21)."""
     from permutatio.kya import Identity
 
     assert "operator" in {f.name for f in dataclasses.fields(Identity)}

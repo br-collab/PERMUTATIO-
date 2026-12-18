@@ -67,6 +67,10 @@ class Desk:
                 "rules-demo-1",
                 "SIM-trace-only/" + role,
                 clock() + timedelta(hours=1),
+                "SIM-operator/" + role,
+                "rules-demo-1",
+                "none, rules only",
+                "not applicable, rules only",
             )
             self.workers[role] = self.registry.enroll(identity)
         self.scope = scope
@@ -132,7 +136,8 @@ def main() -> None:
         task = desk.control.assign(
             case, desk.workers["reconciliation"], desk.workers["investigations"], "investigate"
         )
-        desk.registry.disable(desk.workers["investigations"].instance)
+        worker = desk.registry.authenticate(desk.workers["investigations"])
+        desk.registry.disable(worker.instance, by=worker.owner)
         with contextlib.suppress(Refused):
             desk.control.complete(task, desk.workers["investigations"], investigate(case))
         print_records(desk.control.audit)

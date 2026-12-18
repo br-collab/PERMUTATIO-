@@ -20,7 +20,7 @@ class KyaTests(unittest.TestCase):
 
     def test_revoke_mid_case(self):
         task = self.assign()
-        self.desk.registry.disable(self.worker.instance)
+        self.desk.registry.disable(self.worker.instance, by="payments operations lead")
         recommendation = investigate(self.case)
         with self.assertRaisesRegex(Refused, "^HOLD$"):
             self.control.complete(task, self.worker, recommendation)
@@ -35,7 +35,7 @@ class KyaTests(unittest.TestCase):
 
     def test_sender_suspension(self):
         task = self.assign()
-        self.desk.registry.disable(self.sender.instance, "suspended")
+        self.desk.registry.disable(self.sender.instance, "suspended", by="reconciliation lead")
         with self.assertRaises(Refused):
             self.control.complete(task, self.worker, "trace")
         with self.assertRaises(Refused):
@@ -70,4 +70,5 @@ class KyaTests(unittest.TestCase):
         ]:
             with self.assertRaises(Refused):
                 self.control.assign(case, sender, recipient, task)
-        self.assertTrue(all(row["outcome"] == "held" for row in self.control.audit))
+        self.assertTrue(all(row["outcome"] == "blocked" for row in self.control.audit))
+        self.assertEqual(len(self.control.notices), 4)
