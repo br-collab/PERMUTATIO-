@@ -1,0 +1,75 @@
+{
+  "version": "A1-ALERT-2026-12-18",
+  "effective_from": "2026-12-18",
+  "source_type": "synthetic",
+  "decision": "D22, set by the owner's instruction of 18 Dec 2026 (06:09 US Eastern): be as realistic as a transaction banking operator or treasurer would be. The numbers are Claude's proposal on that instruction, labelled with their basis, and the owner may change any of them.",
+  "alerts_go_to": "people and the case record, never back to the agent (charter 8.9, section 4). An alert never disables an agent: only a person may (charter 8.8, Revocation).",
+  "rules": [
+    {
+      "id": "ALERT-MANDATE",
+      "name": "An action outside an agent's mandate",
+      "rule_codes": ["KYAM"],
+      "count": 1,
+      "window_seconds": 86400,
+      "rearm": "each",
+      "severity": "CRITICAL",
+      "route": "bank payments operations and the agent's principal",
+      "basis": "Charter 8.9 item 2 hard limit: any action outside a mandate halts that agent. Charter 8.8 rule 1: BLOCK, logged, principal notified. One is enough, and every one alerts."
+    },
+    {
+      "id": "ALERT-SIGNATURE",
+      "name": "Repeated signature or token failures",
+      "rule_codes": ["KYAS"],
+      "count": 3,
+      "window_seconds": 600,
+      "rearm": "window",
+      "severity": "HIGH",
+      "route": "bank payments operations and information security",
+      "basis": "Judgement: one bad signature happens (a deployment, a clock, a rotated key). Three in ten minutes is a probe or a broken key. The ceiling is PCI DSS v4.0 requirement 8.3.4: lock out after not more than 10 invalid attempts; this policy alerts well before that."
+    },
+    {
+      "id": "ALERT-NO-HANDOFF",
+      "name": "Agent-to-agent requests with no recorded handoff",
+      "rule_codes": ["KYAT"],
+      "count": 3,
+      "window_seconds": 600,
+      "rearm": "window",
+      "severity": "HIGH",
+      "route": "bank payments operations",
+      "basis": "Charter 8.8 rule 5: agent-to-agent requests carry no authority. A single stray result is a bug; three in ten minutes is an agent acting on its own."
+    },
+    {
+      "id": "ALERT-INACTIVE",
+      "name": "A suspended, revoked or expired agent keeps asking",
+      "rule_codes": ["KYAA"],
+      "count": 5,
+      "window_seconds": 900,
+      "rearm": "window",
+      "severity": "WARN",
+      "route": "agent owner and bank payments operations",
+      "basis": "Judgement: a disabled agent retrying is usually a scheduler nobody switched off. One is noise. Five in fifteen minutes is a loop, which charter 8.9 item 6 names as an incident type."
+    },
+    {
+      "id": "ALERT-SOURCE-CHECK",
+      "name": "Results that fail the source check",
+      "rule_codes": ["KYAV"],
+      "count": 3,
+      "window_seconds": 3600,
+      "rearm": "window",
+      "severity": "HIGH",
+      "route": "model risk management",
+      "basis": "Charter 8.9 item 3: continuous assurance, agents drift. The unvalidated-handoff limit is zero, so every failed check is held. Three in an hour from one agent is drift, not bad luck."
+    },
+    {
+      "id": "ALERT-SPIKE",
+      "name": "A spike of refused attempts, any reason",
+      "rule_codes": ["*"],
+      "count": 5,
+      "window_seconds": 600,
+      "rearm": "window",
+      "severity": "HIGH",
+      "route": "bank payments operations",
+      "basis": "Charter 8.8 rule 6: a spike in refused attempts is itself an alert. Five in ten minutes from one agent, whatever the reasons."
+    }
+  ]
+}
