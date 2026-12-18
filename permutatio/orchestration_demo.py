@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from enum import Enum
 
 from . import SIMULATOR_MARKER
-from .kya import HANDOFF_POLICY, Handoff, Identity, Refused, Registry
+from .kya import HANDOFF_POLICY, AgentMandate, Handoff, Identity, Refused, Registry
 
 
 class Evidence(Enum):
@@ -45,6 +45,14 @@ def investigate(case: Case) -> str:
     }[case.evidence]
 
 
+MANDATES = {
+    "client treasury": AgentMandate(frozenset({"observe"}), "A1"),
+    "reconciliation": AgentMandate(frozenset({"investigate"}), "A1"),
+    "investigations": AgentMandate(frozenset(), "A1"),
+}
+"""What each demo agent may ask for. Fixture declarations, not a policy."""
+
+
 class Desk:
     """One simulated desk, one scope. No payment, approval or ledger interface."""
 
@@ -72,7 +80,7 @@ class Desk:
                 "none, rules only",
                 "not applicable, rules only",
             )
-            self.workers[role] = self.registry.enroll(identity)
+            self.workers[role] = self.registry.enroll(identity, mandate=MANDATES[role])
         self.scope = scope
         self._history: dict[str, tuple[Event, ...]] = {}
         self._cases: dict[str, Case] = {}

@@ -11,7 +11,7 @@ from pathlib import Path
 from permutatio import signed_payment
 from permutatio.errors import PermutatioError
 from permutatio.fx_negotiation import negotiate
-from permutatio.kya import Handoff, Identity, Registry
+from permutatio.kya import AgentMandate, Handoff, Identity, Registry
 from permutatio.messages.lab import MANDATES, STREET_PARTY, MessageLab, NotReleased
 
 CLIENT = "SIM-CLI-BRIGHTWELL"
@@ -47,7 +47,8 @@ class SignedPaymentTests(unittest.TestCase):
                 "none, rules only",
                 "none, rules only",
                 "not applicable, rules only",
-            )
+            ),
+            mandate=AgentMandate(frozenset({"quote FX"}), "A1"),
         )
         pricing = registry.enroll(
             Identity(
@@ -63,7 +64,8 @@ class SignedPaymentTests(unittest.TestCase):
                 "none, rules only",
                 "none, rules only",
                 "not applicable, rules only",
-            )
+            ),
+            mandate=AgentMandate(frozenset(), "A1"),
         )
         terms = negotiate(
             handoff,
