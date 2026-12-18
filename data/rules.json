@@ -85,7 +85,7 @@
       "dispositions": [
         "BLOCK"
       ],
-      "statement": "An agent acts only within its mandate: the case must belong to the desk's scope, the task must be routed between the roles and principals of the two agents, and the task must be among the tools the sender's mandate lists. No tool listed means no action. A request outside the mandate is blocked, logged, and the sender's principal is told on a separate channel.",
+      "statement": "No mandate, no action. An instruction outside an agent's mandate is BLOCK, logged, and the principal is notified through a separate channel.",
       "charter": "8.8 rule 1"
     },
     {
@@ -94,7 +94,7 @@
       "dispositions": [
         "HOLD"
       ],
-      "statement": "A keyed agent proves each request and each result with its registered key, and a bearer token alone is not enough. Where a signature is required and is missing or invalid, the request or result is held.",
+      "statement": "Authentication is cryptographic. An instruction is accepted as the client's under the agreed security procedure (US: UCC Article 4A, section 4A-202) only if it is signed with the client agent's registered key. A plausible message is not an authenticated one.",
       "charter": "8.8 rule 4"
     },
     {
@@ -103,8 +103,8 @@
       "dispositions": [
         "HOLD"
       ],
-      "statement": "An agent that is expired, suspended or revoked does not act. The request or result is held, with a human fallback owner, and the agent is not told why.",
-      "charter": "8.8 (Revocation), 8.6"
+      "statement": "A request from an agent carries only the authority its principal gave it.",
+      "charter": "8.8 (introduction; Mandate row, expiry; Revocation row)"
     },
     {
       "code": "KYAV",
@@ -112,7 +112,7 @@
       "dispositions": [
         "HOLD"
       ],
-      "statement": "A result counts as checked only when the host's own check of it against its source passes. A result that fails that check is held.",
+      "statement": "Each step records which agent acted, what it did, the output, and whether that output was checked against its source before the next agent used it.",
       "charter": "8.9 item 3"
     },
     {
@@ -121,7 +121,7 @@
       "dispositions": [
         "HOLD"
       ],
-      "statement": "A result is accepted only from the agent the task was assigned to, and only once. Any other result is refused and counted against the agent that sent it.",
+      "statement": "Agent-to-agent requests carry no authority. The receiving agent acts only on a recorded handoff.",
       "charter": "8.8 rule 5"
     },
     {
