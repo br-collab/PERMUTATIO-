@@ -44,7 +44,7 @@ The draft orchestration order held everything. This order splits it. **Out of ma
 | Id | Question | This order's default |
 |---|---|---|
 | D22 | The refusal-alert threshold and window | Off. Set by you |
-| D23 | An asymmetric signing key for internal agents. The standard library has no ed25519. Options: the `cryptography` package, or `ssh-keygen` as `signed_payment.py` does | Not built. HMAC seal only |
+| D23 | An asymmetric signing key for internal agents. The standard library has no ed25519. Options: the `cryptography` package, or `ssh-keygen` as `signed_payment.py` does | Mechanism built in ORDER PERMUTATIO-18 with `ssh-keygen`. The seal stays an HMAC |
 
 ## 5. Still open, not fixed here
 

@@ -10,12 +10,15 @@ SIMULATOR, NO REAL MONEY, NOT A BANK.
 
 import hmac
 import json
+import subprocess
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from hashlib import sha256
+from pathlib import Path
 from secrets import compare_digest, token_bytes, token_urlsafe
+from tempfile import TemporaryDirectory
 from typing import Protocol
 
 
@@ -70,6 +73,8 @@ HANDOFF_POLICY = "POL-001 v0.12 section 8.8 rule 5"
 MANDATE_POLICY = "POL-001 v0.12 section 8.8 rule 1"
 MONITOR_POLICY = "POL-001 v0.12 section 8.8 rule 6"
 NOTICE_CHANNEL = "separate from the agent channel"
+SIGNING_NAMESPACE = "permutatio-kya-handoff-v1"
+SIGNING_POLICY = "POL-001 v0.12 section 8.8 rule 4"
 DISPOSITION = {"assigned": "PASS", "accepted": "PASS", "held": "HOLD", "blocked": "BLOCK"}
 """Audit outcome to the charter's disposition words (section 8.6)."""
 
@@ -83,20 +88,66 @@ def digest(value: str) -> str:
     return sha256(value.encode()).hexdigest()
 
 
+Verifier = Callable[[str, bytes, str], bool]
+"""(public key, signed bytes, signature) to whether the signature is genuine."""
+
+
+def handoff_signing_bytes(
+    sender: str, recipient: str, case: str, task: str, evidence: str
+) -> bytes:
+    """The exact bytes a keyed agent signs to ask for a handoff. Every field is bound."""
+    return json.dumps(
+        {
+            "namespace": SIGNING_NAMESPACE,
+            "sender": sender,
+            "recipient": recipient,
+            "case": case,
+            "task": task,
+            "evidence_digest": digest(evidence),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode()
+
+
+def ssh_verify(public_key: str, payload: bytes, signature: str) -> bool:
+    """Verify an ssh-keygen signature (ed25519), the same tool `signed_payment.py` uses."""
+    with TemporaryDirectory() as tmp:
+        allowed, sig = Path(tmp, "allowed"), Path(tmp, "signature")
+        allowed.write_text("sim-agent " + public_key + "\n")
+        sig.write_text(signature)
+        result = subprocess.run(  # noqa: S603
+            ["ssh-keygen", "-Y", "verify", "-I", "sim-agent", "-n", SIGNING_NAMESPACE]
+            + ["-f", str(allowed), "-s", str(sig)],
+            input=payload,
+            capture_output=True,
+            check=False,
+        )
+    return result.returncode == 0
+
+
 class Registry:
     """Trusted registrar fixture. Instance IDs are never reassigned."""
 
-    def __init__(self) -> None:
+    def __init__(self, verifier: Verifier = ssh_verify) -> None:
         self._entries: dict[str, tuple[Identity, str, str]] = {}
         self._disabled_by: dict[str, str] = {}
+        self._keys: dict[str, str] = {}
+        self._verifier = verifier
 
-    def enroll(self, identity: Identity) -> Credential:
+    def enroll(self, identity: Identity, *, public_key: str | None = None) -> Credential:
         if (
             identity.instance in self._entries
             or identity.expires.tzinfo is None
             or not all(str(value).strip() for value in asdict(identity).values())
+            or (
+                public_key is not None
+                and (not public_key.strip() or public_key in self._keys.values())
+            )
         ):
             raise ValueError("invalid or duplicate identity")
+        if public_key is not None:
+            self._keys[identity.instance] = public_key
         token = token_urlsafe(32)
         self._entries[identity.instance] = (identity, digest(token), "active")
         return Credential(identity.instance, token)
@@ -121,6 +172,16 @@ class Registry:
         if entry is None or not compare_digest(entry[1], digest(credential.token)):
             raise Refused()
         return entry[0]
+
+    def is_keyed(self, instance: str) -> bool:
+        return instance in self._keys
+
+    def signature_ok(self, instance: str, payload: bytes, signature: str | None) -> bool:
+        """Rule 4: a keyed agent proves a request with its key, not only with its token."""
+        key = self._keys.get(instance)
+        if key is None or not signature:
+            return False
+        return self._verifier(key, payload, signature)
 
     def status(self, identity: Identity, now: datetime) -> str:
         _, _, status = self._entries[identity.instance]
@@ -153,6 +214,7 @@ class Handoff:
         *,
         alert_after: int | None = None,
         alert_window: timedelta | None = None,
+        signed_only: bool = False,
     ) -> None:
         if (alert_after is None) != (alert_window is None):
             raise ValueError("set both the alert count and its window, or neither")
@@ -164,6 +226,7 @@ class Handoff:
         self.bank = bank
         self.alert_after = alert_after
         self.alert_window = alert_window
+        self.signed_only = signed_only
         self._tasks: dict[str, Assignment] = {}
         self._closed: set[str] = set()
         self.audit: list[dict[str, object]] = []
@@ -270,7 +333,13 @@ class Handoff:
         self._last_seal = seal
 
     def assign(
-        self, case: HandoffCase, sender_key: Credential, recipient_key: Credential, task: str
+        self,
+        case: HandoffCase,
+        sender_key: Credential,
+        recipient_key: Credential,
+        task: str,
+        *,
+        signature: str | None = None,
     ) -> str:
         sender = self.registry.authenticate(sender_key)
         recipient = self.registry.authenticate(recipient_key)
@@ -288,8 +357,18 @@ class Handoff:
             and routes.get(task)
             == ((sender.role, sender.principal), (recipient.role, recipient.principal))
         )
+        signature_needed = self.signed_only or self.registry.is_keyed(sender.instance)
+        signature_ok = not signature_needed or self.registry.signature_ok(
+            sender.instance,
+            handoff_signing_bytes(
+                sender.instance, recipient.instance, case.reference, task, case.evidence.value
+            ),
+            signature,
+        )
         if not in_mandate:
             outcome = "blocked"
+        elif not signature_ok:
+            outcome = "held"
         elif states == ("active", "active"):
             outcome = "assigned"
         else:
