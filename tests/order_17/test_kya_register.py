@@ -94,10 +94,10 @@ def test_a_revocation_records_who_did_it() -> None:
     worker = desk.workers["investigations"]
     with pytest.raises(TypeError):
         desk.registry.disable(worker.instance)  # type: ignore[call-arg]
-    desk.registry.disable(worker.instance, by="payments operations lead")
-    assert desk.registry.disabled_by(worker.instance) == "payments operations lead"
+    desk.registry.disable(worker.instance, by="P-ALICE")
+    assert desk.registry.disabled_by(worker.instance) == "P-ALICE"
     with pytest.raises(ValueError, match="terminal"):
-        desk.registry.disable(worker.instance, by="payments operations lead")
+        desk.registry.disable(worker.instance, by="P-ALICE")
 
 
 def test_an_agent_cannot_revoke_an_agent() -> None:
@@ -132,12 +132,12 @@ def test_a_revoked_agent_is_held_not_blocked_and_nobody_is_notified() -> None:
     desk, _ = make_desk()
     sender, worker = desk.workers["reconciliation"], desk.workers["investigations"]
     task = desk.control.assign(case(), sender, worker, "investigate")
-    desk.registry.disable(worker.instance, by="payments operations lead")
+    desk.registry.disable(worker.instance, by="P-ALICE")
     with pytest.raises(Refused, match="^HOLD$"):
         desk.control.complete(task, worker, investigate(case()))
     before, after = desk.control.audit
     assert (before["disposition"], after["disposition"]) == ("PASS", "HOLD")
-    assert after["recipient"]["disabled_by"] == "payments operations lead"  # type: ignore[index]
+    assert after["recipient"]["disabled_by"] == "P-ALICE"  # type: ignore[index]
     assert desk.control.notices == []
 
 

@@ -115,10 +115,10 @@ def test_snapshot_holds_the_agent_control_plane_from_the_demo_day() -> None:
 def test_notices_show_open_overdue_and_acknowledged() -> None:
     ctl = _exporter().build()["agent_control"]
     by_kind = {n["kind"]: n for n in ctl["notices"]}
-    assert by_kind["ALERT"]["state"] == "ACKNOWLEDGED"
+    assert by_kind["ALERT"]["state"] == "ACKNOWLEDGED ON TIME"
     assert by_kind["ALERT"]["acknowledged_by"] == "P-ALICE"
     breach = by_kind["MANDATE_BREACH"]
-    assert breach["state"] == "OPEN" and breach["overdue"] is True
+    assert breach["state"] == "OVERDUE" and breach["overdue"] is True
     assert breach["severity"] == "CRITICAL" and breach["due"] > breach["raised_at"]
     assert ctl["counts"]["open_notices"] == 1 and ctl["counts"]["overdue_notices"] == 1
 

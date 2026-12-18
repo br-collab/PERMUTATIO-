@@ -45,6 +45,15 @@ class Notice:
     acknowledged_by: str | None
     acknowledged_at: datetime | None
 
+    def state(self, now: datetime) -> str:
+        """OPEN, OVERDUE, ACKNOWLEDGED ON TIME or ACKNOWLEDGED LATE.
+
+        A late acknowledgement stays late: the deadline breach is part of the record.
+        """
+        if self.acknowledged_at is None:
+            return "OVERDUE" if now > self.due else "OPEN"
+        return "ACKNOWLEDGED LATE" if self.acknowledged_at > self.due else "ACKNOWLEDGED ON TIME"
+
 
 class NoticeBoard:
     """Every notice, with its acknowledgement, rebuilt from the events."""
@@ -125,6 +134,8 @@ def acknowledge(
         raise PermutatioError(
             f"notice {notice_seq} was already acknowledged by {notice.acknowledged_by}"
         )
+    if now < notice.raised_at:
+        raise PermutatioError(f"notice {notice_seq} cannot be acknowledged before it was raised")
     store.append(
         f"kya-notice-ack:{notice_seq}",
         "KYA_NOTICE_ACK",

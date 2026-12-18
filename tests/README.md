@@ -19,6 +19,7 @@ One folder per build order, so every test traces back to the order that required
 | `order_43/` | PERMUTATIO-43, refusal alert policy | Each rule has a basis and a route; codes are registered; each threshold trips and re-arms as written; per agent; the agent hears only HOLD; an alert never disables | Passing |
 | `order_44/` | PERMUTATIO-44, separate-channel notices | Two notices per breach; acknowledged once by bank staff only; overdue by severity; no secret; no agent-facing module imports the board; demo day view | Passing |
 | `order_45/` | PERMUTATIO-45, key rotation (D24) | Policy; split custody; scheduled needs no person; event needs two; overlap; fail safe at expiry; rotator; replica; quiet window; demo day | Passing |
+| `order_48/` | PERMUTATIO-48a, authority and lifecycle fixes | Who may disable, absolute retired key deadline, four notice states, impossible acknowledgement time | Passing |
 | `order_47/` | PERMUTATIO-47, agent control screen | Query view and replica agree on quarantine, the snapshot carries the control plane, the panel has no controls and no keys | Passing |
 | `order_46/` | PERMUTATIO-46, red team fixes | No test directory of its own: cases were added in `order_44/` and `order_45/`, and fixtures in orders 19, 36, 42 and 43 moved to registered staff | Passing |
 | `order_30/` | PERMUTATIO-30, the model-call record | Uncited, fabricated and out-of-scope citations are removed; output is retained exactly and tampering is detected; the review is repeatable | Passing |
