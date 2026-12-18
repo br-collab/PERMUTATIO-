@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from enum import Enum
 
 from . import SIMULATOR_MARKER
+from .alert_policy import AlertPolicy
 from .kya import HANDOFF_POLICY, AgentMandate, Handoff, Identity, Refused, Registry
 from .ledger import EventStore
 
@@ -64,10 +65,13 @@ class Desk:
         scope: str,
         clock: Callable[[], datetime] | None = None,
         store: EventStore | None = None,
+        policy: AlertPolicy | None = None,
     ) -> None:
         clock = clock or (lambda: datetime(2027, 3, 3, 12, tzinfo=UTC))
         self.registry = Registry(store=store)
-        self.control = Handoff(self.registry, clock, scope, "Talvane Bank", store=store)
+        self.control = Handoff(
+            self.registry, clock, scope, "Talvane Bank", store=store, policy=policy
+        )
         self.workers = {}
         for role, principal, owner in [
             ("client treasury", "Corbel Packaging", "client treasurer"),

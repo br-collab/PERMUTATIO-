@@ -307,6 +307,16 @@ _VIEWS = (
               json_extract(payload, '$.reason_id') AS reason_id,
               json_extract(payload, '$.at') AS at
        FROM events WHERE kind = 'KYA_REFUSAL'""",
+    """CREATE VIEW v_agent_alerts AS
+       SELECT seq, json_extract(payload, '$.instance') AS instance,
+              json_extract(payload, '$.alert_id') AS alert_id,
+              json_extract(payload, '$.severity') AS severity,
+              json_extract(payload, '$.route') AS route,
+              json_extract(payload, '$.refusals') AS refusals,
+              json_extract(payload, '$.window_seconds') AS window_seconds,
+              json_extract(payload, '$.rule_codes') AS rule_codes,
+              json_extract(payload, '$.at') AS at
+       FROM events WHERE kind = 'KYA_ALERT' AND json_extract(payload, '$.alert_id') IS NOT NULL""",
     """CREATE VIEW v_agent_handoffs_with_reasons AS
        SELECT h.*, r.template AS reason
        FROM v_agent_handoffs h LEFT JOIN reasons r ON r.id = h.reason_id""",
@@ -613,6 +623,11 @@ EXAMPLES: tuple[Example, ...] = (
         expect_empty=True,
     ),
     Example(
+        "agent-alerts",
+        "Which refusal alerts were raised, how severe, and who is told?",
+        "SELECT alert_id, severity, instance, refusals, route FROM v_agent_alerts ORDER BY seq",
+    ),
+    Example(
         "agent-refusals",
         "How often was each agent refused?",
         "SELECT instance, COUNT(*) AS refusals FROM v_agent_refusals "
@@ -736,10 +751,11 @@ def _scripted_returns(lab: Any) -> None:
 def _scripted_agent_desk(lab: Any) -> None:
     """A small agent desk on the same store: one case handed on and checked, one request
     refused, a mandate widened by two people, and one agent revoked (ORDER PERMUTATIO-36)."""
+    from permutatio.alert_policy import AlertPolicy
     from permutatio.kya import AgentMandate, Refused
     from permutatio.orchestration_demo import Case, Desk, Evidence
 
-    desk = Desk("Commercial / USD-EUR", store=lab.store)
+    desk = Desk("Commercial / USD-EUR", store=lab.store, policy=AlertPolicy.load())
     case = Case("SIM-DESK-CASE-1", "Commercial / USD-EUR", Evidence.CLEARER_RECEIPT_MISSING)
     desk.run(case)
     with contextlib.suppress(Refused):  # an investigator may not ask a client treasury to observe

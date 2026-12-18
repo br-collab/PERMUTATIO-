@@ -21,6 +21,7 @@ from secrets import compare_digest, token_bytes, token_hex, token_urlsafe
 from tempfile import TemporaryDirectory
 from typing import Protocol
 
+from permutatio.alert_policy import AlertPolicy, AlertTracker
 from permutatio.ledger import EventStore
 
 
@@ -327,6 +328,7 @@ class Handoff:
         *,
         alert_after: int | None = None,
         alert_window: timedelta | None = None,
+        policy: AlertPolicy | None = None,
         signed_only: bool = False,
         store: EventStore | None = None,
     ) -> None:
@@ -345,6 +347,9 @@ class Handoff:
         self.bank = bank
         self.alert_after = alert_after
         self.alert_window = alert_window
+        self.policy = policy
+        """The refusal alert policy (D22, ORDER 43). None means the policy alerts are off."""
+        self._tracker = AlertTracker(policy) if policy is not None else None
         self.signed_only = signed_only
         self._tasks: dict[str, Assignment] = {}
         self._closed: set[str] = set()
@@ -402,6 +407,21 @@ class Handoff:
                 "reason_id": reason_id,
             },
         )
+        if self._tracker is not None:
+            for rule, codes in self._tracker.refused(instance, now, reason_id[:4]):
+                policy_alert: dict[str, object] = {
+                    "instance": instance,
+                    "alert_id": rule.id,
+                    "severity": rule.severity,
+                    "route": rule.route,
+                    "rule_codes": codes,
+                    "refusals": len(codes),
+                    "window_seconds": int(rule.window.total_seconds()),
+                    "at": now.isoformat(),
+                    "policy": MONITOR_POLICY,
+                }
+                self.alerts.append(policy_alert)
+                self._emit("KYA_ALERT", policy_alert)
         if self.alert_after is None or self.alert_window is None:
             return
         recent = [t for t in self._refusal_times[instance] if now - t < self.alert_window]
