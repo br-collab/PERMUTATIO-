@@ -43,7 +43,7 @@ class ReplicaAgent:
     tools: frozenset[str]
     autonomy: str
     status: str
-    """active, quarantined, suspended or revoked, as last recorded. Expiry is computed by `status_at`."""
+    """active, quarantined, suspended or revoked. Expiry is computed by `status_at`."""
     disabled_by: str | None
     mandate_changes: int
     key_version: int = 1
