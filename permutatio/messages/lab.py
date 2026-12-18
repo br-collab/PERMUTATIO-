@@ -79,6 +79,9 @@ from permutatio.refdata import ReferenceData, load_reference_data
 from permutatio.release import (
     BENEFICIARY_PROPOSED,
     BENEFICIARY_VERIFIED,
+    CALLBACK_CHANGED,
+    CALLBACK_PROPOSED,
+    AuthorityError,
     CallbackNumbers,
     Directory,
     Mandate,
@@ -709,8 +712,12 @@ class MessageLab:
         )
 
     def _on_file_number(self, principal: str) -> str:
-        numbers = self.release.callback_numbers
-        return numbers.first(principal) if numbers is not None else f"SIM-CALLBACK-{principal}"
+        if self.release.callback_numbers is None:
+            return f"SIM-CALLBACK-{principal}"
+        found = sorted(self.release.numbers_on_file(principal))
+        if not found:
+            raise AuthorityError(f"no call-back number is on file for {principal}")
+        return found[0]
 
     def halt(self, by: str, on: bool = True) -> None:
         """A person freezes (or resumes) every release from the lab (8.3 rule 7)."""
@@ -1458,6 +1465,8 @@ class MessageLab:
                 "AGENT_PAYMENT_REVOKED",
                 BENEFICIARY_PROPOSED,
                 BENEFICIARY_VERIFIED,
+                CALLBACK_PROPOSED,
+                CALLBACK_CHANGED,
             ):
                 # People's approvals and the engine's commits are recorded facts, copied as is.
                 row = self.store.conn.execute(
