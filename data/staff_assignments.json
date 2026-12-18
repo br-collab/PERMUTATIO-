@@ -1,0 +1,53 @@
+{
+  "version": "S1-STAFF-2026-12-18",
+  "effective_from": "2026-12-18",
+  "source_type": "synthetic",
+  "note": "Which bank staff cover which client (ORDER 41). Internal policy choice (category P), not a charter requirement. Every client has at least two people, so one can propose and a different one can approve (charter 8.7). Head of transaction banking (P-HTB) is deliberately assigned to no client: bank staff and entitled for any principal, but not a client-coverage role.",
+  "clients": {
+    "SIM-CLI-ANA": [
+      "P-ALICE",
+      "P-BOB",
+      "P-CARA"
+    ],
+    "SIM-CLI-BRIGHTWELL": [
+      "P-ALICE",
+      "P-BOB",
+      "P-CARA"
+    ],
+    "SIM-CLI-ORVANE-US": [
+      "P-ALICE",
+      "P-BOB",
+      "P-CARA"
+    ],
+    "SIM-CLI-ORVANE-DE": [
+      "P-ALICE",
+      "P-BOB",
+      "P-CARA"
+    ],
+    "SIM-CLI-ORVANE-UK": [
+      "P-ALICE",
+      "P-BOB",
+      "P-CARA"
+    ],
+    "SIM-CLI-ORVANE-JP": [
+      "P-ALICE",
+      "P-BOB",
+      "P-CARA"
+    ],
+    "SIM-CLI-ORVANE-CH": [
+      "P-ALICE",
+      "P-BOB",
+      "P-CARA"
+    ],
+    "SIM-CLI-QUILLFERN": [
+      "P-ALICE",
+      "P-BOB",
+      "P-CARA"
+    ],
+    "SIM-CLI-COSTASERENA": [
+      "P-ALICE",
+      "P-BOB",
+      "P-CARA"
+    ]
+  }
+}

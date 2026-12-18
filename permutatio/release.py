@@ -365,6 +365,32 @@ class CallbackNumbers:
         return found[0]
 
 
+@dataclass(frozen=True)
+class StaffAssignments:
+    """Which bank staff cover which client (ORDER 41; data/staff_assignments.json).
+
+    An internal policy choice (category P), not a charter requirement. Charter 8.7 needs a
+    different human to check; this register says which humans may act for a client at all.
+    Every client must have at least two people, so the maker and the checker can differ.
+    """
+
+    staff: dict[str, frozenset[str]]
+    version: str = "inline"
+
+    @classmethod
+    def load(cls, data_dir: Path = DEFAULT_DATA_DIR) -> StaffAssignments:
+        doc: dict[str, Any] = json.loads(
+            (data_dir / "staff_assignments.json").read_text(encoding="utf-8")
+        )
+        staff = {k: frozenset(v) for k, v in doc["clients"].items()}
+        if any(len(v) < 2 for v in staff.values()):
+            raise PermutatioError("every client needs at least two assigned staff (maker, checker)")
+        return cls(staff=staff, version=doc["version"])
+
+    def assigned(self, person: str, client: str) -> bool:
+        return person in self.staff.get(client, frozenset())
+
+
 # ---- the order and its digest --------------------------------------------------------------------
 
 
@@ -532,6 +558,15 @@ class ReleaseEngine:
     different human has verified it after a call-back. Off by default: see ORDER PERMUTATIO-21."""
     callback_numbers: CallbackNumbers | None = field(default_factory=CallbackNumbers.load)
     """When set, a call-back reference must be a number on file for the principal (ORDER 24)."""
+    staff_assignments: StaffAssignments | None = field(default_factory=StaffAssignments.load)
+    """When set, bank staff may make call-backs and change numbers only for clients they are
+    assigned to (ORDER 41). Revoking stays open to any bank person: it only reduces risk."""
+
+    def _assigned_or_refuse(self, who: str, principal: str) -> None:
+        if self.staff_assignments is not None and not self.staff_assignments.assigned(
+            who, principal
+        ):
+            raise AuthorityError(f"{who} is not assigned to {principal}")
 
     # -- reads from the store (one truth) --
     def _latest(self, kind: str, key: str, value: str) -> dict[str, Any] | None:
@@ -660,6 +695,7 @@ class ReleaseEngine:
             raise AuthorityError(f"{who} is not bank staff: the call-back is made by the bank")
         if not self.directory.entitled(who, principal):
             raise AuthorityError(f"{who} is not entitled to verify beneficiaries for {principal}")
+        self._assigned_or_refuse(who, principal)
         if not callback_reference.strip():
             raise AuthorityError("a call-back reference to a number already on file is required")
         if (
@@ -725,6 +761,7 @@ class ReleaseEngine:
             raise AuthorityError(f"{who} is not bank staff: the bank keeps the numbers on file")
         if not self.directory.entitled(who, principal):
             raise AuthorityError(f"{who} is not entitled to change numbers for {principal}")
+        self._assigned_or_refuse(who, principal)
         number = number.strip()
         if change not in ("add", "remove") or not number or not reason.strip():
             raise PermutatioError("a change needs add or remove, a number and a reason")
@@ -749,6 +786,7 @@ class ReleaseEngine:
             raise AuthorityError(f"{who} is not bank staff: the bank keeps the numbers on file")
         if not self.directory.entitled(who, principal):
             raise AuthorityError(f"{who} is not entitled to change numbers for {principal}")
+        self._assigned_or_refuse(who, principal)
         open_ = self._open_callback_proposals(principal, number.strip(), change)
         if not open_:
             raise AuthorityError("this change was never proposed, or was already approved")
