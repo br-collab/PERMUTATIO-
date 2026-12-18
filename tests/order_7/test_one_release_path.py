@@ -56,6 +56,7 @@ def test_r1_an_unauthorized_payment_is_not_sent() -> None:
     assert err.value.result.disposition is Disposition.HOLD and err.value.result.code == "AUTH"
     assert _out(lab) == 0 and lab.status(pay) == "RESERVED"
     assert lab.release_decisions(pay)[-1]["disposition"] == "HOLD"
+    lab.verify_beneficiary(pay)
     lab.authorize(pay, "brightwell.treasurer")
     lab.send(pay)
     assert _out(lab) == 1
@@ -65,6 +66,7 @@ def test_r2_the_intake_agent_that_staged_it_cannot_authorize_it() -> None:
     lab = _lab()
     pay = lab.instruct_and_reserve(BW, "1000.00", "USD")
     with pytest.raises(AuthorityError):
+        lab.verify_beneficiary(pay)
         lab.authorize(pay, "agent.intake")
     assert lab.order_of(pay).order_id == pay.payment_id
 
@@ -73,9 +75,11 @@ def test_r2_the_intake_agent_that_staged_it_cannot_authorize_it() -> None:
 def test_r3_only_a_person_entitled_for_the_client_authorizes(who: str) -> None:
     lab = _lab()
     pay = lab.instruct_and_reserve(BW, "1000.00", "USD")
+    lab.verify_beneficiary(pay)
     lab.authorize(pay, who)
     with pytest.raises(NotReleased, match="entitled"):
         lab.send(pay)
+    lab.verify_beneficiary(pay)
     lab.authorize(pay, "risk.b")  # a bank checker under the client's mandate
     lab.send(pay)
     assert _out(lab) == 1
@@ -84,9 +88,11 @@ def test_r3_only_a_person_entitled_for_the_client_authorizes(who: str) -> None:
 def test_r4_above_the_threshold_a_second_channel_is_required() -> None:
     lab = _lab()
     pay = lab.instruct_and_reserve(BW, "300000.00", "USD")
+    lab.verify_beneficiary(pay)
     lab.authorize(pay, "brightwell.treasurer")
     with pytest.raises(NotReleased, match="second channel"):
         lab.send(pay)
+    lab.verify_beneficiary(pay)
     lab.authorize(pay, "brightwell.treasurer", second_channel=True)
     lab.send(pay)
     assert _out(lab) == 1
@@ -95,6 +101,7 @@ def test_r4_above_the_threshold_a_second_channel_is_required() -> None:
 def test_r5_the_halt_stops_every_send_and_only_a_person_lifts_it() -> None:
     lab = _lab()
     pay = lab.instruct_and_reserve(BW, "1000.00", "USD")
+    lab.verify_beneficiary(pay)
     lab.authorize(pay, "brightwell.treasurer")
     with pytest.raises(AuthorityError):
         lab.halt("agent.intake")
@@ -119,6 +126,7 @@ def test_r5_the_halt_stops_every_send_and_only_a_person_lifts_it() -> None:
 def test_r6_a_listed_beneficiary_is_held_for_a_person(creditor: Party) -> None:
     lab = _lab()
     pay = lab.instruct_and_reserve(BW, "1000.00", "USD", creditor=creditor)
+    lab.verify_beneficiary(pay)
     lab.authorize(pay, "brightwell.treasurer")
     with pytest.raises(NotReleased) as err:
         lab.send(pay)
@@ -132,6 +140,7 @@ def test_r6_a_listed_beneficiary_is_held_for_a_person(creditor: Party) -> None:
 def test_r7_a_revoked_mandate_blocks_the_send() -> None:
     lab = _lab()
     pay = lab.instruct_and_reserve(BW, "1000.00", "USD")
+    lab.verify_beneficiary(pay)
     lab.authorize(pay, "brightwell.treasurer")
     lab.release.revoke_mandate("head.c", "SIM-MND-BRIGHTWELL")
     with pytest.raises(NotReleased, match="REVOKED"):
@@ -156,6 +165,7 @@ def test_r9_an_authorization_survives_a_restart(tmp_path: Path) -> None:
     path = str(tmp_path / "lab.sqlite")
     lab = MessageLab.fresh(path=path)
     pay = lab.instruct_and_reserve(BW, "1000.00", "USD")
+    lab.verify_beneficiary(pay)
     lab.authorize(pay, "brightwell.treasurer")
     again = MessageLab.open(path)
     again.send(again.payment(pay.uetr))

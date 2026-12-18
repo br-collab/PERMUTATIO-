@@ -197,6 +197,9 @@ def run_live(
     say(f"       Reserved. Available now {_usd(lab.available(ACCOUNT))}.")
     day = lab.clock.now
     lab.clock.advance_to(day + timedelta(minutes=15))
+    lab.verify_beneficiary(pay)
+    say(f"       {supplier.name} is a new supplier. Talvane's payments operations call Brightwell")
+    say("       back on a number already on file before the first payment (8.7).")
     lab.approve_as_client(pay)
     second = " with a call-back on a second channel" if pay.amount > MANDATES[
         "SIM-CLI-BRIGHTWELL"].checker_above else ""  # fmt: skip

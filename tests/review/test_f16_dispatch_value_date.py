@@ -10,6 +10,7 @@ from permutatio.reservations import TransitionRefused
 def test_f16_delayed_dispatch_preserves_approved_value_date() -> None:
     lab = MessageLab.fresh()
     pay = lab.instruct_and_reserve("SIM-CLI-BRIGHTWELL", "1000.00", "USD")
+    lab.verify_beneficiary(pay)
     lab.authorize(pay, "brightwell.treasurer")
     result = lab.release.release(
         "release-engine",

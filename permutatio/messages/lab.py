@@ -76,7 +76,16 @@ from permutatio.messages.model import (
 from permutatio.money import Currency, Money
 from permutatio.rails import Disposition, Position
 from permutatio.refdata import ReferenceData, load_reference_data
-from permutatio.release import Directory, Mandate, Order, Provenance, ReleaseEngine, ReleaseResult
+from permutatio.release import (
+    BENEFICIARY_PROPOSED,
+    BENEFICIARY_VERIFIED,
+    Directory,
+    Mandate,
+    Order,
+    Provenance,
+    ReleaseEngine,
+    ReleaseResult,
+)
 from permutatio.reservations import (
     Authority,
     RateQuote,
@@ -367,7 +376,9 @@ class MessageLab:
         self.clock = SimClock(self)
         self.street = Street(self)
         self.clearer = UsdClearer(self)
-        self.release = ReleaseEngine(self.store, Directory.load(), clock=self.rail_clock)
+        self.release = ReleaseEngine(
+            self.store, Directory.load(), clock=self.rail_clock, require_verified_beneficiary=True
+        )
         self.watchlist = Watchlist.load()
 
     # ---- construction -------------------------------------------------------------------------
@@ -668,6 +679,29 @@ class MessageLab:
     def authorize(self, pay: Payment, by: str, second_channel: bool = False) -> None:
         """A person signs the exact staged order. The engine decides whether it counts."""
         self.release.approve(by, pay.payment_id, self.digest_of(pay), second_channel)
+
+    def verify_beneficiary(
+        self, pay: Payment, by: str = "ops.a", callback_reference: str | None = None
+    ) -> None:
+        """The call-back step for a new beneficiary (charter 8.7, 8.8 rule 3): the intake agent
+        proposes the creditor, and a different human records the call-back they made on a
+        number already on file. Nothing happens if the creditor is already verified."""
+        order = self.order_of(pay)
+        known = self.release.beneficiary_verified(
+            order.principal, order.beneficiary_account, order.beneficiary_name
+        )
+        if known:
+            return
+        self.release.propose_beneficiary(
+            "agent.intake", order.principal, order.beneficiary_account, order.beneficiary_name
+        )
+        self.release.verify_beneficiary(
+            by,
+            order.principal,
+            order.beneficiary_account,
+            order.beneficiary_name,
+            callback_reference or f"SIM-CALLBACK-ON-FILE-{order.principal}",
+        )
 
     def halt(self, by: str, on: bool = True) -> None:
         """A person freezes (or resumes) every release from the lab (8.3 rule 7)."""
@@ -1328,6 +1362,7 @@ class MessageLab:
         """The scenario helpers' authorization: the client's own authorizer, with a second
         channel confirmation only where the mandate requires one."""
         needs_second = pay.amount > MANDATES[pay.client].checker_above
+        self.verify_beneficiary(pay)
         self.authorize(pay, AUTHORIZER[pay.client], second_channel=needs_second)
 
     def authorized_send(self, pay: Payment) -> Pacs008:
@@ -1412,6 +1447,8 @@ class MessageLab:
                 "AGENT_PAYMENT_GRANT",
                 "AGENT_PAYMENT_VERIFIED",
                 "AGENT_PAYMENT_REVOKED",
+                BENEFICIARY_PROPOSED,
+                BENEFICIARY_VERIFIED,
             ):
                 # People's approvals and the engine's commits are recorded facts, copied as is.
                 row = self.store.conn.execute(
