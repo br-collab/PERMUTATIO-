@@ -112,6 +112,14 @@ EXAMPLES: tuple[SparqlExample, ...] = (
         "ORDER BY ?id",
     ),
     SparqlExample(
+        "reason-parts",
+        "Which registered sentences is each computed reason made of?",
+        "SELECT ?parent ?part ?template\n"
+        "WHERE { ?p a perm:Reason ; perm:reasonId ?part ; perm:template ?template ;\n"
+        "        perm:partOf ?r . ?r perm:reasonId ?parent }\n"
+        "ORDER BY ?parent ?part",
+    ),
+    SparqlExample(
         "reasons-without-rule",
         "Is any reason attached to a rule the register lacks? (None is the healthy answer.)",
         "SELECT ?id\n"

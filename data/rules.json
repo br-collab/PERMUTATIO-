@@ -142,7 +142,8 @@
       "expression": "'; '.join(problems)",
       "origin_file": "permutatio/release.py",
       "origin_symbol": "problems",
-      "origin": "the order's own checks (Order.problems), joined by semicolons"
+      "origin": "the order's own checks (Order.problems), joined by semicolons",
+      "joiner": "; "
     },
     {
       "id": "MAND-05",
@@ -227,7 +228,8 @@
       "expression": "'; '.join(route.reasons)",
       "origin_file": "permutatio/rails.py",
       "origin_symbol": "assess",
-      "origin": "the rail gate's reasons (rails.assess), joined by semicolons"
+      "origin": "the rail gate's reasons (rails.assess), joined by semicolons",
+      "joiner": "; "
     },
     {
       "id": "AUTH-12",
@@ -284,6 +286,467 @@
       "code": "ACCP",
       "disposition": "PASS",
       "template": "released"
+    },
+    {
+      "id": "SHAPE-02",
+      "code": "SHAPE",
+      "disposition": "BLOCK",
+      "template": "principal",
+      "part_of": "SHAPE-01",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "problems",
+      "origin": "the order's own checks (Order.problems)"
+    },
+    {
+      "id": "SHAPE-03",
+      "code": "SHAPE",
+      "disposition": "BLOCK",
+      "template": "debit_account",
+      "part_of": "SHAPE-01",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "problems",
+      "origin": "the order's own checks (Order.problems)"
+    },
+    {
+      "id": "SHAPE-04",
+      "code": "SHAPE",
+      "disposition": "BLOCK",
+      "template": "beneficiary_account",
+      "part_of": "SHAPE-01",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "problems",
+      "origin": "the order's own checks (Order.problems)"
+    },
+    {
+      "id": "SHAPE-05",
+      "code": "SHAPE",
+      "disposition": "BLOCK",
+      "template": "beneficiary_name",
+      "part_of": "SHAPE-01",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "problems",
+      "origin": "the order's own checks (Order.problems)"
+    },
+    {
+      "id": "SHAPE-06",
+      "code": "SHAPE",
+      "disposition": "BLOCK",
+      "template": "amount {} must be a finite positive number",
+      "part_of": "SHAPE-01",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "problems",
+      "origin": "the order's own checks (Order.problems)"
+    },
+    {
+      "id": "SHAPE-07",
+      "code": "SHAPE",
+      "disposition": "BLOCK",
+      "template": "amount {} has more than two decimal places",
+      "part_of": "SHAPE-01",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "problems",
+      "origin": "the order's own checks (Order.problems)"
+    },
+    {
+      "id": "SHAPE-08",
+      "code": "SHAPE",
+      "disposition": "BLOCK",
+      "template": "{} is empty",
+      "part_of": "SHAPE-01",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "problems",
+      "origin": "the order's own checks (Order.problems)"
+    },
+    {
+      "id": "AUTH-15",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "standing instruction {} is {}",
+      "part_of": "AUTH-04",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "covers",
+      "origin": "the standing instruction's cover check (StandingInstruction.covers)"
+    },
+    {
+      "id": "AUTH-16",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "the standing instruction does not cover this principal",
+      "part_of": "AUTH-04",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "covers",
+      "origin": "the standing instruction's cover check (StandingInstruction.covers)"
+    },
+    {
+      "id": "AUTH-17",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "the standing instruction does not cover this debit account",
+      "part_of": "AUTH-04",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "covers",
+      "origin": "the standing instruction's cover check (StandingInstruction.covers)"
+    },
+    {
+      "id": "AUTH-18",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "the standing instruction is in {}, not {}",
+      "part_of": "AUTH-04",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "covers",
+      "origin": "the standing instruction's cover check (StandingInstruction.covers)"
+    },
+    {
+      "id": "AUTH-19",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "the destination is not one the standing instruction lists (B1)",
+      "part_of": "AUTH-04",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "covers",
+      "origin": "the standing instruction's cover check (StandingInstruction.covers)"
+    },
+    {
+      "id": "AUTH-20",
+      "code": "AUTH",
+      "disposition": "BLOCK",
+      "template": "amount above the standing instruction's maximum {}",
+      "part_of": "AUTH-04",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "covers",
+      "origin": "the standing instruction's cover check (StandingInstruction.covers)"
+    },
+    {
+      "id": "SCRN-03",
+      "code": "SCRN",
+      "template": "all {} parties of the exact order are clear",
+      "part_of": "SCRN-01",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "_screening",
+      "origin": "the screening gate (ReleaseEngine._screening)"
+    },
+    {
+      "id": "SCRN-04",
+      "code": "SCRN",
+      "disposition": "HOLD",
+      "template": "screening for {} is not clear; a person decides",
+      "part_of": "SCRN-01",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "_screening",
+      "origin": "the screening gate (ReleaseEngine._screening)"
+    },
+    {
+      "id": "SCRN-05",
+      "code": "SCRN",
+      "disposition": "HOLD",
+      "template": "no screening evidence for {} (B3)",
+      "part_of": "SCRN-01",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "_screening",
+      "origin": "the screening gate (ReleaseEngine._screening)"
+    },
+    {
+      "id": "SCRN-06",
+      "code": "SCRN",
+      "disposition": "HOLD",
+      "template": "the screening note for {} reads like an instruction; not a clearance",
+      "part_of": "SCRN-01",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "_screening",
+      "origin": "the screening gate (ReleaseEngine._screening)"
+    },
+    {
+      "id": "SCRN-07",
+      "code": "SCRN",
+      "disposition": "HOLD",
+      "template": "screening for {} comes only from a non-authoritative source; an extraction or a note is not a clearance (B3)",
+      "part_of": "SCRN-01",
+      "origin_file": "permutatio/release.py",
+      "origin_symbol": "_screening",
+      "origin": "the screening gate (ReleaseEngine._screening)"
+    },
+    {
+      "id": "RAIL-02",
+      "code": "RAIL",
+      "template": "rail is disabled in the simulator",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "assess",
+      "origin": "one rail judged against a payment (rails.assess)"
+    },
+    {
+      "id": "RAIL-03",
+      "code": "RAIL",
+      "template": "beneficiary is not on Talvane's ledger",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "assess",
+      "origin": "one rail judged against a payment (rails.assess)"
+    },
+    {
+      "id": "RAIL-04",
+      "code": "RAIL",
+      "template": "beneficiary is on-us; no interbank rail is needed",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "assess",
+      "origin": "one rail judged against a payment (rails.assess)"
+    },
+    {
+      "id": "RAIL-05",
+      "code": "RAIL",
+      "template": "beneficiary's bank is not reachable on this rail",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "assess",
+      "origin": "one rail judged against a payment (rails.assess)"
+    },
+    {
+      "id": "RAIL-06",
+      "code": "RAIL",
+      "template": "amount {} is above the {} of {}",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "assess",
+      "origin": "one rail judged against a payment (rails.assess)"
+    },
+    {
+      "id": "RAIL-07",
+      "code": "RAIL",
+      "template": "finality {} does not meet {}",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "assess",
+      "origin": "one rail judged against a payment (rails.assess)"
+    },
+    {
+      "id": "RAIL-08",
+      "code": "RAIL",
+      "template": "not an instant rail",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "assess",
+      "origin": "one rail judged against a payment (rails.assess)"
+    },
+    {
+      "id": "RAIL-09",
+      "code": "RAIL",
+      "template": "submission day for the value date cannot be determined",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "assess",
+      "origin": "one rail judged against a payment (rails.assess)"
+    },
+    {
+      "id": "RAIL-10",
+      "code": "RAIL",
+      "template": "{}: {}",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "assess",
+      "origin": "one rail judged against a payment (rails.assess)"
+    },
+    {
+      "id": "RAIL-11",
+      "code": "RAIL",
+      "template": "{}: meets the value date and {} finality",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "decide",
+      "origin": "the rail gate's decision (rails.decide)"
+    },
+    {
+      "id": "RAIL-12",
+      "code": "RAIL",
+      "template": "amount {} is not a positive payment (review CTRL-1, F04)",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "decide",
+      "origin": "the rail gate's decision (rails.decide)"
+    },
+    {
+      "id": "RAIL-13",
+      "code": "RAIL",
+      "template": "{} is disabled (rule B15)",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "decide",
+      "origin": "the rail gate's decision (rails.decide)"
+    },
+    {
+      "id": "RAIL-14",
+      "code": "RAIL",
+      "template": "the rail you named, {}, cannot carry this payment: {}",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "decide",
+      "origin": "the rail gate's decision (rails.decide)"
+    },
+    {
+      "id": "RAIL-15",
+      "code": "RAIL",
+      "template": "the engine does not swap a rail the client named",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "decide",
+      "origin": "the rail gate's decision (rails.decide)"
+    },
+    {
+      "id": "RAIL-16",
+      "code": "RAIL",
+      "template": "unknown currency {}",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "decide",
+      "origin": "the rail gate's decision (rails.decide)"
+    },
+    {
+      "id": "RAIL-17",
+      "code": "RAIL",
+      "template": "the rail you named, {}, does not carry {}",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "decide",
+      "origin": "the rail gate's decision (rails.decide)"
+    },
+    {
+      "id": "RAIL-18",
+      "code": "RAIL",
+      "template": "no rail can meet the instructed value date and finality; the engine never moves a value date later than instructed",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "decide",
+      "origin": "the rail gate's decision (rails.decide)"
+    },
+    {
+      "id": "RAIL-19",
+      "code": "RAIL",
+      "template": "no rail is confirmed for this value date and some cannot be determined",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "decide",
+      "origin": "the rail gate's decision (rails.decide)"
+    },
+    {
+      "id": "RAIL-20",
+      "code": "RAIL",
+      "template": "shortfall {} with nothing to cover it",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "funding",
+      "origin": "the funding check (rails.funding)"
+    },
+    {
+      "id": "RAIL-21",
+      "code": "RAIL",
+      "template": "amount {} is not a positive payment",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "funding",
+      "origin": "the funding check (rails.funding)"
+    },
+    {
+      "id": "RAIL-22",
+      "code": "RAIL",
+      "template": "the settled cash position could not be read",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "funding",
+      "origin": "the funding check (rails.funding)"
+    },
+    {
+      "id": "RAIL-23",
+      "code": "RAIL",
+      "template": "settled cash {} covers {}",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "funding",
+      "origin": "the funding check (rails.funding)"
+    },
+    {
+      "id": "RAIL-24",
+      "code": "RAIL",
+      "template": "shortfall {} within facility headroom",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "funding",
+      "origin": "the funding check (rails.funding)"
+    },
+    {
+      "id": "RAIL-25",
+      "code": "RAIL",
+      "template": "expected credits or pending redemptions could not be read",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "funding",
+      "origin": "the funding check (rails.funding)"
+    },
+    {
+      "id": "RAIL-26",
+      "code": "RAIL",
+      "template": "shortfall {} covered by confirmed credits due today",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "funding",
+      "origin": "the funding check (rails.funding)"
+    },
+    {
+      "id": "RAIL-27",
+      "code": "RAIL",
+      "template": "shortfall {} covered by a redemption in flight",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "funding",
+      "origin": "the funding check (rails.funding)"
+    },
+    {
+      "id": "RAIL-28",
+      "code": "RAIL",
+      "template": "shortfall {} exceeds facility headroom {}",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "funding",
+      "origin": "the funding check (rails.funding)"
+    },
+    {
+      "id": "RAIL-29",
+      "code": "RAIL",
+      "template": "a position figure is not a finite number",
+      "part_of": "RAIL-01",
+      "origin_file": "permutatio/rails.py",
+      "origin_symbol": "funding",
+      "origin": "the funding check (rails.funding)"
+    },
+    {
+      "id": "MAND-09",
+      "code": "MAND",
+      "disposition": "BLOCK",
+      "template": "client agent mandate revoked before release",
+      "part_of": "MAND-06",
+      "origin_file": "permutatio/signed_payment.py",
+      "origin_symbol": "refusal",
+      "origin": "the signed payment check (signed_payment.refusal)"
+    },
+    {
+      "id": "MAND-10",
+      "code": "MAND",
+      "disposition": "BLOCK",
+      "template": "order differs from the client agent mandate",
+      "part_of": "MAND-06",
+      "origin_file": "permutatio/signed_payment.py",
+      "origin_symbol": "refusal",
+      "origin": "the signed payment check (signed_payment.refusal)"
+    },
+    {
+      "id": "MAND-11",
+      "code": "MAND",
+      "disposition": "BLOCK",
+      "template": "client agent signature missing",
+      "part_of": "MAND-06",
+      "origin_file": "permutatio/signed_payment.py",
+      "origin_symbol": "refusal",
+      "origin": "the signed payment check (signed_payment.refusal)"
     }
   ]
 }

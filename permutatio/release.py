@@ -193,6 +193,10 @@ class Reason:
     Either fixed text, with ``{}`` where a value is filled in, or an expression the engine
     computes elsewhere (then ``origin`` names where). A computed reason matches any text, so it
     is used only when no fixed text under the same code matches.
+
+    A part (``part_of`` names its computed parent) is one sentence the parent's origin can
+    produce (ORDER 39). Parts never answer ``reason_id``; they answer ``part_ids``. A parent
+    that joins several sentences gives its ``joiner``.
     """
 
     id: str
@@ -201,10 +205,17 @@ class Reason:
     template: str | None = None
     expression: str | None = None
     origin: str | None = None
+    part_of: str | None = None
+    joiner: str | None = None
 
     @property
     def is_computed(self) -> bool:
         return self.template is None
+
+    @property
+    def fixed_length(self) -> int:
+        """How much of the template is fixed text, the measure of how specific a match is."""
+        return 0 if self.template is None else len(self.template.replace("{}", ""))
 
     def matches(self, text: str) -> bool:
         if self.template is None:
@@ -238,7 +249,7 @@ class RuleRegister:
         reasons = {
             r["id"]: Reason(
                 r["id"], r["code"], r.get("disposition"), r.get("template"),
-                r.get("expression"), r.get("origin"),
+                r.get("expression"), r.get("origin"), r.get("part_of"), r.get("joiner"),
             )
             for r in doc.get("reasons", [])
         }  # fmt: skip
@@ -247,6 +258,15 @@ class RuleRegister:
         for reason in reasons.values():
             if reason.code not in rules:
                 raise PermutatioError(f"reason {reason.id} names an unknown code {reason.code}")
+            if reason.part_of is not None:
+                parent = reasons.get(reason.part_of)
+                if parent is None or parent.code != reason.code or not parent.is_computed:
+                    raise PermutatioError(
+                        f"reason {reason.id} is a part of {reason.part_of}, which is not a "
+                        f"computed reason under {reason.code}"
+                    )
+                if reason.is_computed:
+                    raise PermutatioError(f"part {reason.id} has no fixed text")
         return cls(rules=rules, version=doc["version"], reasons=reasons)
 
     def reason_id(self, code: str, text: str) -> str | None:
@@ -255,7 +275,7 @@ class RuleRegister:
         A fixed text that matches exactly one entry wins. Otherwise a single computed entry for
         the code is used. Two fixed matches, or none, resolve to nothing: it fails closed.
         """
-        mine = [r for r in self.reasons.values() if r.code == code]
+        mine = [r for r in self.reasons.values() if r.code == code and r.part_of is None]
         fixed = [r for r in mine if not r.is_computed and r.matches(text)]
         if len(fixed) == 1:
             return fixed[0].id
@@ -263,6 +283,41 @@ class RuleRegister:
             return None
         computed = [r for r in mine if r.is_computed]
         return computed[0].id if len(computed) == 1 else None
+
+    def part_ids(self, code: str, text: str) -> tuple[str, ...] | None:
+        """The registered sentences a computed reason is made of, in order, or None.
+
+        Only a text that resolves to a computed reason has parts. It is split at the parent's
+        joiner, and each piece (the shortest run of chunks that fits a part, since a sentence may
+        itself hold the joiner) takes the most specific part whose text it fits. A piece that
+        fits no part, or two equally specific parts, resolves the whole text to nothing: it
+        fails closed. A nested join inside one sentence gives one extra piece for the inner
+        sentence.
+        """
+        parent_id = self.reason_id(code, text)
+        parent = self.reasons.get(parent_id) if parent_id else None
+        if parent is None or not parent.is_computed:
+            return None
+        chunks = text.split(parent.joiner) if parent.joiner else [text]
+        parts = [r for r in self.reasons.values() if r.part_of == parent.id]
+        found: list[str] = []
+        at = 0
+        while at < len(chunks):
+            for end in range(at + 1, len(chunks) + 1):  # shortest first: a sentence may hold ';'
+                piece = (parent.joiner or "").join(chunks[at:end])
+                fits = [r for r in parts if r.matches(piece)]
+                if not fits:
+                    continue
+                best = max(r.fixed_length for r in fits)
+                top = [r for r in fits if r.fixed_length == best]
+                if len(top) != 1:
+                    return None
+                found.append(top[0].id)
+                at = end
+                break
+            else:
+                return None
+        return tuple(found)
 
     def statement(self, code: str) -> str:
         if code not in self.rules:
