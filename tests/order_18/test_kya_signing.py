@@ -21,6 +21,7 @@ import pytest
 
 from permutatio.kya import (
     SIGNING_NAMESPACE,
+    AgentMandate,
     Credential,
     Handoff,
     Identity,
@@ -33,6 +34,8 @@ from permutatio.orchestration_demo import Case, Evidence
 
 NOW = datetime(2027, 1, 1, tzinfo=UTC)
 SCOPE = "commercial"
+ASK = AgentMandate(frozenset({"quote FX", "observe"}), "A1")
+NO_ACTION = AgentMandate(frozenset(), "A1")
 CASE = Case("SIM-1", SCOPE, Evidence.FED_ACCEPTANCE_CONFIRMED)
 
 
@@ -70,9 +73,9 @@ class World:
         self.sender_id = identity("client treasury", "Corbel Packaging")
         self.recipient_id = identity("FX pricing", "Talvane Bank")
         self.sender = self.registry.enroll(
-            self.sender_id, public_key="PUB-SENDER" if keyed else None
+            self.sender_id, mandate=ASK, public_key="PUB-SENDER" if keyed else None
         )
-        self.recipient = self.registry.enroll(self.recipient_id)
+        self.recipient = self.registry.enroll(self.recipient_id, mandate=NO_ACTION)
 
     def payload(self, task: str = "quote FX", case: Case = CASE) -> bytes:
         return handoff_signing_bytes(
@@ -161,11 +164,17 @@ def test_out_of_mandate_stays_block_whatever_the_signature_says() -> None:
 
 def test_a_blank_or_reused_public_key_cannot_enroll() -> None:
     registry = Registry(verifier=stand_in)
-    registry.enroll(identity("client treasury", "Corbel Packaging"), public_key="PUB-A")
+    registry.enroll(
+        identity("client treasury", "Corbel Packaging"), mandate=ASK, public_key="PUB-A"
+    )
     with pytest.raises(ValueError):
-        registry.enroll(identity("FX pricing", "Talvane Bank"), public_key="PUB-A")
+        registry.enroll(
+            identity("FX pricing", "Talvane Bank"), mandate=NO_ACTION, public_key="PUB-A"
+        )
     with pytest.raises(ValueError):
-        registry.enroll(identity("reconciliation", "Talvane Bank"), public_key="  ")
+        registry.enroll(
+            identity("reconciliation", "Talvane Bank"), mandate=NO_ACTION, public_key="  "
+        )
 
 
 def test_the_signed_bytes_name_the_namespace_and_every_field() -> None:
@@ -199,8 +208,8 @@ def test_the_real_verifier_accepts_a_genuine_signature_and_refuses_a_forged_one(
     handoff = Handoff(registry, lambda: NOW, SCOPE, "Talvane Bank")
     sender_id = identity("client treasury", "Corbel Packaging")
     recipient_id = identity("FX pricing", "Talvane Bank")
-    sender = registry.enroll(sender_id, public_key=public)
-    recipient = registry.enroll(recipient_id)
+    sender = registry.enroll(sender_id, mandate=ASK, public_key=public)
+    recipient = registry.enroll(recipient_id, mandate=NO_ACTION)
 
     def signed(path: Path, task: str) -> str:
         payload = handoff_signing_bytes(

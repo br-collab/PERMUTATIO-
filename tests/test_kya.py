@@ -51,7 +51,10 @@ class KyaTests(unittest.TestCase):
 
     def test_replacement_cannot_finish_or_consume_assignment(self):
         old = self.desk.registry.authenticate(self.worker)
-        new = self.desk.registry.enroll(replace(old, instance="replacement", version="2"))
+        new = self.desk.registry.enroll(
+            replace(old, instance="replacement", version="2"),
+            mandate=self.desk.registry.mandate_of(old.instance),
+        )
         task = self.assign()
         for wrong in [new, Credential("unknown", "fake"), Credential(old.instance, "fake")]:
             with self.assertRaises(Refused):

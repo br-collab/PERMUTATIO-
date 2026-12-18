@@ -4,6 +4,7 @@ One folder per build order, so every test traces back to the order that required
 
 | Folder | Order | What it proves | State |
 |---|---|---|---|
+| `order_19/` | PERMUTATIO-19, the enforced mandate | A task outside the mandate is BLOCK; an empty mandate blocks all; autonomy is A0 to A3 and matches the charter tiers; a change needs two different people and never an agent; history and the in-force mandate are kept | Passing |
 | `order_18/` | PERMUTATIO-18, signed handoff requests for internal agents | A keyed agent must sign; any changed field, another key or a bare token is refused; BLOCK keeps precedence; key reuse refused. The real `ssh-keygen` round trip is skipped only where the tool is missing and never in CI | Passing |
 | `order_17/` | PERMUTATIO-17, the Know Your Agent gaps | The charter register fields exist; revocation records a person and is terminal; out-of-mandate is BLOCK with a separate-channel notice and the agent learns no reason; the audit seal shows edits, deletions and truncation; refusal counts and the alert, with no invented threshold | Passing |
 | `order_16/` | PERMUTATIO-16, the ontology foundation | Every core term in `data/ontology_core.json` names a code symbol or heading that exists; homonyms are declared; the checker refuses each way a term can be made up; the inventory script cites only real files. The Know Your Agent identity records the Operator (charter 8.8) | Passing |

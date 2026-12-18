@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from permutatio.kya import Credential, Handoff, Identity, Refused, Registry
+from permutatio.kya import AgentMandate, Credential, Handoff, Identity, Refused, Registry
 from permutatio.orchestration_demo import Case, Desk, Evidence, investigate
 from permutatio.rails import Disposition
 
@@ -23,6 +23,9 @@ CHARTER = Path(__file__).resolve().parents[2] / "docs/governance/PERMUTATIO-POL-
 START = datetime(2027, 1, 1, tzinfo=UTC)
 POLICY_RULE_1 = "POL-001 v0.12 section 8.8 rule 1"
 POLICY_RULE_6 = "POL-001 v0.12 section 8.8 rule 6"
+
+
+NO_ACTION = AgentMandate(frozenset(), "A1")
 
 
 class Clock:
@@ -46,7 +49,7 @@ def identity_of(desk: Desk, role: str) -> Identity:
     return desk.registry.authenticate(desk.workers[role])
 
 
-# 8.8 register: Identity, Principal, Operator, Mandate, Model, Revocation, Evidence
+# 8.8 register: Identity, Principal, Operator, AgentMandate, Model, Revocation, Evidence
 
 
 def charter_register_fields() -> list[str]:
@@ -79,8 +82,8 @@ def test_an_agent_with_a_blank_register_field_cannot_enroll(name: str) -> None:
     good = identity_of(desk, "reconciliation")
     for blank in ("", "   "):
         with pytest.raises(ValueError):
-            Registry().enroll(replace(good, **{name: blank}))
-    assert Registry().enroll(good).instance == good.instance
+            Registry().enroll(replace(good, **{name: blank}), mandate=NO_ACTION)
+    assert Registry().enroll(good, mandate=NO_ACTION).instance == good.instance
 
 
 # 8.8 Revocation row: the client and the bank can each revoke, effective immediately

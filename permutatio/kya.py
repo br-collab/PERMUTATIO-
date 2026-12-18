@@ -88,6 +88,26 @@ def digest(value: str) -> str:
     return sha256(value.encode()).hexdigest()
 
 
+AUTONOMY_LEVELS = ("A0", "A1", "A2", "A3")
+"""The charter's tiers an agent may hold. A4 is "Not used in v0.1" (section 8.9 item 1)."""
+
+
+@dataclass(frozen=True)
+class AgentMandate:
+    """What an agent may ask for, and its autonomy level (charter 8.8, Mandate).
+
+    No tool listed means no action (rule 1). Limits are not modelled: the charter gives no
+    numbers and they are the owner's to set.
+    """
+
+    tools: frozenset[str]
+    autonomy: str
+
+    def __post_init__(self) -> None:
+        if self.autonomy not in AUTONOMY_LEVELS:
+            raise ValueError("autonomy must be one of " + ", ".join(AUTONOMY_LEVELS))
+
+
 Verifier = Callable[[str, bytes, str], bool]
 """(public key, signed bytes, signature) to whether the signature is genuine."""
 
@@ -133,9 +153,13 @@ class Registry:
         self._entries: dict[str, tuple[Identity, str, str]] = {}
         self._disabled_by: dict[str, str] = {}
         self._keys: dict[str, str] = {}
+        self._mandates: dict[str, AgentMandate] = {}
+        self._mandate_log: list[dict[str, object]] = []
         self._verifier = verifier
 
-    def enroll(self, identity: Identity, *, public_key: str | None = None) -> Credential:
+    def enroll(
+        self, identity: Identity, *, mandate: AgentMandate, public_key: str | None = None
+    ) -> Credential:
         if (
             identity.instance in self._entries
             or identity.expires.tzinfo is None
@@ -148,6 +172,7 @@ class Registry:
             raise ValueError("invalid or duplicate identity")
         if public_key is not None:
             self._keys[identity.instance] = public_key
+        self._mandates[identity.instance] = mandate
         token = token_urlsafe(32)
         self._entries[identity.instance] = (identity, digest(token), "active")
         return Credential(identity.instance, token)
@@ -163,6 +188,31 @@ class Registry:
             raise ValueError("revocation is terminal")
         self._entries[instance] = (identity, secret, status)
         self._disabled_by[instance] = by
+
+    def mandate_of(self, instance: str) -> AgentMandate:
+        return self._mandates[instance]
+
+    def mandate_history(self, instance: str) -> list[dict[str, object]]:
+        return [entry for entry in self._mandate_log if entry["instance"] == instance]
+
+    def change_mandate(self, instance: str, new: AgentMandate, *, maker: str, checker: str) -> None:
+        """Maker-checker by two different people, never an agent (charter 8.8 rule 2)."""
+        if any(not who.strip() or who in self._entries for who in (maker, checker)):
+            raise ValueError("a person must be named; an agent cannot change a mandate")
+        if maker == checker:
+            raise ValueError("the maker and the checker must be different people")
+        if self._entries[instance][2] == "revoked":
+            raise ValueError("a revoked agent cannot be given a mandate")
+        self._mandate_log.append(
+            {
+                "instance": instance,
+                "maker": maker,
+                "checker": checker,
+                "old": self._mandates[instance],
+                "new": new,
+            }
+        )
+        self._mandates[instance] = new
 
     def disabled_by(self, instance: str) -> str | None:
         return self._disabled_by.get(instance)
@@ -309,6 +359,8 @@ class Handoff:
                 "expires": identity.expires.isoformat(),
                 "status": status,
                 "disabled_by": self.registry.disabled_by(identity.instance),
+                "mandate_tools": sorted(self.registry.mandate_of(identity.instance).tools),
+                "autonomy": self.registry.mandate_of(identity.instance).autonomy,
             }
 
         body: dict[str, object] = {
@@ -356,6 +408,7 @@ class Handoff:
             and sender.scope == recipient.scope == case.scope
             and routes.get(task)
             == ((sender.role, sender.principal), (recipient.role, recipient.principal))
+            and task in self.registry.mandate_of(sender.instance).tools
         )
         signature_needed = self.signed_only or self.registry.is_keyed(sender.instance)
         signature_ok = not signature_needed or self.registry.signature_ok(
