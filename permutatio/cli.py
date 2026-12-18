@@ -211,9 +211,18 @@ def run_diversion() -> dict[str, object]:
     }
 
 
-def run_query(example_name: str | None, sql: str | None, fmt: str, list_only: bool) -> int:
+def run_query(
+    example_name: str | None,
+    sql: str | None,
+    fmt: str,
+    list_only: bool,
+    as_of: str | None = None,
+) -> int:
     """Ask the synthetic demo day a question in SQL. Read only (ORDER PERMUTATIO-29)."""
+    from datetime import datetime
+
     from permutatio.query import (
+        DEMO_AS_OF,
         EXAMPLES,
         QueryRefused,
         QuerySession,
@@ -238,8 +247,9 @@ def run_query(example_name: str | None, sql: str | None, fmt: str, list_only: bo
         else:
             print("Give --example NAME, --sql QUERY or --list.")
             return 2
-        result = QuerySession.snapshot(demo_day().store).run(text)
-    except QueryRefused as exc:
+        moment = datetime.fromisoformat(as_of) if as_of else DEMO_AS_OF
+        result = QuerySession.snapshot(demo_day().store, as_of=moment).run(text)
+    except (QueryRefused, ValueError) as exc:
         print(f"Refused: {exc}")
         return 2
     if fmt == "json":
@@ -1553,6 +1563,11 @@ def main(argv: list[str] | None = None) -> int:
         "--sql", default=None, help="a SELECT over the views, for example v_why_held"
     )
     query.add_argument("--format", choices=("table", "json", "csv"), default="table")
+    query.add_argument(
+        "--as-of",
+        default=None,
+        help="judge agent expiry at this time, e.g. 2027-03-04T09:00:00+00:00",
+    )
     onto = sub.add_parser("ontology", help="print the ontology and rule register as RDF")
     onto.add_argument("--format", choices=("turtle", "ntriples"), default="turtle")
     sq = sub.add_parser("sparql", help="ask the ontology a question in SPARQL (read only)")
@@ -1614,7 +1629,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "sparql":
         return run_sparql(args.example, args.query, args.format, args.list)
     if args.command == "query":
-        return run_query(args.example, args.sql, args.format, args.list)
+        return run_query(args.example, args.sql, args.format, args.list, args.as_of)
     if args.command == "diversion":
         return 0 if run_diversion()["healthy"] else 1
     if args.command == "live":

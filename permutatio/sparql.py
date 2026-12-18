@@ -4,21 +4,21 @@ SIMULATOR, NO REAL MONEY, NOT A BANK.
 
 The graph is built in memory from ``data/ontology_core.json`` and ``data/rules.json`` (see
 ``ontology_rdf``) and read back through a Turtle parse, so what is queried is what the export
-writes. Four guards keep a question a question:
+writes. Five guards keep a question a question:
 
 - only SELECT and ASK run; an update, CONSTRUCT or DESCRIBE is refused;
 - a SERVICE clause (a call to another server) is refused, and so is FROM or FROM NAMED
   (which makes the engine fetch a web address), so no query can reach the network;
 - every call gets its own fresh graph, so nothing a query does can outlive it;
-- rows are read one at a time and the read stops at the cap.
-
-Not guarded: elapsed time. The graph holds a few hundred triples, and a question that joins
-it with itself many times over is slow, not harmful. The SQL layer (ORDER 29) does cap steps.
+- rows are read one at a time and the read stops at the cap;
+- time is capped (ORDER 38): the question runs in a child process that is killed at
+  ``MAX_SECONDS``, because the engine has no clock of its own to interrupt.
 """
 
 from __future__ import annotations
 
 import itertools
+import multiprocessing
 from dataclasses import dataclass
 from typing import Any
 
@@ -169,8 +169,11 @@ def _py(term: Any) -> Any:
     return str(term)
 
 
-def run(text: str, *, max_rows: int = MAX_ROWS) -> QueryResult:
-    """Run one local SELECT or ASK. Anything else raises ``SparqlRefused``."""
+MAX_SECONDS = 10.0
+
+
+def _check(text: str) -> tuple[Any, str]:
+    """Parse and vet one question. Returns the prepared query and its kind, or refuses."""
     if not text.strip():
         raise SparqlRefused("an empty query")
     try:
@@ -184,11 +187,64 @@ def run(text: str, *, max_rows: int = MAX_ROWS) -> QueryResult:
         raise SparqlRefused("FROM and FROM NAMED are refused: they would fetch a web address")
     if _reaches_another_server(algebra):
         raise SparqlRefused("SERVICE is refused: a query never leaves this machine")
+    return prepared, str(algebra.name)
+
+
+def _answer(text: str, max_rows: int) -> QueryResult:
+    """Run an already vetted question against a fresh graph (in the child process)."""
+    prepared, kind = _check(text)
     result = graph().query(prepared)
-    if algebra.name == "AskQuery":
+    if kind == "AskQuery":
         return QueryResult(("ask",), ((bool(result.askAnswer),),), False)
     columns = tuple(str(v) for v in (result.vars or ()))
     rows: list[tuple[Any, ...]] = []
     for row in itertools.islice(iter(result), max_rows + 1):
         rows.append(tuple(_py(v) for v in row))  # type: ignore[union-attr]
     return QueryResult(columns, tuple(rows[:max_rows]), len(rows) > max_rows)
+
+
+def _child(conn: Any, text: str, max_rows: int) -> None:
+    try:
+        conn.send(("ok", _answer(text, max_rows)))
+    except SparqlRefused as exc:
+        conn.send(("refused", str(exc)))
+    except Exception as exc:  # anything else is reported, never swallowed
+        conn.send(("refused", f"the question failed: {exc}"))
+    finally:
+        conn.close()
+
+
+def run(text: str, *, max_rows: int = MAX_ROWS, max_seconds: float = MAX_SECONDS) -> QueryResult:
+    """Run one local SELECT or ASK. Anything else raises ``SparqlRefused``.
+
+    The question is vetted here first, then runs in a child process that is killed after
+    ``max_seconds`` (ORDER 38).
+    """
+    if max_seconds <= 0:
+        raise SparqlRefused("the time cap must be positive")
+    _check(text)
+    method = "fork" if "fork" in multiprocessing.get_all_start_methods() else "spawn"
+    ctx: Any = multiprocessing.get_context(method)
+    parent, child = ctx.Pipe(duplex=False)
+    proc = ctx.Process(target=_child, args=(child, text, max_rows), daemon=True)
+    proc.start()
+    child.close()
+    try:
+        if not parent.poll(max_seconds):
+            raise SparqlRefused(
+                f"the question ran longer than {max_seconds:g} seconds and was stopped"
+            )
+        try:
+            status, value = parent.recv()
+        except EOFError as exc:
+            raise SparqlRefused("the question ended without an answer") from exc
+    finally:
+        if proc.is_alive():
+            proc.kill()
+        proc.join()
+        parent.close()
+    if status != "ok":
+        raise SparqlRefused(str(value))
+    if not isinstance(value, QueryResult):
+        raise SparqlRefused("the question returned something other than an answer")
+    return value
