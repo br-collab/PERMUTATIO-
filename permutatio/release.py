@@ -85,6 +85,8 @@ agent action: it is the engine executing a person's approval or standing instruc
 
 BENEFICIARY_PROPOSED = "BENEFICIARY_PROPOSED"
 BENEFICIARY_VERIFIED = "BENEFICIARY_VERIFIED"
+CALLBACK_PROPOSED = "CALLBACK_NUMBER_PROPOSED"
+CALLBACK_CHANGED = "CALLBACK_NUMBER_CHANGED"
 
 GENERIC_REFUSAL = "MS03"
 """Generic ISO 20022 status reason (reason not specified, agent generated) for policy
@@ -490,8 +492,9 @@ class ReleaseEngine:
             raise AuthorityError(f"{who} is not entitled to verify beneficiaries for {principal}")
         if not callback_reference.strip():
             raise AuthorityError("a call-back reference to a number already on file is required")
-        if self.callback_numbers is not None and not self.callback_numbers.on_file(
-            principal, callback_reference
+        if (
+            self.callback_numbers is not None
+            and callback_reference.strip() not in self.numbers_on_file(principal)
         ):
             raise AuthorityError(
                 f"{callback_reference.strip()} is not a number on file for {principal} (8.7)"
@@ -512,6 +515,76 @@ class ReleaseEngine:
             {"principal": principal, "account": account, "name": name,
              "maker": proposal["maker"], "maker_is_agent": proposal["maker_is_agent"],
              "checker": who, "callback_reference": callback_reference.strip()},
+        )  # fmt: skip
+
+    # -- the register of call-back numbers: a change is maker-checker (charter 8.7) --
+    def numbers_on_file(self, principal: str) -> frozenset[str]:
+        """The file's numbers, plus approved additions, minus approved removals."""
+        found = set(
+            self.callback_numbers.numbers.get(principal, frozenset())
+            if self.callback_numbers is not None
+            else frozenset()
+        )
+        for e in self.store.events(CALLBACK_CHANGED):
+            p = e.payload
+            if p["principal"] != principal:
+                continue
+            if p["change"] == "add":
+                found.add(p["number"])
+            else:
+                found.discard(p["number"])
+        return frozenset(found)
+
+    def _open_callback_proposals(
+        self, principal: str, number: str, change: str
+    ) -> list[dict[str, Any]]:
+        done = {e.payload["proposal"] for e in self.store.events(CALLBACK_CHANGED)}
+        return [
+            e.payload for e in self.store.events(CALLBACK_PROPOSED)
+            if (e.payload["principal"], e.payload["number"], e.payload["change"])
+            == (principal, number, change) and e.payload["key"] not in done
+        ]  # fmt: skip
+
+    def propose_callback_change(
+        self, actor: str, principal: str, number: str, change: str, reason: str
+    ) -> None:
+        """A human proposes adding or removing a number on file. It changes nothing yet."""
+        who = self.directory.require(actor, "approve")
+        if not self.directory.entitled(who, principal):
+            raise AuthorityError(f"{who} is not entitled to change numbers for {principal}")
+        number = number.strip()
+        if change not in ("add", "remove") or not number or not reason.strip():
+            raise PermutatioError("a change needs add or remove, a number and a reason")
+        on_file = self.numbers_on_file(principal)
+        if change == "add" and number in on_file:
+            raise PermutatioError(f"{number} is already on file for {principal}")
+        if change == "remove" and number not in on_file:
+            raise PermutatioError(f"{number} is not on file for {principal}")
+        if change == "remove" and len(on_file) == 1:
+            raise PermutatioError("the last number on file stays: a client must be reachable")
+        key = f"callback-proposed:{principal}:{len(self.store.events(CALLBACK_PROPOSED))}"
+        self.store.append(
+            key, CALLBACK_PROPOSED,
+            {"key": key, "principal": principal, "number": number, "change": change,
+             "reason": reason.strip(), "maker": who},
+        )  # fmt: skip
+
+    def approve_callback_change(self, actor: str, principal: str, number: str, change: str) -> None:
+        """A different human, entitled for the client, approves it. Never an agent."""
+        who = self.directory.require(actor, "approve")
+        if not self.directory.entitled(who, principal):
+            raise AuthorityError(f"{who} is not entitled to change numbers for {principal}")
+        open_ = self._open_callback_proposals(principal, number.strip(), change)
+        if not open_:
+            raise AuthorityError("this change was never proposed, or was already approved")
+        proposal = open_[-1]
+        if proposal["maker"] == who:
+            raise AuthorityError("the approver must be a different person from the proposer (8.7)")
+        self.store.append(
+            f"callback-changed:{proposal['key']}", CALLBACK_CHANGED,
+            {"proposal": proposal["key"], "principal": principal, "number": number.strip(),
+             "change": change, "reason": proposal["reason"], "maker": proposal["maker"],
+             "checker": who},
         )  # fmt: skip
 
     def beneficiaries(self, principal: str) -> list[dict[str, Any]]:
