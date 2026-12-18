@@ -10,9 +10,9 @@ window.SNAPSHOT = {
     "instance": "SIM-client treasury",
     "key": null,
     "principal": "Corbel Packaging",
-    "quarantine_reason": null,
-    "quarantine_reason_text": null,
-    "quarantined_at": null,
+    "quarantine_reason": "KYAM-02",
+    "quarantine_reason_text": "the task is not routed between these two agents' roles and principals",
+    "quarantined_at": "2027-03-03T12:02:00+00:00",
     "role": "client treasury",
     "status": "expired",
     "tools": [
@@ -87,15 +87,56 @@ window.SNAPSHOT = {
     "window_seconds": 86400
    }
   ],
+  "approvals": [
+   {
+    "action": "change_mandate",
+    "approver": "P-ALICE",
+    "subject": "SIM-reconciliation",
+    "used_at": "2027-03-03T12:00:00+00:00",
+    "valid_from": "2027-03-03T11:55:00+00:00",
+    "valid_to": "2027-03-03T13:00:00+00:00",
+    "within_window": true
+   },
+   {
+    "action": "change_mandate",
+    "approver": "P-BOB",
+    "subject": "SIM-reconciliation",
+    "used_at": "2027-03-03T12:00:00+00:00",
+    "valid_from": "2027-03-03T11:55:00+00:00",
+    "valid_to": "2027-03-03T13:00:00+00:00",
+    "within_window": true
+   },
+   {
+    "action": "lift_quarantine",
+    "approver": "P-CARA",
+    "subject": "SIM-client treasury",
+    "used_at": "2027-03-03T12:40:00+00:00",
+    "valid_from": "2027-03-03T12:35:00+00:00",
+    "valid_to": "2027-03-03T13:40:00+00:00",
+    "within_window": true
+   },
+   {
+    "action": "lift_quarantine",
+    "approver": "P-HTB",
+    "subject": "SIM-client treasury",
+    "used_at": "2027-03-03T12:40:00+00:00",
+    "valid_from": "2027-03-03T12:35:00+00:00",
+    "valid_to": "2027-03-03T13:40:00+00:00",
+    "within_window": true
+   }
+  ],
   "as_of_utc": "2027-03-03T14:00:00+00:00",
   "counts": {
    "agents": 4,
    "alerts": 1,
+   "approvals_used": 4,
+   "escalated_notices": 1,
    "keyed": 1,
    "late_acknowledged": 0,
    "open_notices": 1,
    "overdue_notices": 1,
-   "quarantined_ever": 1,
+   "quarantine_lifts": 1,
+   "quarantined_ever": 2,
    "revoked": 1,
    "rotations": 1
   },
@@ -105,6 +146,8 @@ window.SNAPSHOT = {
     "acknowledged_by": null,
     "alert_id": "MANDATE",
     "due": "2027-03-03T12:15:00+00:00",
+    "escalated_at": "2027-03-03T14:00:00+00:00",
+    "escalated_to": "bank senior management",
     "instance": "SIM-investigations",
     "kind": "MANDATE_BREACH",
     "late": false,
@@ -121,6 +164,8 @@ window.SNAPSHOT = {
     "acknowledged_by": "P-ALICE",
     "alert_id": "ALERT-MANDATE",
     "due": "2027-03-03T12:15:00+00:00",
+    "escalated_at": null,
+    "escalated_to": null,
     "instance": "SIM-investigations",
     "kind": "ALERT",
     "late": false,
@@ -142,6 +187,18 @@ window.SNAPSHOT = {
    "cryptoperiod_days": 30,
    "overlap_seconds": 900
   },
+  "quarantine_lifts": [
+   {
+    "approvers": [
+     "P-CARA",
+     "P-HTB"
+    ],
+    "at": "2027-03-03T12:40:00+00:00",
+    "instance": "SIM-client treasury",
+    "reason": "mandate reviewed, the request was a data entry mistake",
+    "seq": 111
+   }
+  ],
   "rotations": [
    {
     "approved_by": null,
@@ -151,7 +208,7 @@ window.SNAPSHOT = {
     "instance": "SIM-fx-quoter",
     "overlap_seconds": 900,
     "reason": "SCHEDULED",
-    "seq": 107,
+    "seq": 113,
     "version": 2
    }
   ]

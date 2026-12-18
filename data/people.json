@@ -2,7 +2,7 @@
   "version": "PEOPLE-2026-12-09",
   "effective_from": "2026-12-02",
   "source_type": "synthetic",
-  "note": "The one register of people, agents and system identities (charter section 8, rules B6 and B7). Every login resolves to one person; two logins of one person are one person. approve_for lists the principals a person may authorize for; '*' is a bank checker who may authorize under any client mandate. Fictional people and organisations.",
+  "note": "The one register of people, agents and system identities (charter section 8, rules B6 and B7). Every login resolves to one person; two logins of one person are one person. approve_for lists the principals a person may authorize for; '*' is a bank checker who may authorize under any client mandate. Fictional people and organisations. signing_key is a labelled stand-in public key used to verify signed approvals (ORDER 48b). No private key exists in this repository.",
   "people": [
     {
       "id": "P-ALICE",
@@ -15,7 +15,8 @@
       ],
       "approve_for": [
         "*"
-      ]
+      ],
+      "signing_key": "SIM-PUBKEY-P-ALICE"
     },
     {
       "id": "P-BOB",
@@ -27,7 +28,8 @@
       ],
       "approve_for": [
         "*"
-      ]
+      ],
+      "signing_key": "SIM-PUBKEY-P-BOB"
     },
     {
       "id": "P-CARA",
@@ -39,7 +41,8 @@
       ],
       "approve_for": [
         "*"
-      ]
+      ],
+      "signing_key": "SIM-PUBKEY-P-CARA"
     },
     {
       "id": "P-BANK-COVERAGE",
@@ -49,7 +52,8 @@
       "logins": [
         "bank.coverage"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-BANK-COVERAGE"
     },
     {
       "id": "P-CLIENT-TREASURER",
@@ -63,7 +67,8 @@
       ],
       "approve_for": [
         "SIM-CLI-BRIGHTWELL"
-      ]
+      ],
+      "signing_key": "SIM-PUBKEY-P-CLIENT-TREASURER"
     },
     {
       "id": "P-BW-AP",
@@ -73,7 +78,8 @@
       "logins": [
         "brightwell.ap"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-BW-AP"
     },
     {
       "id": "P-ANA",
@@ -85,7 +91,8 @@
       ],
       "approve_for": [
         "SIM-CLI-ANA"
-      ]
+      ],
+      "signing_key": "SIM-PUBKEY-P-ANA"
     },
     {
       "id": "P-HTB",
@@ -97,7 +104,8 @@
       ],
       "approve_for": [
         "*"
-      ]
+      ],
+      "signing_key": "SIM-PUBKEY-P-HTB"
     },
     {
       "id": "P-CREDIT",
@@ -107,7 +115,8 @@
       "logins": [
         "credit.g"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-CREDIT"
     },
     {
       "id": "P-REFDATA",
@@ -117,7 +126,8 @@
       "logins": [
         "refdata.o"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-REFDATA"
     },
     {
       "id": "P-ORV-TREAS",
@@ -131,7 +141,8 @@
         "SIM-CLI-ORVANE-US",
         "SIM-CLI-ORVANE-DE",
         "SIM-CLI-ORVANE-UK"
-      ]
+      ],
+      "signing_key": "SIM-PUBKEY-P-ORV-TREAS"
     },
     {
       "id": "P-ORV-AP",
@@ -141,7 +152,8 @@
       "logins": [
         "orvane.ap"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-ORV-AP"
     },
     {
       "id": "P-QF-OFFICER",
@@ -153,7 +165,8 @@
       ],
       "approve_for": [
         "SIM-CLI-QUILLFERN"
-      ]
+      ],
+      "signing_key": "SIM-PUBKEY-P-QF-OFFICER"
     },
     {
       "id": "P-ORV-TRADER",
@@ -163,7 +176,8 @@
       "logins": [
         "orvane.trader"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-ORV-TRADER"
     },
     {
       "id": "P-ORV-OPS",
@@ -173,7 +187,8 @@
       "logins": [
         "orvane.ops"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-ORV-OPS"
     },
     {
       "id": "P-ORV-CONTROLLER",
@@ -183,7 +198,8 @@
       "logins": [
         "orvane.controller"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-ORV-CONTROLLER"
     },
     {
       "id": "P-ORV-ANALYST",
@@ -193,7 +209,8 @@
       "logins": [
         "orvane.analyst"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-ORV-ANALYST"
     },
     {
       "id": "P-ORV-MRM",
@@ -203,7 +220,8 @@
       "logins": [
         "orvane.mrm"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-ORV-MRM"
     },
     {
       "id": "P-BANK-QUANT",
@@ -213,7 +231,8 @@
       "logins": [
         "bank.quant"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-BANK-QUANT"
     },
     {
       "id": "P-BANK-MRM",
@@ -223,7 +242,8 @@
       "logins": [
         "bank.mrm"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-BANK-MRM"
     },
     {
       "id": "P-ESC-OFFICER",
@@ -233,7 +253,8 @@
       "logins": [
         "bank.escrow"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-ESC-OFFICER"
     },
     {
       "id": "P-TITLE-AGENT",
@@ -243,7 +264,8 @@
       "logins": [
         "harbor.title"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-TITLE-AGENT"
     },
     {
       "id": "P-SANCTIONS",
@@ -253,7 +275,8 @@
       "logins": [
         "bank.sanctions"
       ],
-      "approve_for": []
+      "approve_for": [],
+      "signing_key": "SIM-PUBKEY-P-SANCTIONS"
     }
   ],
   "agents": [

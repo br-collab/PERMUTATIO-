@@ -16,6 +16,7 @@ from permutatio.errors import PermutatioError
 from permutatio.kya import AgentMandate, Identity, Registry
 from permutatio.ledger import EventStore
 from permutatio.registry_replica import RegistryReplica
+from tests.approval_helpers import change_mandate, stand_in_verify
 
 NOW = datetime(2027, 3, 3, 12, tzinfo=UTC)
 SRC = Path(__file__).resolve().parents[2] / "permutatio"
@@ -31,14 +32,11 @@ def _identity(role: str, hours: int = 1) -> Identity:
 
 def _world() -> tuple[Registry, EventStore]:
     store = EventStore()
-    reg = Registry(store=store)
+    reg = Registry(verifier=stand_in_verify, store=store)
     reg.enroll(_identity("a"), mandate=AgentMandate(frozenset({"observe"}), "A1"), public_key="K-A")
     reg.enroll(_identity("b", hours=2), mandate=AgentMandate(frozenset({"investigate"}), "A1"))
     reg.enroll(_identity("c"), mandate=AgentMandate(frozenset({"observe"}), "A1"))
-    reg.change_mandate(
-        "SIM-b", AgentMandate(frozenset({"investigate", "observe"}), "A2"),
-        maker="P-ALICE", checker="P-BOB",
-    )  # fmt: skip
+    change_mandate(reg, "SIM-b", AgentMandate(frozenset({"investigate", "observe"}), "A2"), NOW)
     reg.disable("SIM-a", "suspended", by="P-ALICE")
     reg.disable("SIM-c", "revoked", by="P-BOB")
     return reg, store

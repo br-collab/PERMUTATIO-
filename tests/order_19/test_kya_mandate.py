@@ -14,9 +14,12 @@ from datetime import UTC, datetime
 
 import pytest
 
+from permutatio import approvals as ap
+from permutatio.approvals import ApprovalError
 from permutatio.kya import AUTONOMY_LEVELS, AgentMandate, Refused
 from permutatio.orchestration_demo import Case, Desk, Evidence
 from permutatio.release import Tier
+from tests.approval_helpers import approve, change_mandate, pair, stand_in_verify
 
 START = datetime(2027, 1, 1, tzinfo=UTC)
 CASE = Case("SIM-1", "commercial", Evidence.FED_ACCEPTANCE_CONFIRMED)
@@ -47,7 +50,7 @@ def investigate(d: Desk) -> str:
 
 
 def narrow(d: Desk, instance: str, mandate: AgentMandate) -> None:
-    d.registry.change_mandate(instance, mandate, maker="P-ALICE", checker="P-BOB")
+    change_mandate(d.registry, instance, mandate, START)
 
 
 def test_autonomy_levels_are_the_charter_tiers_below_a4() -> None:
@@ -93,34 +96,55 @@ def test_an_empty_mandate_means_no_action() -> None:
 
 def test_widening_needs_a_maker_and_a_different_checker() -> None:
     d = desk()
+    d.registry.approval_verifier = stand_in_verify
     wider = AgentMandate(frozenset({"observe", "investigate"}), "A2")
+    params = ap.mandate_params(wider.tools, wider.autonomy)
+    same = pair(ap.ACTION_CHANGE_MANDATE, treasury(d), params, START, ("P-ALICE", "P-ALICE"))
     with pytest.raises(ValueError, match="different"):
-        d.registry.change_mandate(treasury(d), wider, maker="lead", checker="lead")
+        d.registry.change_mandate(treasury(d), wider, approvals=same, now=START)
     assert d.registry.mandate_of(treasury(d)).tools == frozenset({"observe"})
 
 
 @pytest.mark.parametrize("who", ["maker", "checker"])
 def test_an_agent_can_be_neither_maker_nor_checker(who: str) -> None:
     d = desk()
-    people = {"maker": "client treasurer", "checker": "payments operations lead"}
+    d.registry.approval_verifier = stand_in_verify
+    new = AgentMandate(frozenset({"investigate"}), "A2")
+    params = ap.mandate_params(new.tools, new.autonomy)
+    people = {"maker": "P-ALICE", "checker": "P-BOB"}
     people[who] = recon(d)
-    with pytest.raises(ValueError, match="person"):
-        d.registry.change_mandate(
-            treasury(d), AgentMandate(frozenset({"investigate"}), "A2"), **people
+    approvals = tuple(
+        approve(ap.ACTION_CHANGE_MANDATE, treasury(d), params, p, START)
+        if p in ("P-ALICE", "P-BOB")
+        else ap.make_approval(
+            action=ap.ACTION_CHANGE_MANDATE,
+            subject=treasury(d),
+            params=params,
+            approver=p,
+            valid_from=START,
+            valid_to=START.replace(year=2028),
+            sign=lambda data: "any",
         )
+        for p in people.values()
+    )
+    with pytest.raises(ValueError, match="bank staff"):
+        d.registry.change_mandate(treasury(d), new, approvals=approvals, now=START)
     assert d.registry.mandate_of(treasury(d)).tools == frozenset({"observe"})
 
 
 @pytest.mark.parametrize("blank", ["", "  "])
 def test_a_blank_maker_or_checker_is_refused(blank: str) -> None:
     d = desk()
-    with pytest.raises(ValueError):
-        d.registry.change_mandate(
-            treasury(d),
-            AgentMandate(frozenset(), "A0"),
-            maker=blank,
-            checker="payments operations lead",
-        )
+    d.registry.approval_verifier = stand_in_verify
+    new = AgentMandate(frozenset(), "A0")
+    params = ap.mandate_params(new.tools, new.autonomy)
+    blank_approval = ap.make_approval(
+        action=ap.ACTION_CHANGE_MANDATE, subject=treasury(d), params=params, approver=blank,
+        valid_from=START, valid_to=START.replace(year=2028), sign=lambda data: "any",
+    )  # fmt: skip
+    real = pair(ap.ACTION_CHANGE_MANDATE, treasury(d), params, START)[0]
+    with pytest.raises(ApprovalError):
+        d.registry.change_mandate(treasury(d), new, approvals=(blank_approval, real), now=START)
 
 
 def test_a_revoked_agent_cannot_be_given_a_new_mandate() -> None:

@@ -44,6 +44,9 @@ class Notice:
     due: datetime
     acknowledged_by: str | None
     acknowledged_at: datetime | None
+    escalated_to: str | None = None
+    """The route an overdue notice went up to (ORDER 48b). Kept even after it is acknowledged."""
+    escalated_at: datetime | None = None
 
     def state(self, now: datetime) -> str:
         """OPEN, OVERDUE, ACKNOWLEDGED ON TIME or ACKNOWLEDGED LATE.
@@ -68,6 +71,9 @@ class NoticeBoard:
         policy = policy or AlertPolicy.load()
         rows = list(events)
         acks = {int(e.payload["notice"]): e.payload for e in rows if e.kind == "KYA_NOTICE_ACK"}
+        ups = {
+            int(e.payload["notice"]): e.payload for e in rows if e.kind == "KYA_NOTICE_ESCALATED"
+        }
         out: list[Notice] = []
         for e in rows:
             p: dict[str, Any] = e.payload
@@ -84,6 +90,7 @@ class NoticeBoard:
                 continue
             raised = datetime.fromisoformat(p["at"])
             ack = acks.get(e.seq)
+            up = ups.get(e.seq)
             out.append(
                 Notice(
                     seq=e.seq,
@@ -97,6 +104,8 @@ class NoticeBoard:
                     due=raised + policy.acknowledge_within[severity],
                     acknowledged_by=ack["by"] if ack else None,
                     acknowledged_at=datetime.fromisoformat(ack["at"]) if ack else None,
+                    escalated_to=up["to"] if up else None,
+                    escalated_at=datetime.fromisoformat(up["at"]) if up else None,
                 )  # fmt: skip
             )
         return cls(out)
@@ -141,3 +150,38 @@ def acknowledge(
         "KYA_NOTICE_ACK",
         {"notice": notice_seq, "by": by, "at": now.isoformat(), "alert_id": notice.alert_id},
     )
+
+
+def escalate_overdue(
+    store: EventStore, now: datetime, policy: AlertPolicy | None = None
+) -> list[int]:
+    """Send every overdue, unacknowledged notice of an escalating severity up, once each.
+
+    Detection alone does not show that a responsible person acted (Daybreak, 18 Dec 2026), so a
+    critical notice that passes its deadline is recorded as escalated to the route in the alert
+    policy. The escalation is a record on the notice channel. It disables nothing, and an agent
+    cannot read it. Running this again changes nothing for a notice already escalated.
+    """
+    if now.tzinfo is None:
+        raise ValueError("an escalation needs a time zone")
+    policy = policy or AlertPolicy.load()
+    board = NoticeBoard.from_events(store.events(), policy)
+    done: list[int] = []
+    for n in board.overdue(now):
+        if n.severity not in policy.escalate_severities or n.escalated_at is not None:
+            continue
+        store.append(
+            f"kya-notice-escalated:{n.seq}",
+            "KYA_NOTICE_ESCALATED",
+            {
+                "notice": n.seq,
+                "to": policy.escalate_to,
+                "at": now.isoformat(),
+                "alert_id": n.alert_id,
+                "instance": n.instance,
+                "severity": n.severity,
+                "overdue_seconds": int((now - n.due).total_seconds()),
+            },
+        )
+        done.append(n.seq)
+    return done

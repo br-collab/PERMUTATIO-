@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from permutatio.alert_policy import AlertPolicy, AlertTracker
+from permutatio.approvals import ACTION_ROTATE_KEY, rotation_params
 from permutatio.errors import PermutatioError
 from permutatio.key_policy import SCHEDULED, SERVICE_GENERATOR, SERVICE_VAULT, KeyPolicy, Rotator
 from permutatio.kya import AgentMandate, Identity, Registry
@@ -22,6 +23,7 @@ from permutatio.ledger import EventStore
 from permutatio.query import QuerySession, demo_day, example
 from permutatio.refdata import DEFAULT_DATA_DIR
 from permutatio.registry_replica import RegistryReplica
+from tests.approval_helpers import pair
 
 T0 = datetime(2027, 3, 1, 12, tzinfo=UTC)
 POLICY = KeyPolicy.load()
@@ -52,7 +54,7 @@ def _world(since: datetime | None = T0) -> tuple[Registry, EventStore]:
 def _rotate(reg: Registry, now: datetime, key: str = "KEY-A-2", **kw: object) -> None:
     args: dict[str, object] = {
         "reason": SCHEDULED, "generated_by": SERVICE_GENERATOR, "held_in": SERVICE_VAULT,
-        "approved_by": None, "now": now,
+        "approvals": None, "now": now,
     }  # fmt: skip
     args.update(kw)
     reg.rotate_key("SIM-a", key, **args)  # type: ignore[arg-type]
@@ -99,18 +101,16 @@ def test_custody_must_be_split_and_never_an_agent() -> None:
 
 def test_an_event_rotation_needs_two_different_people_and_has_no_overlap() -> None:
     reg, store = _world()
-    for who in (
-        None,
-        ("P-ALICE", "P-ALICE"),
-        ("P-ALICE", "SIM-a"),
-        ("nobody1", "nobody2"),
-        ("ops.a", "alice.mobile"),
-    ):
+    at = T0 + timedelta(days=2)
+    params = rotation_params("KEY-A-2", "SUSPECTED_COMPROMISE")
+    twice = pair(ACTION_ROTATE_KEY, "SIM-a", params, at, ("P-ALICE", "P-ALICE"))
+    for who in (None, twice, twice[:1]):
         with pytest.raises(ValueError, match="two different people"):
-            _rotate(reg, T0 + timedelta(days=2), reason="SUSPECTED_COMPROMISE", approved_by=who)
+            _rotate(reg, at, reason="SUSPECTED_COMPROMISE", approvals=who)
     _rotate(
-        reg, T0 + timedelta(days=2), reason="SUSPECTED_COMPROMISE", approved_by=("P-ALICE", "P-BOB")
-    )
+        reg, at, reason="SUSPECTED_COMPROMISE",
+        approvals=pair(ACTION_ROTATE_KEY, "SIM-a", params, at),
+    )  # fmt: skip
     assert store.events("KYA_KEY_ROTATED")[0].payload["overlap_seconds"] == 0
     now = T0 + timedelta(days=2, minutes=1)
     assert not reg.signature_ok("SIM-a", b"x", "sig:KEY-A-1", now)
@@ -120,7 +120,11 @@ def test_an_event_rotation_needs_two_different_people_and_has_no_overlap() -> No
 def test_a_scheduled_rotation_is_automated_so_naming_an_approver_is_refused() -> None:
     reg, _ = _world()
     with pytest.raises(ValueError, match="automated"):
-        _rotate(reg, T0 + timedelta(days=30), approved_by=("P-ALICE", "P-BOB"))
+        at = T0 + timedelta(days=30)
+        _rotate(
+            reg, at,
+            approvals=pair(ACTION_ROTATE_KEY, "SIM-a", rotation_params("KEY-A-2", SCHEDULED), at),
+        )  # fmt: skip
 
 
 def test_unknown_reason_reused_key_unkeyed_and_revoked_agents_are_refused() -> None:
@@ -133,7 +137,7 @@ def test_unknown_reason_reused_key_unkeyed_and_revoked_agents_are_refused() -> N
     with pytest.raises(ValueError, match="only a keyed agent"):
         reg.rotate_key(
             "SIM-u", "K", reason=SCHEDULED, generated_by=SERVICE_GENERATOR, held_in=SERVICE_VAULT,
-            approved_by=None, now=T0,
+            approvals=None, now=T0,
         )  # fmt: skip
     reg.disable("SIM-a", "revoked", by="P-ALICE")
     with pytest.raises(ValueError, match="revoked"):

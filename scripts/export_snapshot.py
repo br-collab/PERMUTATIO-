@@ -919,6 +919,20 @@ def agent_control(now: datetime) -> dict[str, Any]:
                 "acknowledged_at": n.acknowledged_at.isoformat() if n.acknowledged_at else None,
             }
         )
+    escalations = {r["notice"]: r for r in rows("SELECT * FROM v_notice_escalations ORDER BY seq")}
+    for n in notices:
+        e = escalations.get(n["seq"])
+        n["escalated_to"] = e["escalated_to"] if e else None
+        n["escalated_at"] = e["escalated_at"] if e else None
+    lifts = [
+        {**r, "approvers": json.loads(r["approvers"] or "[]")}
+        for r in rows("SELECT * FROM v_quarantine_lifts ORDER BY seq")
+    ]
+    approvals = [
+        {k: r[k] for k in ("action", "subject", "approver", "valid_from", "valid_to", "used_at")}
+        | {"within_window": bool(r["within_window"])}
+        for r in rows("SELECT * FROM v_authority ORDER BY seq")
+    ]
     rotations = [
         {**r, "approved_by": json.loads(r["approved_by"]) if r["approved_by"] else None}
         for r in rows("SELECT * FROM v_key_rotations ORDER BY seq")
@@ -929,6 +943,8 @@ def agent_control(now: datetime) -> dict[str, Any]:
         "alerts": alerts,
         "notices": notices,
         "rotations": rotations,
+        "quarantine_lifts": lifts,
+        "approvals": approvals,
         "policy": {
             "cryptoperiod_days": policy.cryptoperiod.days,
             "overlap_seconds": int(policy.overlap.total_seconds()),
@@ -946,6 +962,9 @@ def agent_control(now: datetime) -> dict[str, Any]:
             "overdue_notices": sum(1 for n in notices if n["overdue"]),
             "keyed": sum(1 for a in agents if a["key"]),
             "rotations": len(rotations),
+            "escalated_notices": sum(1 for n in notices if n["escalated_to"]),
+            "quarantine_lifts": len(lifts),
+            "approvals_used": len(approvals),
         },
     }
 

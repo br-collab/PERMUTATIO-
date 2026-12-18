@@ -2,7 +2,7 @@
   "version": "ONT-2026-12-17-A",
   "effective_from": "2026-12-17",
   "source_type": "internal_policy",
-  "note": "The core terms of PERMUTATIO, each tied to a code symbol or a charter heading (ORDER PERMUTATIO-16). Tier 2 means defined by this repository. Tier 1 means defined by an external standard and imported by its published identifier; no tier 1 term exists yet, because none has been looked up in its published source. A term with no source is a defect. Names defined in more than one module are listed as homonyms and are never merged. SIMULATOR, NO REAL MONEY, NOT A BANK.",
+  "note": "The core terms of PERMUTATIO, each tied to a code symbol or a charter heading (ORDER PERMUTATIO-16). Tier 2 means defined by this repository. Tier 1 means defined by an external standard and imported by its published identifier; two tier 1 terms exist (ORDER 48b), both from the W3C PROV namespace document and used as annotation only. A term with no source is a defect. Names defined in more than one module are listed as homonyms and are never merged. SIMULATOR, NO REAL MONEY, NOT A BANK.",
   "tier_definitions": {
     "1": "External standard. Requires standard, identifier, source_url and retrieved_on, recorded after a lookup in the standard's own published source.",
     "2": "Defined by this repository. Requires at least one source: a code symbol that exists, or a document heading that exists."
@@ -111,7 +111,17 @@
           "symbol": "Identity"
         }
       ],
-      "homonyms": []
+      "homonyms": [],
+      "maps_to": [
+        {
+          "term": "ONT-045",
+          "claim": "A registered agent instance is a software agent in the PROV sense."
+        },
+        {
+          "term": "ONT-046",
+          "claim": "The principal field names the party the agent acts for, the delegation PROV describes. This repository adds the time of validity itself."
+        }
+      ]
     },
     {
       "id": "ONT-008",
@@ -613,6 +623,47 @@
         {
           "file": "docs/governance/PERMUTATIO-POL-001-v0_12.md",
           "anchor": "## F2. New rules (B20 to B33)"
+        }
+      ],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-045",
+      "kind": "class",
+      "label": "PROV software agent (external)",
+      "identifier": "http://www.w3.org/ns/prov#SoftwareAgent",
+      "definition_paraphrase": "running software that can bear responsibility as an agent",
+      "lookup_note": "Read on the W3C namespace page on 18 Dec 2026. The page defines a software agent as running software.",
+      "tier": 1,
+      "standard": "W3C PROV-O, the PROV Ontology (W3C Recommendation, 30 April 2013), as published in the PROV namespace document dated 19 May 2013",
+      "source_url": "https://www.w3.org/ns/prov/Person",
+      "retrieved_on": "2026-12-18",
+      "sources": [],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-046",
+      "kind": "property",
+      "label": "PROV acted on behalf of (external)",
+      "identifier": "http://www.w3.org/ns/prov#actedOnBehalfOf",
+      "definition_paraphrase": "delegation: the assignment of authority and responsibility to an agent to carry out an activity, while the agent acted for keeps some responsibility for the outcome",
+      "lookup_note": "Read on the W3C namespace page on 18 Dec 2026. Its domain and range were not stated on that page, so none is claimed here. The property carries no time: a period of validity for an authority is this repository's own term, not a PROV one.",
+      "tier": 1,
+      "standard": "W3C PROV-O, the PROV Ontology (W3C Recommendation, 30 April 2013), as published in the PROV namespace document dated 19 May 2013",
+      "source_url": "https://www.w3.org/ns/prov/Person",
+      "retrieved_on": "2026-12-18",
+      "sources": [],
+      "homonyms": []
+    },
+    {
+      "id": "ONT-047",
+      "tier": 2,
+      "kind": "class",
+      "label": "Signed approval with a valid time",
+      "sources": [
+        {
+          "file": "permutatio/approvals.py",
+          "symbol": "Approval"
         }
       ],
       "homonyms": []

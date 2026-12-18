@@ -90,5 +90,12 @@
     "HIGH": 3600,
     "WARN": 14400
   },
-  "acknowledge_basis": "Judgement (ORDER 44): a payments operations desk answers a critical item in about 15 minutes, a high one inside the hour, a warning inside the working morning. A notice not acknowledged in time is overdue and is shown as such. No published standard sets these numbers."
+  "acknowledge_basis": "Judgement (ORDER 44): a payments operations desk answers a critical item in about 15 minutes, a high one inside the hour, a warning inside the working morning. A notice not acknowledged in time is overdue and is shown as such. No published standard sets these numbers.",
+  "escalation": {
+    "severities": [
+      "CRITICAL"
+    ],
+    "to": "bank senior management",
+    "basis": "Owner decision D27, proposed default (ORDER 48b): a critical notice that nobody acknowledged by its deadline goes to the next level up, once. The charter register names two senior management roles (head of payments, head of transaction banking). The route name is a label, not a person. No published standard sets it."
+  }
 }
