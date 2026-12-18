@@ -77,7 +77,7 @@ def test_a_malformed_policy_is_refused(tmp_path: Path) -> None:
 
 def test_a_scheduled_rotation_needs_no_person_and_records_digests_only() -> None:
     reg, store = _world()
-    _rotate(reg, T0 + timedelta(days=30))
+    Rotator(reg, POLICY, lambda i, v: "KEY-A-2").run(T0 + timedelta(days=30))
     (e,) = store.events("KYA_KEY_ROTATED")
     assert e.payload["version"] == 2 and e.payload["reason"] == SCHEDULED
     assert e.payload["approved_by"] is None and e.payload["overlap_seconds"] == 900
@@ -99,7 +99,13 @@ def test_custody_must_be_split_and_never_an_agent() -> None:
 
 def test_an_event_rotation_needs_two_different_people_and_has_no_overlap() -> None:
     reg, store = _world()
-    for who in (None, ("P-ALICE", "P-ALICE"), ("P-ALICE", "SIM-a")):
+    for who in (
+        None,
+        ("P-ALICE", "P-ALICE"),
+        ("P-ALICE", "SIM-a"),
+        ("nobody1", "nobody2"),
+        ("ops.a", "alice.mobile"),
+    ):
         with pytest.raises(ValueError, match="two different people"):
             _rotate(reg, T0 + timedelta(days=2), reason="SUSPECTED_COMPROMISE", approved_by=who)
     _rotate(
@@ -137,7 +143,7 @@ def test_unknown_reason_reused_key_unkeyed_and_revoked_agents_are_refused() -> N
 def test_the_old_key_is_accepted_only_through_the_overlap_after_a_scheduled_rotation() -> None:
     reg, _ = _world()
     at = T0 + timedelta(days=30)
-    _rotate(reg, at)
+    Rotator(reg, POLICY, lambda i, v: "KEY-A-2").run(at)
     assert reg.signature_ok("SIM-a", b"x", "sig:KEY-A-2", at)
     assert reg.signature_ok("SIM-a", b"x", "sig:KEY-A-1", at + timedelta(minutes=14))
     assert not reg.signature_ok("SIM-a", b"x", "sig:KEY-A-1", at + timedelta(minutes=16))
@@ -177,16 +183,17 @@ def test_the_rotator_acts_at_thirty_days_not_before_and_only_once() -> None:
     assert len(store.events("KYA_KEY_ROTATED")) == 1
 
 
-def test_an_unknown_key_age_is_due_and_a_suspended_agent_is_not_rotated() -> None:
+def test_an_unknown_key_age_is_excluded_and_a_suspended_agent_is_not_rotated() -> None:
     reg, _ = _world(since=None)
-    assert Rotator(reg, POLICY, lambda i, v: "K").due(T0) == ["SIM-a"]
+    assert Rotator(reg, POLICY, lambda i, v: "K").due(T0) == []
+    reg, _ = _world(T0 - timedelta(days=31))
     reg.disable("SIM-a", "suspended", by="P-ALICE")
     assert Rotator(reg, POLICY, lambda i, v: "K").due(T0) == []
 
 
 def test_the_replica_follows_rotations() -> None:
     reg, store = _world()
-    _rotate(reg, T0 + timedelta(days=30))
+    Rotator(reg, POLICY, lambda i, v: "KEY-A-2").run(T0 + timedelta(days=30))
     got = RegistryReplica.from_events(store.events()).agent("SIM-a")
     assert got is not None and got.key_version == 2 and got.key_rotations == 1
     assert got.key_since == T0 + timedelta(days=30)
@@ -220,3 +227,12 @@ def test_the_demo_day_shows_one_automated_rotation() -> None:
     instance, version, reason, generated_by, held_in, approved_by, _ = rows[0]
     assert (instance, version, reason) == ("SIM-fx-quoter", 2, SCHEDULED)
     assert generated_by != held_in and approved_by is None
+
+
+def test_direct_schedule_is_refused_even_when_due() -> None:
+    reg, store = _world()
+    for hours in (1, 720):
+        with pytest.raises(ValueError, match="Rotator"):
+            _rotate(reg, T0 + timedelta(hours=hours))
+    assert reg.key_version("SIM-a") == 1
+    assert not store.events("KYA_KEY_ROTATED")
