@@ -34,7 +34,7 @@ Every decision is an event in one SQLite table. `permutatio query` lets a person
 
 ## 4. Worked examples
 
-`permutatio query --list` shows nine, each with a plain question and its SQL, run on a synthetic day that holds a payment for a changed account, a call-back, a change to a number on file, and a revocation. Examples: which payments are held and why (`why-held`), who verified each beneficiary on which number (`who-verified`), which beneficiaries an agent proposed and a human verified (`agent-proposed`), who changed a number and why (`number-changes`).
+`permutatio query --list` shows ten, each with a plain question and its SQL, run on a synthetic day that holds a payment for a changed account, a call-back, a change to a number on file, and a revocation. Examples: which payments are held and why (`why-held`), who verified each beneficiary on which number (`who-verified`), which beneficiaries an agent proposed and a human verified (`agent-proposed`), who changed a number and why (`number-changes`).
 
 ## 5. Tests
 

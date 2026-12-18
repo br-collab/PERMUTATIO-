@@ -17,6 +17,10 @@ A model's output is JSON: ``{"statements": [{"text": ..., "citations": [{"seq": 
 4. the quote is in the record, and the statement says what it quotes.
 
 A statement with no citation is removed. Output that cannot be read shows nothing.
+
+A statement may carry a ``rule_code``. Charter 8.5 says the model never explains a rule, it
+quotes the rule's own text, so such a statement must equal the rule register's text for that
+code, and every record it cites must be a decision where that rule applied.
 """
 
 from __future__ import annotations
@@ -29,6 +33,7 @@ from typing import Any
 
 from permutatio.errors import PermutatioError
 from permutatio.ledger import EventStore
+from permutatio.release import RuleRegister, RuleUnknown
 
 MODEL_CALL = "MODEL_CALL"
 
@@ -47,6 +52,7 @@ class Citation:
 class Statement:
     text: str
     citations: tuple[Citation, ...]
+    rule_code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -77,6 +83,7 @@ def _parse(raw: str) -> list[Statement] | None:
             Statement(
                 str(s["text"]),
                 tuple(Citation(int(c["seq"]), str(c["quote"])) for c in s.get("citations", [])),
+                None if s.get("rule_code") is None else str(s["rule_code"]),
             )
             for s in doc["statements"]
         ]
@@ -140,6 +147,16 @@ class ModelLog:
         return Reviewed(call_id, tuple(shown), tuple(removed))
 
     def _problem(self, s: Statement, given: set[int]) -> str | None:
+        if s.rule_code is not None:
+            try:
+                rule_text = RuleRegister.load().statement(s.rule_code)
+            except RuleUnknown:
+                return f"the rule code {s.rule_code} is not in the rule register"
+            if s.text != rule_text:
+                return (
+                    f"a rule is quoted in its own text, not explained: the statement is not "
+                    f"the register's text for {s.rule_code} (charter 8.5)"
+                )
         if not s.citations:
             return "no citation (charter 8.5)"
         for c in s.citations:
@@ -152,7 +169,12 @@ class ModelLog:
                 return f"cites record {c.seq}, a model output, which is not evidence"
             if not c.quote.strip() or c.quote not in json.dumps(record.payload, sort_keys=True):
                 return f"the quote {c.quote!r} is not in record {c.seq}"
-            if c.quote not in s.text:
+            if s.rule_code is not None:
+                if record.payload.get("code") != s.rule_code:
+                    return (
+                        f"cites record {c.seq}, a decision where rule {s.rule_code} did not apply"
+                    )
+            elif c.quote not in s.text:
                 return f"the statement does not contain its quote {c.quote!r}"
         return None
 

@@ -1,0 +1,62 @@
+{
+  "version": "E1-RULES-2026-12-17",
+  "effective_from": "2026-12-17",
+  "source_type": "synthetic",
+  "note": "The release engine's decision codes (permutatio/release.py, ReleaseEngine.release), each with the rule it applies in plain words. Defined by this repository (tier 2, ORDER PERMUTATIO-16). A drift test ties every code and disposition here to the code, in both directions.",
+  "rules": [
+    {
+      "code": "AUTH",
+      "dispositions": ["BLOCK", "HOLD"],
+      "statement": "A payment is released only on the approval of a person other than its maker, bound to the exact version of the order and entitled to authorize for the client, with a second-channel confirmation above the mandate's checker threshold. An agent cannot release a payment.",
+      "charter": "8.1, B1, B5, B7"
+    },
+    {
+      "code": "MAND",
+      "dispositions": ["BLOCK"],
+      "statement": "A payment is released only under an active mandate that covers the client and the currency, within its per-payment limit and its daily limit, and unchanged up to the commit point.",
+      "charter": "F08 (currency); no other section cited in the code"
+    },
+    {
+      "code": "SHAPE",
+      "dispositions": ["BLOCK"],
+      "statement": "An order must be well formed: a finite positive amount with at most two decimal places, and a client, a debit account, a beneficiary account and a beneficiary name that are not empty.",
+      "charter": "review CTRL-1, F04"
+    },
+    {
+      "code": "NOORD",
+      "dispositions": ["BLOCK"],
+      "statement": "Nothing is released for an order that was never staged.",
+      "charter": "none cited in the code"
+    },
+    {
+      "code": "HALT",
+      "dispositions": ["HOLD"],
+      "statement": "While the emergency halt is on, nothing is released, including a payment already approved.",
+      "charter": "8.3 rule 7"
+    },
+    {
+      "code": "BENE",
+      "dispositions": ["HOLD"],
+      "statement": "A new beneficiary, or a change to bank details, is held until a different human has verified it after a call-back on a number already on file.",
+      "charter": "8.7, 8.8 rule 3"
+    },
+    {
+      "code": "SCRN",
+      "dispositions": ["HOLD"],
+      "statement": "A payment is released only when every party of the exact order has an authoritative screening result of clear. A missing result, an extraction, or a note is not a clearance.",
+      "charter": "B3"
+    },
+    {
+      "code": "RAIL",
+      "dispositions": ["BLOCK", "HOLD", "INDETERMINATE"],
+      "statement": "The rail gate must find a rail that can carry the payment on its value date. Where it cannot, it reports why, and the payment is not released.",
+      "charter": "8.6 (the dispositions)"
+    },
+    {
+      "code": "ACCP",
+      "dispositions": ["PASS"],
+      "statement": "Every check passed. The payment is released once, at the single commit point, with its approved digest and its outbound intent recorded together.",
+      "charter": "B22"
+    }
+  ]
+}
