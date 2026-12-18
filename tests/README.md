@@ -5,6 +5,7 @@ One folder per build order, so every test traces back to the order that required
 | Folder | Order | What it proves | State |
 |---|---|---|---|
 | `order_31/` | PERMUTATIO-31, the rule register | Every code the engine emits is registered and the reverse; a model quoting a rule must use its exact text; decisions join to their rules | Passing |
+| `order_32/` | PERMUTATIO-32, FX quote validation | The negotiation leaves zero unvalidated handoffs; wrong or malformed quotes are refused by the host | Passing |
 | `order_30/` | PERMUTATIO-30, the model-call record | Uncited, fabricated and out-of-scope citations are removed; output is retained exactly and tampering is detected; the review is repeatable | Passing |
 | `order_29/` | PERMUTATIO-29, the query layer | Every write is refused; the real store is untouched; snapshots do not see later events; rows and time are capped; every example runs | Passing |
 | `order_28/` | PERMUTATIO-28, revoking a beneficiary | One bank human can revoke; a client or agent cannot; an approved payment is held; reinstating needs a new call-back; replay keeps it | Passing |
