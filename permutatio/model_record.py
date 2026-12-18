@@ -21,6 +21,12 @@ A statement with no citation is removed. Output that cannot be read shows nothin
 A statement may carry a ``rule_code``. Charter 8.5 says the model never explains a rule, it
 quotes the rule's own text, so such a statement must equal the rule register's text for that
 code, and every record it cites must be a decision where that rule applied.
+
+A statement may instead carry a ``reason_id`` (ORDER 38), one of the reasons registered under
+a rule (ORDER 34). Its text must be the engine's own reason text: it must fit that reason's
+fixed template, and it must equal the reason text on every decision it cites, and each cited
+decision must resolve to that same reason id. A computed reason has no fixed text to quote,
+so it cannot be quoted. A statement gives a rule code or a reason id, never both.
 """
 
 from __future__ import annotations
@@ -53,6 +59,7 @@ class Statement:
     text: str
     citations: tuple[Citation, ...]
     rule_code: str | None = None
+    reason_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +91,7 @@ def _parse(raw: str) -> list[Statement] | None:
                 str(s["text"]),
                 tuple(Citation(int(c["seq"]), str(c["quote"])) for c in s.get("citations", [])),
                 None if s.get("rule_code") is None else str(s["rule_code"]),
+                None if s.get("reason_id") is None else str(s["reason_id"]),
             )
             for s in doc["statements"]
         ]
@@ -146,7 +154,30 @@ class ModelLog:
                 shown.append(s)
         return Reviewed(call_id, tuple(shown), tuple(removed))
 
+    def _reason_problem(self, s: Statement) -> str | None:
+        """Checks on the statement itself when it quotes a registered reason."""
+        reason = RuleRegister.load().reasons.get(str(s.reason_id))
+        if reason is None:
+            return f"the reason id {s.reason_id} is not in the rule register"
+        if reason.is_computed:
+            return (
+                f"reason {reason.id} is computed elsewhere and has no fixed text to quote "
+                f"(charter 8.5)"
+            )
+        if not reason.matches(s.text):
+            return (
+                f"a reason is quoted in its own words, not explained: the statement does "
+                f"not fit the register's text for {reason.id} (charter 8.5)"
+            )
+        return None
+
     def _problem(self, s: Statement, given: set[int]) -> str | None:
+        if s.reason_id is not None:
+            if s.rule_code is not None:
+                return "a statement gives a rule code or a reason id, one or the other"
+            reason_problem = self._reason_problem(s)
+            if reason_problem:
+                return reason_problem
         if s.rule_code is not None:
             try:
                 rule_text = RuleRegister.load().statement(s.rule_code)
@@ -169,7 +200,14 @@ class ModelLog:
                 return f"cites record {c.seq}, a model output, which is not evidence"
             if not c.quote.strip() or c.quote not in json.dumps(record.payload, sort_keys=True):
                 return f"the quote {c.quote!r} is not in record {c.seq}"
-            if s.rule_code is not None:
+            if s.reason_id is not None:
+                code = str(record.payload.get("code"))
+                said = str(record.payload.get("reason"))
+                if said != s.text or RuleRegister.load().reason_id(code, said) != s.reason_id:
+                    return (
+                        f"cites record {c.seq}, a decision where reason {s.reason_id} did not apply"
+                    )
+            elif s.rule_code is not None:
                 if record.payload.get("code") != s.rule_code:
                     return (
                         f"cites record {c.seq}, a decision where rule {s.rule_code} did not apply"

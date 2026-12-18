@@ -24,6 +24,7 @@ import json
 import re
 import sqlite3
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from permutatio.ledger import EventStore
@@ -31,6 +32,8 @@ from permutatio.release import RuleRegister
 
 MARKER = "SIMULATOR, NO REAL MONEY, NOT A BANK"
 MAX_ROWS = 1000
+# The demo desk's own clock is 2027-03-03 12:00 UTC and its agents are licensed for an hour.
+DEMO_AS_OF = datetime(2027, 3, 3, 12, 30, tzinfo=UTC)
 MAX_STEPS = 400  # progress callbacks of 1,000 virtual machine steps each
 
 
@@ -48,6 +51,79 @@ def _cents(amount: object) -> int | None:
     if not isinstance(amount, str) or re.fullmatch(r"-?[0-9]+\.[0-9]{2}", amount) is None:
         return None
     return int(amount.replace(".", ""))
+
+
+def _status_at(as_of: datetime | None) -> Any:
+    """SQL function ``status_at(status, expires)``: the status judged at ``as_of``.
+
+    The same rule as ``Registry.status``: an agent whose status is active and whose licence
+    ends at or before the moment is expired. Any other status stands. No moment, no answer.
+    """
+
+    def status_at(status: object, expires: object) -> str | None:
+        if as_of is None or not isinstance(status, str):
+            return None
+        if (
+            status == "active"
+            and isinstance(expires, str)
+            and as_of >= datetime.fromisoformat(expires)
+        ):
+            return "expired"
+        return status
+
+    return status_at
+
+
+def _message_tables(conn: sqlite3.Connection, store: EventStore) -> None:
+    """Read the stored message XML back through the lab's own parser (ORDER 38).
+
+    Sent messages (``MESSAGE_OUT``) go to ``messages_out``. Received pacs.004 returns go to
+    ``returns_received``. Money stays text. A sent message that cannot be read is kept as a row
+    of kind UNREADABLE, so a defect shows in the answer instead of vanishing from it.
+    """
+    from permutatio.messages import model as m
+
+    conn.execute(
+        "CREATE TABLE messages_out (seq INTEGER PRIMARY KEY, msg_id TEXT, kind TEXT, "
+        "created TEXT, sender TEXT, receiver TEXT, uetr TEXT, amount TEXT, currency TEXT)"
+    )
+    conn.execute(
+        "CREATE TABLE returns_received (seq INTEGER PRIMARY KEY, msg_id TEXT, return_id TEXT, "
+        "original_uetr TEXT, amount TEXT, currency TEXT, settlement_date TEXT, reason TEXT)"
+    )
+    for event in store.events("MESSAGE_OUT"):
+        try:
+            msg = m.parse(str(event.payload["xml"]))
+        except (m.MessageError, KeyError, ValueError):
+            conn.execute(
+                "INSERT INTO messages_out (seq, kind) VALUES (?, 'UNREADABLE')", (event.seq,)
+            )
+            continue
+        amount = getattr(msg, "amount", None)
+        currency = getattr(msg, "currency", None)
+        conn.execute(
+            "INSERT INTO messages_out VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                event.seq, msg.msg_id, msg.KIND, msg.created.isoformat(), msg.sender.code,
+                msg.receiver.code,
+                getattr(msg, "uetr", None) or getattr(msg, "original_uetr", None),
+                None if amount is None else str(amount),
+                None if currency is None else getattr(currency, "value", str(currency)),
+            ),
+        )  # fmt: skip
+    for event in store.events("MESSAGE_IN"):
+        try:
+            msg = m.parse(str(event.payload["xml"]))
+        except (m.MessageError, KeyError, ValueError):
+            continue
+        if isinstance(msg, m.Pacs004):
+            conn.execute(
+                "INSERT INTO returns_received VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    event.seq, msg.msg_id, msg.return_id, msg.original_uetr, str(msg.amount),
+                    msg.currency.value, msg.settlement_date.isoformat(), msg.reason,
+                ),
+            )  # fmt: skip
 
 
 _VIEWS = (
@@ -143,7 +219,7 @@ _VIEWS = (
        SELECT json_extract(payload, '$.order_id'), seq, 'released',
               json_extract(payload, '$.rail')
        FROM events WHERE kind = 'RELEASE_INTENT'""",
-    """CREATE VIEW v_agents AS
+    """CREATE VIEW v_agents_base AS
        SELECT e.seq AS seq,
               json_extract(e.payload, '$.registry') AS registry,
               json_extract(e.payload, '$.instance') AS instance,
@@ -184,6 +260,22 @@ _VIEWS = (
                  AND json_extract(d.payload, '$.instance') = json_extract(e.payload, '$.instance')
                ORDER BY d.seq DESC LIMIT 1) AS disabled_by
        FROM events e WHERE e.kind = 'KYA_ENROLLED'""",
+    """CREATE VIEW v_agents AS
+       SELECT b.*, status_at(b.status, b.expires) AS status_as_of
+       FROM v_agents_base b""",
+    """CREATE VIEW v_messages_out AS SELECT * FROM messages_out""",
+    """CREATE VIEW v_returns AS
+       SELECT r.seq, r.msg_id, r.return_id, r.original_uetr, r.amount, r.currency,
+              r.settlement_date, r.reason,
+              COALESCE(
+                (SELECT 'APPLIED' FROM events a
+                 WHERE a.kind = 'RETURN_APPLIED'
+                   AND json_extract(a.payload, '$.return_id') = r.return_id LIMIT 1),
+                (SELECT json_extract(x.payload, '$.kind') FROM events x
+                 WHERE x.kind = 'EXCEPTION' AND x.idempotency_key = 'exc:' || r.return_id
+                 LIMIT 1),
+                'NO_OUTCOME_RECORDED') AS outcome
+       FROM returns_received r""",
     """CREATE VIEW v_agent_handoffs AS
        SELECT seq,
               json_extract(payload, '$.handoff') AS handoff,
@@ -286,7 +378,12 @@ class QuerySession:
         self._conn = conn
 
     @classmethod
-    def snapshot(cls, store: EventStore) -> QuerySession:
+    def snapshot(cls, store: EventStore, as_of: datetime | None = None) -> QuerySession:
+        """A read-only copy of the store. ``as_of`` is the moment the views judge expiry by:
+        the registry computes "expired" from a clock, and SQL has none. Without it,
+        ``v_agents.status_as_of`` is NULL (unknown), never a guess."""
+        if as_of is not None and as_of.tzinfo is None:
+            raise ValueError("as_of needs a time zone, so expiry is judged the same everywhere")
         conn = sqlite3.connect(":memory:")
         conn.deserialize(store.conn.serialize())
         conn.execute(
@@ -320,7 +417,9 @@ class QuerySession:
                 for e in store.events("RELEASE_DECISION")
             ],
         )
+        _message_tables(conn, store)
         conn.create_function("cents", 1, _cents, deterministic=True)
+        conn.create_function("status_at", 2, _status_at(as_of), deterministic=True)
         for view in _VIEWS:
             conn.execute(view)
         conn.execute("PRAGMA query_only = ON")
@@ -437,6 +536,29 @@ EXAMPLES: tuple[Example, ...] = (
         "FROM v_agents ORDER BY seq",
     ),
     Example(
+        "messages-out",
+        "Which messages did the bank send, to whom, and for which payment?",
+        "SELECT seq, kind, msg_id, created, sender, receiver, uetr, amount, currency "
+        "FROM v_messages_out ORDER BY seq",
+    ),
+    Example(
+        "returns",
+        "Which returns came back, and what became of each?",
+        "SELECT seq, return_id, original_uetr, amount, currency, reason, outcome "
+        "FROM v_returns ORDER BY seq",
+    ),
+    Example(
+        "returns-not-applied",
+        "Which returns were not credited back to the client, and why?",
+        "SELECT seq, return_id, original_uetr, amount, currency, outcome "
+        "FROM v_returns WHERE outcome != 'APPLIED' ORDER BY seq",
+    ),
+    Example(
+        "agents-in-force",
+        "Which agents are in force at the snapshot time, and which have expired or been revoked?",
+        "SELECT instance, role, principal, expires, status_as_of FROM v_agents ORDER BY seq",
+    ),
+    Example(
         "agent-handoffs",
         "What did the agents ask of each other, and what did the control plane decide?",
         "SELECT assignment, stage, outcome, disposition, sender, recipient, task, checked "
@@ -529,6 +651,7 @@ def demo_day() -> Any:
     lab.approve_as_client(first)
     lab.send(first)
     changed = lab.order_of(first)
+    _scripted_returns(lab)  # before the held payments, so the day still ends on a held one
     new_account = lab.instruct_and_reserve(
         bw, "12000.00", "USD", creditor=_with_account(changed.beneficiary_name, "SIM-EXT-CHANGED")
     )
@@ -551,6 +674,15 @@ def demo_day() -> Any:
     _scripted_explanation(lab)
     _scripted_agent_desk(lab)
     return lab
+
+
+def _scripted_returns(lab: Any) -> None:
+    """One settled payment with three returns: a part return that is credited, one larger than
+    what is still returnable, and one for a payment nobody sent (ORDER PERMUTATIO-38)."""
+    pay = lab.settled_payment("SIM-CLI-BRIGHTWELL", "750.00", "USD")
+    lab.receive(lab.street.return_funds(pay, "AC03", amount="300.00", return_id="SIM-RTR-DEMO-A"))
+    lab.receive(lab.street.return_funds(pay, "AC03", amount="600.00", return_id="SIM-RTR-DEMO-B"))
+    lab.receive(lab.street.return_funds_unknown_uetr("100.00", "USD"))
 
 
 def _scripted_agent_desk(lab: Any) -> None:
