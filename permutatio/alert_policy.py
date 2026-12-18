@@ -38,6 +38,9 @@ class AlertRule:
     severity: str
     route: str
     basis: str
+    quiet_after_rotation: bool = False
+    """True: this rule does not count refusals just after a scheduled key rotation, when a few
+    signature refusals are expected (ORDER 45). The any-reason spike still counts them."""
 
     def counts(self, rule_code: str) -> bool:
         return "*" in self.rule_codes or rule_code in self.rule_codes
@@ -64,6 +67,7 @@ class AlertPolicy:
                 id=r["id"], name=r["name"], rule_codes=frozenset(r["rule_codes"]),
                 count=int(r["count"]), window=timedelta(seconds=int(r["window_seconds"])),
                 rearm=r["rearm"], severity=r["severity"], route=r["route"], basis=r["basis"],
+                quiet_after_rotation=bool(r.get("quiet_after_scheduled_rotation", False)),
             )
             for r in doc["rules"]
         )  # fmt: skip
@@ -94,7 +98,12 @@ class AlertTracker:
         self._last: dict[tuple[str, str], datetime] = {}
 
     def refused(
-        self, instance: str, now: datetime, rule_code: str
+        self,
+        instance: str,
+        now: datetime,
+        rule_code: str,
+        *,
+        after_scheduled_rotation: bool = False,
     ) -> list[tuple[AlertRule, list[str]]]:
         """Record one refusal; return the rules it trips with the rule codes counted."""
         horizon = max(r.window for r in self.policy.rules)
@@ -104,6 +113,8 @@ class AlertTracker:
         tripped: list[tuple[AlertRule, list[str]]] = []
         for rule in self.policy.rules:
             if not rule.counts(rule_code):
+                continue
+            if after_scheduled_rotation and rule.quiet_after_rotation:
                 continue
             seen = [c for t, c in log if now - t < rule.window and rule.counts(c)]
             if len(seen) < rule.count:

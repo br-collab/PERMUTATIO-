@@ -29,7 +29,8 @@
       "rearm": "window",
       "severity": "HIGH",
       "route": "bank payments operations and information security",
-      "basis": "Judgement: one bad signature happens (a deployment, a clock, a rotated key). Three in ten minutes is a probe or a broken key. The ceiling is PCI DSS v4.0 requirement 8.3.4: lock out after not more than 10 invalid attempts; this policy alerts well before that."
+      "basis": "Judgement: one bad signature happens (a deployment, a clock, a rotated key). Three in ten minutes is a probe or a broken key. The ceiling is PCI DSS v4.0 requirement 8.3.4: lock out after not more than 10 invalid attempts; this policy alerts well before that. It does not count refusals in the minutes after a scheduled key rotation (ORDER 45); the any-reason spike still does.",
+      "quiet_after_scheduled_rotation": true
     },
     {
       "id": "ALERT-NO-HANDOFF",

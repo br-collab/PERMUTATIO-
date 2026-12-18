@@ -22,6 +22,7 @@ from tempfile import TemporaryDirectory
 from typing import Protocol
 
 from permutatio.alert_policy import AlertPolicy, AlertTracker
+from permutatio.key_policy import SCHEDULED, KeyPolicy
 from permutatio.ledger import EventStore
 
 
@@ -172,7 +173,22 @@ def ssh_verify(public_key: str, payload: bytes, signature: str) -> bool:
 class Registry:
     """Trusted registrar fixture. Instance IDs are never reassigned."""
 
-    def __init__(self, verifier: Verifier = ssh_verify, store: EventStore | None = None) -> None:
+    def __init__(
+        self,
+        verifier: Verifier = ssh_verify,
+        store: EventStore | None = None,
+        key_policy: KeyPolicy | None = None,
+    ) -> None:
+        self.key_policy = key_policy
+        """With a key policy, a signature is refused once its key is older than the cryptoperiod
+        plus the overlap, so a rotation that fails fails safe (ORDER 45). None means no age rule."""
+        self._key_since: dict[str, datetime | None] = {}
+        self._key_version: dict[str, int] = {}
+        self._previous_key: dict[str, tuple[str, datetime]] = {}
+        """Instance to the retired key and the moment its overlap ends."""
+        self._key_digests: set[str] = set()
+        """Every key ever used, as digests, so a key is never used twice."""
+        self._rotations: dict[str, tuple[datetime, str]] = {}
         self.store = store
         """With a store, every enrolment, disablement and mandate change is also written to it
         as an append-only event (ORDER PERMUTATIO-36). No secret is ever written."""
@@ -194,7 +210,12 @@ class Registry:
         )
 
     def enroll(
-        self, identity: Identity, *, mandate: AgentMandate, public_key: str | None = None
+        self,
+        identity: Identity,
+        *,
+        mandate: AgentMandate,
+        public_key: str | None = None,
+        key_since: datetime | None = None,
     ) -> Credential:
         if (
             identity.instance in self._entries
@@ -208,6 +229,9 @@ class Registry:
             raise ValueError("invalid or duplicate identity")
         if public_key is not None:
             self._keys[identity.instance] = public_key
+            self._key_since[identity.instance] = key_since
+            self._key_version[identity.instance] = 1
+            self._key_digests.add(digest(public_key))
         self._mandates[identity.instance] = mandate
         token = token_urlsafe(32)
         self._entries[identity.instance] = (identity, digest(token), "active")
@@ -220,9 +244,102 @@ class Registry:
                 "autonomy": mandate.autonomy,
                 "keyed": public_key is not None,
                 "public_key_digest": digest(public_key) if public_key is not None else None,
+                "key_since": key_since.isoformat() if key_since is not None else None,
             },
         )
         return Credential(identity.instance, token)
+
+    def keyed_instances(self) -> list[str]:
+        return sorted(self._keys)
+
+    def key_since(self, instance: str) -> datetime | None:
+        return self._key_since.get(instance)
+
+    def key_version(self, instance: str) -> int:
+        return self._key_version.get(instance, 0)
+
+    def key_status(self, instance: str) -> str:
+        return self._entries[instance][2]
+
+    def last_rotation(self, instance: str) -> tuple[datetime, str] | None:
+        return self._rotations.get(instance)
+
+    def rotate_key(
+        self,
+        instance: str,
+        new_public_key: str,
+        *,
+        reason: str,
+        generated_by: str,
+        held_in: str,
+        approved_by: tuple[str, str] | None,
+        now: datetime,
+    ) -> None:
+        """Replace an agent's signing key (decision D24, ORDER 45).
+
+        Custody is split: whoever generated the key and whoever holds the private half are
+        different, and neither is the agent. A scheduled rotation needs no person. A rotation
+        for an event needs two different people (dual control) and the old key stops at once.
+        """
+        if self.key_policy is None:
+            raise ValueError("rotation needs a key policy")
+        if now.tzinfo is None:
+            raise ValueError("a rotation needs a time zone")
+        if instance not in self._keys:
+            raise ValueError("only a keyed agent has a key to rotate")
+        if self._entries[instance][2] == "revoked":
+            raise ValueError("a revoked agent cannot be given a key")
+        if reason != SCHEDULED and reason not in self.key_policy.events:
+            raise ValueError("unknown rotation reason")
+        if (
+            not generated_by.strip()
+            or not held_in.strip()
+            or generated_by == held_in
+            or instance in (generated_by, held_in)
+            or {generated_by, held_in} & set(self._entries)
+        ):
+            raise ValueError(
+                "custody is split: the generator and the holder differ and are not agents"
+            )
+        if reason == SCHEDULED:
+            if approved_by is not None:
+                raise ValueError("a scheduled rotation is automated and names no approver")
+        elif (
+            approved_by is None
+            or approved_by[0] == approved_by[1]
+            or any(not who.strip() or who in self._entries for who in approved_by)
+        ):
+            raise ValueError("an event rotation needs two different people, never an agent")
+        if not new_public_key.strip() or digest(new_public_key) in self._key_digests:
+            raise ValueError("a key is never reused")
+        old = self._keys[instance]
+        version = self._key_version[instance] + 1
+        if reason == SCHEDULED:
+            self._previous_key[instance] = (old, now + self.key_policy.overlap)
+        else:
+            self._previous_key.pop(instance, None)
+        self._keys[instance] = new_public_key
+        self._key_since[instance] = now
+        self._key_version[instance] = version
+        self._key_digests.add(digest(new_public_key))
+        self._rotations[instance] = (now, reason)
+        self._emit(
+            "KYA_KEY_ROTATED",
+            {
+                "instance": instance,
+                "version": version,
+                "reason": reason,
+                "old_key_digest": digest(old),
+                "new_key_digest": digest(new_public_key),
+                "generated_by": generated_by,
+                "held_in": held_in,
+                "approved_by": list(approved_by) if approved_by else None,
+                "overlap_seconds": int(self.key_policy.overlap.total_seconds())
+                if reason == SCHEDULED
+                else 0,
+                "at": now.isoformat(),
+            },
+        )
 
     def disable(self, instance: str, status: str = "revoked", *, by: str) -> None:
         """Revoke or suspend at once, and record who did it. Only a person may (charter 8.8)."""
@@ -290,11 +407,33 @@ class Registry:
     def is_keyed(self, instance: str) -> bool:
         return instance in self._keys
 
-    def signature_ok(self, instance: str, payload: bytes, signature: str | None) -> bool:
-        """Rule 4: a keyed agent proves a request with its key, not only with its token."""
+    def signature_ok(
+        self,
+        instance: str,
+        payload: bytes,
+        signature: str | None,
+        now: datetime | None = None,
+    ) -> bool:
+        """Rule 4: a keyed agent proves a request with its key, not only with its token.
+
+        With a key policy and a time, a key older than the cryptoperiod plus the overlap is
+        refused (a failed rotation fails safe), and after a scheduled rotation the retired key
+        is still accepted until its overlap ends (ORDER 45).
+        """
         key = self._keys.get(instance)
         if key is None or not signature:
             return False
+        if now is not None and self.key_policy is not None:
+            since = self._key_since.get(instance)
+            limit = self.key_policy.cryptoperiod + self.key_policy.overlap
+            if since is None or now - since > limit:
+                return False
+            retired = self._previous_key.get(instance)
+            if self._verifier(key, payload, signature):
+                return True
+            return bool(
+                retired and now < retired[1] and self._verifier(retired[0], payload, signature)
+            )
         return self._verifier(key, payload, signature)
 
     def status(self, identity: Identity, now: datetime) -> str:
@@ -408,7 +547,17 @@ class Handoff:
             },
         )
         if self._tracker is not None:
-            for rule, codes in self._tracker.refused(instance, now, reason_id[:4]):
+            rotation = self.registry.last_rotation(instance)
+            policy = self.registry.key_policy
+            quiet = bool(
+                rotation
+                and policy
+                and rotation[1] == SCHEDULED
+                and now - rotation[0] < policy.quiet_after_scheduled
+            )
+            for rule, codes in self._tracker.refused(
+                instance, now, reason_id[:4], after_scheduled_rotation=quiet
+            ):
                 policy_alert: dict[str, object] = {
                     "instance": instance,
                     "alert_id": rule.id,
@@ -534,6 +683,7 @@ class Handoff:
                 sender.instance, recipient.instance, case.reference, task, case.evidence.value
             ),
             signature,
+            now,
         )
         if not scope_ok:
             outcome, reason_id = "blocked", "KYAM-01"
@@ -584,6 +734,7 @@ class Handoff:
                     task_id, worker.instance, item.sender.instance, item.case, result
                 ),
                 signature,
+                now,
             )
         ):
             self._record(

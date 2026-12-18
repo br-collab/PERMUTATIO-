@@ -22,7 +22,7 @@ from typing import Any
 from permutatio.errors import PermutatioError
 from permutatio.ledger import EventRecord
 
-KYA_KINDS = frozenset({"KYA_ENROLLED", "KYA_DISABLED", "KYA_MANDATE_CHANGED"})
+KYA_KINDS = frozenset({"KYA_ENROLLED", "KYA_DISABLED", "KYA_MANDATE_CHANGED", "KYA_KEY_ROTATED"})
 
 
 @dataclass(frozen=True)
@@ -44,6 +44,9 @@ class ReplicaAgent:
     """active, suspended or revoked, as last recorded. Expiry is computed by `status_at`."""
     disabled_by: str | None
     mandate_changes: int
+    key_version: int = 1
+    key_since: datetime | None = None
+    key_rotations: int = 0
 
 
 class RegistryReplica:
@@ -87,12 +90,24 @@ class RegistryReplica:
                     public_key_digest=p["public_key_digest"],
                     tools=frozenset(p["mandate_tools"]), autonomy=p["autonomy"],
                     status="active", disabled_by=None, mandate_changes=0,
+                    key_version=1,
+                    key_since=(
+                        datetime.fromisoformat(p["key_since"]) if p.get("key_since") else None
+                    ),
                 )  # fmt: skip
                 continue
             current = agents.get(p["instance"])
             if current is None:
                 raise PermutatioError(f"{e.kind} for {p['instance']} before it was enrolled")
-            if e.kind == "KYA_DISABLED":
+            if e.kind == "KYA_KEY_ROTATED":
+                agents[p["instance"]] = _with(
+                    current,
+                    public_key_digest=p["new_key_digest"],
+                    key_version=p["version"],
+                    key_since=datetime.fromisoformat(p["at"]),
+                    key_rotations=current.key_rotations + 1,
+                )
+            elif e.kind == "KYA_DISABLED":
                 agents[p["instance"]] = _with(current, status=p["status"], disabled_by=p["by"])
             else:
                 agents[p["instance"]] = _with(
