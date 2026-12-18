@@ -1,0 +1,292 @@
+"""A read-only query layer over the event store, with worked examples (ORDER PERMUTATIO-29).
+
+SIMULATOR, NO REAL MONEY, NOT A BANK.
+
+Every decision the simulator takes is an event. This module lets a person, an auditor or an
+agent ask questions of those events in SQL and never change them:
+
+- the query runs on a snapshot copy of the store, so it cannot touch the real one and does
+  not see later events;
+- only SELECT (and WITH) is accepted, enforced by the SQLite authorizer, not by reading the
+  text, and the connection is also set query-only;
+- rows and run time are capped.
+
+The views turn the JSON payloads into columns a question can use. They add no facts: each is
+a select over ``events``.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import csv
+import io
+import json
+import sqlite3
+from dataclasses import dataclass
+from typing import Any
+
+from permutatio.ledger import EventStore
+
+MARKER = "SIMULATOR, NO REAL MONEY, NOT A BANK"
+MAX_ROWS = 1000
+MAX_STEPS = 400  # progress callbacks of 1,000 virtual machine steps each
+
+
+class QueryRefused(Exception):
+    """The query was not run: it is not a plain read, or it ran too long."""
+
+
+_VIEWS = (
+    """CREATE VIEW v_events AS
+       SELECT seq, kind, recorded_at, payload FROM events""",
+    """CREATE VIEW v_release_decisions AS
+       SELECT seq,
+              json_extract(payload, '$.order_id') AS order_id,
+              json_extract(payload, '$.disposition') AS disposition,
+              json_extract(payload, '$.code') AS code,
+              json_extract(payload, '$.reason') AS reason,
+              json_extract(payload, '$.rail') AS rail,
+              json_extract(payload, '$.actor') AS actor,
+              json_extract(payload, '$.now') AS decided_at
+       FROM events WHERE kind = 'RELEASE_DECISION'""",
+    """CREATE VIEW v_why_held AS
+       SELECT d.* FROM v_release_decisions d
+       WHERE d.disposition != 'PASS'
+         AND d.seq = (SELECT MAX(x.seq) FROM v_release_decisions x
+                      WHERE x.order_id = d.order_id)""",
+    """CREATE VIEW v_approvals AS
+       SELECT seq,
+              json_extract(payload, '$.order_id') AS order_id,
+              json_extract(payload, '$.checker') AS checker,
+              json_extract(payload, '$.second_channel') AS second_channel,
+              json_extract(payload, '$.digest') AS digest
+       FROM events WHERE kind = 'APPROVAL'""",
+    """CREATE VIEW v_beneficiary_events AS
+       SELECT seq, REPLACE(kind, 'BENEFICIARY_', '') AS event,
+              json_extract(payload, '$.principal') AS principal,
+              json_extract(payload, '$.account') AS account,
+              json_extract(payload, '$.name') AS name,
+              json_extract(payload, '$.maker') AS maker,
+              json_extract(payload, '$.maker_is_agent') AS maker_is_agent,
+              json_extract(payload, '$.checker') AS checker,
+              json_extract(payload, '$.callback_reference') AS callback_reference,
+              json_extract(payload, '$.by') AS revoked_by,
+              json_extract(payload, '$.reason') AS reason
+       FROM events
+       WHERE kind IN ('BENEFICIARY_PROPOSED', 'BENEFICIARY_VERIFIED', 'BENEFICIARY_REVOKED')""",
+    """CREATE VIEW v_callback_changes AS
+       SELECT seq,
+              json_extract(payload, '$.principal') AS principal,
+              json_extract(payload, '$.number') AS number,
+              json_extract(payload, '$.change') AS change,
+              json_extract(payload, '$.maker') AS maker,
+              json_extract(payload, '$.checker') AS checker,
+              json_extract(payload, '$.reason') AS reason
+       FROM events WHERE kind = 'CALLBACK_NUMBER_CHANGED'""",
+)
+
+_ALLOWED_ACTIONS = {
+    sqlite3.SQLITE_SELECT,
+    sqlite3.SQLITE_READ,
+    sqlite3.SQLITE_RECURSIVE,
+    sqlite3.SQLITE_FUNCTION,
+}
+_DENIED_FUNCTIONS = {"load_extension"}
+
+
+def _authorizer(action: int, arg1: str | None, arg2: str | None, *_: Any) -> int:
+    if action not in _ALLOWED_ACTIONS:
+        return sqlite3.SQLITE_DENY
+    if action == sqlite3.SQLITE_FUNCTION and (arg2 or "").lower() in _DENIED_FUNCTIONS:
+        return sqlite3.SQLITE_DENY
+    return sqlite3.SQLITE_OK
+
+
+@dataclass(frozen=True)
+class QueryResult:
+    columns: tuple[str, ...]
+    rows: tuple[tuple[Any, ...], ...]
+    truncated: bool
+
+
+class QuerySession:
+    """A read-only snapshot of an event store."""
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn = conn
+
+    @classmethod
+    def snapshot(cls, store: EventStore) -> QuerySession:
+        conn = sqlite3.connect(":memory:")
+        conn.deserialize(store.conn.serialize())
+        for view in _VIEWS:
+            conn.execute(view)
+        conn.execute("PRAGMA query_only = ON")
+        conn.set_authorizer(_authorizer)
+        return cls(conn)
+
+    def run(self, sql: str, max_rows: int = MAX_ROWS) -> QueryResult:
+        text = sql.strip().rstrip(";").strip()
+        if not text or text.split(None, 1)[0].upper() not in ("SELECT", "WITH"):
+            raise QueryRefused("only a SELECT is accepted: this layer reads and never writes")
+        steps = 0
+
+        def watchdog() -> int:
+            nonlocal steps
+            steps += 1
+            return 1 if steps > MAX_STEPS else 0
+
+        self._conn.set_progress_handler(watchdog, 1000)
+        try:
+            cur = self._conn.execute(text)
+            rows = cur.fetchmany(max_rows + 1)
+            columns = tuple(d[0] for d in cur.description or ())
+        except sqlite3.OperationalError as exc:
+            if "interrupted" in str(exc):
+                raise QueryRefused("the query ran too long and was interrupted") from exc
+            raise QueryRefused(f"the query was refused: {exc}") from exc
+        except sqlite3.DatabaseError as exc:
+            raise QueryRefused(f"the query was refused: {exc}") from exc
+        except sqlite3.Warning as exc:
+            raise QueryRefused(f"the query was refused: {exc}") from exc
+        finally:
+            self._conn.set_progress_handler(None, 0)
+        return QueryResult(columns, tuple(tuple(r) for r in rows[:max_rows]), len(rows) > max_rows)
+
+
+@dataclass(frozen=True)
+class Example:
+    name: str
+    question: str
+    sql: str
+
+
+EXAMPLES: tuple[Example, ...] = (
+    Example(
+        "why-held",
+        "Which payments are held, and why?",
+        "SELECT order_id, code, reason FROM v_why_held ORDER BY seq",
+    ),
+    Example(
+        "decisions",
+        "What did the release engine decide for each payment, in order?",
+        "SELECT seq, order_id, disposition, code, rail FROM v_release_decisions ORDER BY seq",
+    ),
+    Example(
+        "who-verified",
+        "Who verified each beneficiary, and on which number on file?",
+        "SELECT account, name, maker, checker, callback_reference FROM v_beneficiary_events "
+        "WHERE event = 'VERIFIED' ORDER BY seq",
+    ),
+    Example(
+        "agent-proposed",
+        "Which beneficiaries did an agent propose that a human then verified?",
+        "SELECT p.account, p.maker AS proposed_by, v.checker AS verified_by "
+        "FROM v_beneficiary_events p JOIN v_beneficiary_events v "
+        "ON v.account = p.account AND v.name = p.name AND v.event = 'VERIFIED' "
+        "WHERE p.event = 'PROPOSED' AND p.maker_is_agent = 1 ORDER BY v.seq",
+    ),
+    Example(
+        "approvals",
+        "Who approved each payment, and did it use a second channel?",
+        "SELECT order_id, checker, second_channel FROM v_approvals ORDER BY seq",
+    ),
+    Example(
+        "number-changes",
+        "Who changed a call-back number on file, and why?",
+        "SELECT principal, number, change, maker, checker, reason FROM v_callback_changes "
+        "ORDER BY seq",
+    ),
+    Example(
+        "revoked",
+        "Which beneficiaries have been revoked, by whom and why?",
+        "SELECT account, name, revoked_by, reason FROM v_beneficiary_events "
+        "WHERE event = 'REVOKED' ORDER BY seq",
+    ),
+    Example(
+        "event-counts",
+        "How many events of each kind does the day hold?",
+        "SELECT kind, COUNT(*) AS events FROM v_events GROUP BY kind ORDER BY events DESC, kind",
+    ),
+)
+
+
+def example(name: str) -> Example:
+    for ex in EXAMPLES:
+        if ex.name == name:
+            return ex
+    raise QueryRefused(f"no example named {name}: try --list")
+
+
+def demo_day() -> Any:
+    """A synthetic day with a held payment, a call-back, a number change and a revocation."""
+    from permutatio.messages.lab import MessageLab, NotReleased
+
+    bw = "SIM-CLI-BRIGHTWELL"
+    lab = MessageLab.fresh(seed=13)
+    first = lab.instruct_and_reserve(bw, "12000.00", "USD")
+    lab.approve_as_client(first)
+    lab.send(first)
+    changed = lab.order_of(first)
+    new_account = lab.instruct_and_reserve(
+        bw, "12000.00", "USD", creditor=_with_account(changed.beneficiary_name, "SIM-EXT-CHANGED")
+    )
+    lab.authorize(new_account, "brightwell.treasurer")
+    with contextlib.suppress(NotReleased):
+        lab.send(new_account)
+    lab.release.propose_callback_change("ops.a", bw, "SIM-TEL-BRIGHTWELL-0009", "add", "moved")
+    lab.release.approve_callback_change("risk.b", bw, "SIM-TEL-BRIGHTWELL-0009", "add")
+    lab.verify_beneficiary(new_account, callback_reference="SIM-TEL-BRIGHTWELL-0009")
+    lab.send(new_account)
+    third = lab.instruct_and_reserve(
+        bw, "5000.00", "USD", creditor=_with_account(changed.beneficiary_name, "SIM-EXT-CHANGED")
+    )
+    lab.authorize(third, "brightwell.treasurer")
+    lab.release.revoke_beneficiary(
+        "risk.b", bw, "SIM-EXT-CHANGED", changed.beneficiary_name, "account reported compromised"
+    )
+    with contextlib.suppress(NotReleased):
+        lab.send(third)
+    return lab
+
+
+def _with_account(name: str, account: str) -> Any:
+    from permutatio.messages.lab import STREET_PARTY
+
+    return STREET_PARTY.__class__(**{**vars(STREET_PARTY), "name": name, "account": account})
+
+
+def _cell(value: Any) -> str:
+    text = "" if value is None else str(value)
+    return text if len(text) <= 80 else text[:77] + "..."
+
+
+def to_table(result: QueryResult) -> str:
+    cells = [[_cell(v) for v in row] for row in result.rows]
+    widths = [max([len(c)] + [len(r[i]) for r in cells]) for i, c in enumerate(result.columns)]
+    line = "  ".join(c.ljust(w) for c, w in zip(result.columns, widths, strict=True))
+    out = [line.rstrip(), "  ".join("." * w for w in widths)]
+    out += ["  ".join(v.ljust(w) for v, w in zip(r, widths, strict=True)).rstrip() for r in cells]
+    if result.truncated:
+        out.append(f"(only the first {len(result.rows)} rows are shown)")
+    return "\n".join(out)
+
+
+def to_csv(result: QueryResult) -> str:
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(result.columns)
+    writer.writerows(result.rows)
+    return buf.getvalue()
+
+
+def to_json(result: QueryResult) -> str:
+    return json.dumps(
+        {
+            "marker": MARKER,
+            "columns": list(result.columns),
+            "rows": [list(r) for r in result.rows],
+            "truncated": result.truncated,
+        },
+        indent=2,
+    )

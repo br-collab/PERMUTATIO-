@@ -211,6 +211,50 @@ def run_diversion() -> dict[str, object]:
     }
 
 
+def run_query(example_name: str | None, sql: str | None, fmt: str, list_only: bool) -> int:
+    """Ask the synthetic demo day a question in SQL. Read only (ORDER PERMUTATIO-29)."""
+    from permutatio.query import (
+        EXAMPLES,
+        QueryRefused,
+        QuerySession,
+        demo_day,
+        example,
+        to_csv,
+        to_json,
+        to_table,
+    )
+
+    if list_only:
+        print(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: worked examples\n")
+        for ex in EXAMPLES:
+            print(f"  {ex.name:<16} {ex.question}")
+        return 0
+    try:
+        if example_name:
+            ex = example(example_name)
+            question, text = ex.question, ex.sql
+        elif sql:
+            question, text = "", sql
+        else:
+            print("Give --example NAME, --sql QUERY or --list.")
+            return 2
+        result = QuerySession.snapshot(demo_day().store).run(text)
+    except QueryRefused as exc:
+        print(f"Refused: {exc}")
+        return 2
+    if fmt == "json":
+        print(to_json(result))
+    elif fmt == "csv":
+        print(to_csv(result), end="")
+    else:
+        print(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: a read-only question\n")
+        if question:
+            print(f"Question: {question}")
+        print(f"Query:    {text}\n")
+        print(to_table(result))
+    return 0
+
+
 def run_live(
     beneficiary: str, amount: str, out: Path | None = None, break_at: str = "beneficiary-bank"
 ) -> dict[str, object]:
@@ -1453,6 +1497,13 @@ def main(argv: list[str] | None = None) -> int:
         help="where it goes silent: after the Fed settles it, or before it reaches the Fed",
     )
     sub.add_parser("diversion", help="a supplier's bank details change and the payment is held")
+    query = sub.add_parser("query", help="ask a synthetic day a question in SQL (read only)")
+    query.add_argument("--list", action="store_true", help="list the worked examples")
+    query.add_argument("--example", default=None, help="run a worked example by name")
+    query.add_argument(
+        "--sql", default=None, help="a SELECT over the views, for example v_why_held"
+    )
+    query.add_argument("--format", choices=("table", "json", "csv"), default="table")
     route = sub.add_parser("route", help="ask the rail gate which rail carries a payment")
     route.add_argument("--currency", required=True)
     route.add_argument("--amount", required=True)
@@ -1502,6 +1553,8 @@ def main(argv: list[str] | None = None) -> int:
             args.currency, args.amount, args.value_date, args.need, args.at, args.rail, args.on_us
         )
         return 0
+    if args.command == "query":
+        return run_query(args.example, args.sql, args.format, args.list)
     if args.command == "diversion":
         return 0 if run_diversion()["healthy"] else 1
     if args.command == "live":
