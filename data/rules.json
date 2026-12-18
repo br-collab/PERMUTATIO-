@@ -78,6 +78,60 @@
       ],
       "statement": "Every check passed. The payment is released once, at the single commit point, with its approved digest and its outbound intent recorded together.",
       "charter": "B22"
+    },
+    {
+      "code": "KYAM",
+      "family": "kya",
+      "dispositions": [
+        "BLOCK"
+      ],
+      "statement": "An agent acts only within its mandate: the case must belong to the desk's scope, the task must be routed between the roles and principals of the two agents, and the task must be among the tools the sender's mandate lists. No tool listed means no action. A request outside the mandate is blocked, logged, and the sender's principal is told on a separate channel.",
+      "charter": "8.8 rule 1"
+    },
+    {
+      "code": "KYAS",
+      "family": "kya",
+      "dispositions": [
+        "HOLD"
+      ],
+      "statement": "A keyed agent proves each request and each result with its registered key, and a bearer token alone is not enough. Where a signature is required and is missing or invalid, the request or result is held.",
+      "charter": "8.8 rule 4"
+    },
+    {
+      "code": "KYAA",
+      "family": "kya",
+      "dispositions": [
+        "HOLD"
+      ],
+      "statement": "An agent that is expired, suspended or revoked does not act. The request or result is held, with a human fallback owner, and the agent is not told why.",
+      "charter": "8.8 (Revocation), 8.6"
+    },
+    {
+      "code": "KYAV",
+      "family": "kya",
+      "dispositions": [
+        "HOLD"
+      ],
+      "statement": "A result counts as checked only when the host's own check of it against its source passes. A result that fails that check is held.",
+      "charter": "8.9 item 3"
+    },
+    {
+      "code": "KYAT",
+      "family": "kya",
+      "dispositions": [
+        "HOLD"
+      ],
+      "statement": "A result is accepted only from the agent the task was assigned to, and only once. Any other result is refused and counted against the agent that sent it.",
+      "charter": "8.8 rule 5"
+    },
+    {
+      "code": "KYAP",
+      "family": "kya",
+      "dispositions": [
+        "PASS"
+      ],
+      "statement": "Both agents are active, the request is in mandate and, where an agent is keyed, signed. The request is assigned, or the result is accepted.",
+      "charter": "8.8 rules 1, 4 and 5"
     }
   ],
   "reasons": [
@@ -747,6 +801,72 @@
       "origin_file": "permutatio/signed_payment.py",
       "origin_symbol": "refusal",
       "origin": "the signed payment check (signed_payment.refusal)"
+    },
+    {
+      "id": "KYAM-01",
+      "code": "KYAM",
+      "disposition": "BLOCK",
+      "template": "the case is not in this desk's scope, or the two agents are not in that scope"
+    },
+    {
+      "id": "KYAM-02",
+      "code": "KYAM",
+      "disposition": "BLOCK",
+      "template": "the task is not routed between these two agents' roles and principals"
+    },
+    {
+      "id": "KYAM-03",
+      "code": "KYAM",
+      "disposition": "BLOCK",
+      "template": "the task is not among the tools in the sender's mandate"
+    },
+    {
+      "id": "KYAS-01",
+      "code": "KYAS",
+      "disposition": "HOLD",
+      "template": "the request is not signed by the sender's registered key where a signature is required"
+    },
+    {
+      "id": "KYAS-02",
+      "code": "KYAS",
+      "disposition": "HOLD",
+      "template": "the result is not signed by the worker's registered key where a signature is required"
+    },
+    {
+      "id": "KYAA-01",
+      "code": "KYAA",
+      "disposition": "HOLD",
+      "template": "an agent in the request is not active (expired, suspended or revoked)"
+    },
+    {
+      "id": "KYAA-02",
+      "code": "KYAA",
+      "disposition": "HOLD",
+      "template": "an agent in the result is not active (expired, suspended or revoked)"
+    },
+    {
+      "id": "KYAV-01",
+      "code": "KYAV",
+      "disposition": "HOLD",
+      "template": "the result failed the host's check against its source (8.9 item 3)"
+    },
+    {
+      "id": "KYAT-01",
+      "code": "KYAT",
+      "disposition": "HOLD",
+      "template": "the result is not from the agent the task was assigned to, or the task is unknown or already closed"
+    },
+    {
+      "id": "KYAP-01",
+      "code": "KYAP",
+      "disposition": "PASS",
+      "template": "the request is in mandate, signed where required, and both agents are active: assigned"
+    },
+    {
+      "id": "KYAP-02",
+      "code": "KYAP",
+      "disposition": "PASS",
+      "template": "the result came from the assigned agent, signed where required, and both agents are active: accepted"
     }
   ]
 }

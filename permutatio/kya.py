@@ -389,9 +389,19 @@ class Handoff:
         """Requests made, completions accepted and refusals, for one authenticated agent."""
         return dict(self._counts.get(instance, {"requests": 0, "completions": 0, "refusals": 0}))
 
-    def _refused(self, instance: str, now: datetime) -> None:
+    def _refused(self, instance: str, now: datetime, reason_id: str) -> None:
+        """Count and record a refusal. The reason (ORDER 40) goes to the record for people, and
+        never back to the agent, which is told only HOLD (charter 8.9)."""
         self._counts[instance]["refusals"] += 1
-        self._emit("KYA_REFUSAL", {"instance": instance, "at": now.isoformat()})
+        self._emit(
+            "KYA_REFUSAL",
+            {
+                "instance": instance,
+                "at": now.isoformat(),
+                "rule_code": reason_id[:4],
+                "reason_id": reason_id,
+            },
+        )
         if self.alert_after is None or self.alert_window is None:
             return
         recent = [t for t in self._refusal_times[instance] if now - t < self.alert_window]
@@ -434,6 +444,8 @@ class Handoff:
         outcome: str,
         result: str | None = None,
         checked: bool | None = None,
+        *,
+        reason_id: str,
     ) -> None:
         def identity_view(identity: Identity, status: str) -> dict[str, object]:
             return {
@@ -456,6 +468,8 @@ class Handoff:
             "stage": stage,
             "outcome": outcome,
             "disposition": DISPOSITION[outcome],
+            "rule_code": reason_id[:4],
+            "reason_id": reason_id,
             "sender": identity_view(item.sender, states[0]),
             "recipient": identity_view(item.recipient, states[1]),
             "submitted_result": result,
@@ -487,13 +501,12 @@ class Handoff:
         item = Assignment(case.reference, case.evidence.value, task, sender, recipient)
         now = self.clock()
         states = tuple(self.registry.status(i, now) for i in (sender, recipient))
-        in_mandate = (
-            case.scope == self.scope
-            and sender.scope == recipient.scope == case.scope
-            and routes.get(task)
-            == ((sender.role, sender.principal), (recipient.role, recipient.principal))
-            and task in self.registry.mandate_of(sender.instance).tools
+        scope_ok = case.scope == self.scope and sender.scope == recipient.scope == case.scope
+        route_ok = routes.get(task) == (
+            (sender.role, sender.principal),
+            (recipient.role, recipient.principal),
         )
+        tool_ok = task in self.registry.mandate_of(sender.instance).tools
         signature_needed = self.signed_only or self.registry.is_keyed(sender.instance)
         signature_ok = not signature_needed or self.registry.signature_ok(
             sender.instance,
@@ -502,21 +515,25 @@ class Handoff:
             ),
             signature,
         )
-        if not in_mandate:
-            outcome = "blocked"
+        if not scope_ok:
+            outcome, reason_id = "blocked", "KYAM-01"
+        elif not route_ok:
+            outcome, reason_id = "blocked", "KYAM-02"
+        elif not tool_ok:
+            outcome, reason_id = "blocked", "KYAM-03"
         elif not signature_ok:
-            outcome = "held"
-        elif states == ("active", "active"):
-            outcome = "assigned"
+            outcome, reason_id = "held", "KYAS-01"
+        elif states != ("active", "active"):
+            outcome, reason_id = "held", "KYAA-01"
         else:
-            outcome = "held"
+            outcome, reason_id = "assigned", "KYAP-01"
         task_id = token_urlsafe(16)
-        self._record(task_id, item, now, "dispatch", states, outcome)
+        self._record(task_id, item, now, "dispatch", states, outcome, reason_id=reason_id)
         self._counts[sender.instance]["requests"] += 1
         if outcome == "blocked":
             self._notify(item, now)
         if outcome != "assigned":
-            self._refused(sender.instance, now)
+            self._refused(sender.instance, now, reason_id)
             raise Refused()
         self._tasks[task_id] = item
         return task_id
@@ -536,7 +553,7 @@ class Handoff:
         worker = self.registry.authenticate(worker_key)
         item = self._tasks.get(task_id)
         if item is None or task_id in self._closed or worker != item.recipient:
-            self._refused(worker.instance, self.clock())
+            self._refused(worker.instance, self.clock(), "KYAT-01")
             raise Refused()
         now = self.clock()
         states = tuple(self.registry.status(i, now) for i in (item.sender, worker))
@@ -549,13 +566,21 @@ class Handoff:
                 signature,
             )
         ):
-            self._record(task_id, item, now, "completion", states, "held", result, False)
-            self._refused(worker.instance, now)
+            self._record(
+                task_id, item, now, "completion", states, "held", result, False,
+                reason_id="KYAS-02",
+            )  # fmt: skip
+            self._refused(worker.instance, now, "KYAS-02")
             raise Refused()
-        accepted = states == ("active", "active")
+        active = states == ("active", "active")
         checked = source_check is not None and source_check(result)
-        if accepted and source_check is not None and not checked:
-            accepted = False
+        accepted = active and not (source_check is not None and not checked)
+        if not active:
+            reason_id = "KYAA-02"
+        elif not accepted:
+            reason_id = "KYAV-01"
+        else:
+            reason_id = "KYAP-02"
         self._record(
             task_id,
             item,
@@ -565,10 +590,11 @@ class Handoff:
             "accepted" if accepted else "held",
             result,
             checked,
+            reason_id=reason_id,
         )
         self._closed.add(task_id)
         if not accepted:
-            self._refused(worker.instance, now)
+            self._refused(worker.instance, now, reason_id)
             raise Refused()
         self._counts[worker.instance]["completions"] += 1
         if not checked:

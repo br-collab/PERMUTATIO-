@@ -184,6 +184,8 @@ class Rule:
     dispositions: tuple[str, ...]
     statement: str
     charter: str
+    family: str = "release"
+    """"release" for the release engine's codes, "kya" for the control plane's (ORDER 40)."""
 
 
 @dataclass(frozen=True)
@@ -241,7 +243,13 @@ class RuleRegister:
     def load(cls, data_dir: Path = DEFAULT_DATA_DIR) -> RuleRegister:
         doc: dict[str, Any] = json.loads((data_dir / "rules.json").read_text(encoding="utf-8"))
         rules = {
-            r["code"]: Rule(r["code"], tuple(r["dispositions"]), r["statement"], r["charter"])
+            r["code"]: Rule(
+                r["code"],
+                tuple(r["dispositions"]),
+                r["statement"],
+                r["charter"],
+                r.get("family", "release"),
+            )
             for r in doc["rules"]
         }
         if len(rules) != len(doc["rules"]):
