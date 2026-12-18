@@ -60,10 +60,10 @@ def test_an_approval_needs_a_proposal_and_it_is_used_once() -> None:
 def test_a_person_must_be_entitled_for_the_client() -> None:
     lab = MessageLab.fresh()
     with pytest.raises(AuthorityError, match="entitled"):
-        lab.release.propose_callback_change("ana.r", BW, NEW, "add", "not my client")
+        lab.release.propose_callback_change("bank.coverage", BW, NEW, "add", "not my client")
     _proposed(lab)
     with pytest.raises(AuthorityError, match="entitled"):
-        lab.release.approve_callback_change("ana.r", BW, NEW, "add")
+        lab.release.approve_callback_change("bank.coverage", BW, NEW, "add")
 
 
 def test_a_reason_and_a_real_number_are_required() -> None:

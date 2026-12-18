@@ -85,6 +85,8 @@ agent action: it is the engine executing a person's approval or standing instruc
 
 BENEFICIARY_PROPOSED = "BENEFICIARY_PROPOSED"
 BENEFICIARY_VERIFIED = "BENEFICIARY_VERIFIED"
+BANK_ORG = "Talvane Bank"
+"""The organisation whose staff make the call-back (data/people.json, field org)."""
 CALLBACK_PROPOSED = "CALLBACK_NUMBER_PROPOSED"
 CALLBACK_CHANGED = "CALLBACK_NUMBER_CHANGED"
 
@@ -148,6 +150,10 @@ class Directory:
     def entitled(self, person: str, principal: str) -> bool:
         allowed = self.approve_for.get(person, frozenset())
         return "*" in allowed or principal in allowed
+
+    def is_bank_staff(self, person: str) -> bool:
+        """The call-back is made by the bank, independent of the client being verified."""
+        return self.names.get(person, {}).get("org") == BANK_ORG
 
     def is_agent(self, actor: str) -> bool:
         return actor in self.agents
@@ -486,8 +492,11 @@ class ReleaseEngine:
     def verify_beneficiary(
         self, actor: str, principal: str, account: str, name: str, callback_reference: str
     ) -> None:
-        """A different human, entitled for the principal, records the call-back they made."""
+        """A different human, entitled for the principal and on the bank's staff (the
+        call-back is the bank's, not the client's), records the call-back they made."""
         who = self.directory.require(actor, "approve")
+        if not self.directory.is_bank_staff(who):
+            raise AuthorityError(f"{who} is not bank staff: the call-back is made by the bank")
         if not self.directory.entitled(who, principal):
             raise AuthorityError(f"{who} is not entitled to verify beneficiaries for {principal}")
         if not callback_reference.strip():
@@ -548,8 +557,10 @@ class ReleaseEngine:
     def propose_callback_change(
         self, actor: str, principal: str, number: str, change: str, reason: str
     ) -> None:
-        """A human proposes adding or removing a number on file. It changes nothing yet."""
+        """A bank human proposes adding or removing a number on file. It changes nothing yet."""
         who = self.directory.require(actor, "approve")
+        if not self.directory.is_bank_staff(who):
+            raise AuthorityError(f"{who} is not bank staff: the bank keeps the numbers on file")
         if not self.directory.entitled(who, principal):
             raise AuthorityError(f"{who} is not entitled to change numbers for {principal}")
         number = number.strip()
@@ -570,8 +581,10 @@ class ReleaseEngine:
         )  # fmt: skip
 
     def approve_callback_change(self, actor: str, principal: str, number: str, change: str) -> None:
-        """A different human, entitled for the client, approves it. Never an agent."""
+        """A different bank human, entitled for the client, approves it. Never an agent."""
         who = self.directory.require(actor, "approve")
+        if not self.directory.is_bank_staff(who):
+            raise AuthorityError(f"{who} is not bank staff: the bank keeps the numbers on file")
         if not self.directory.entitled(who, principal):
             raise AuthorityError(f"{who} is not entitled to change numbers for {principal}")
         open_ = self._open_callback_proposals(principal, number.strip(), change)

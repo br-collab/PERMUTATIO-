@@ -4,6 +4,7 @@ One folder per build order, so every test traces back to the order that required
 
 | Folder | Order | What it proves | State |
 |---|---|---|---|
+| `order_27/` | PERMUTATIO-27, bank-side call-back | A client's treasurer cannot verify a beneficiary or change a number; two bank people can; the client still approves the payment | Passing |
 | `order_26/` | PERMUTATIO-26, defaults on | The default engine holds an unverified beneficiary and loads the register (covered in `order_21`) | Passing |
 | `order_25/` | PERMUTATIO-25, changes to the numbers on file | Two different humans, never an agent; a proposal is used once; the last number stays; replay keeps the register | Passing |
 | `order_24/` | PERMUTATIO-24, call-back numbers on file | A number from the email or another client is refused; the register covers every client; the lab uses a number on file | Passing |
