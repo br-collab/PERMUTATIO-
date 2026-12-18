@@ -83,6 +83,9 @@ ACTION_TIER: dict[str, Tier] = {
 """The tier each action needs. A4 is human only. Release by the engine itself is not an
 agent action: it is the engine executing a person's approval or standing instruction."""
 
+PROPOSED = "BENEFICIARY_PROPOSED"
+VERIFIED = "BENEFICIARY_VERIFIED"
+
 GENERIC_REFUSAL = "MS03"
 """Generic ISO 20022 status reason (reason not specified, agent generated) for policy
 refusals sent to external systems (B9). To verify against the current external code list."""
@@ -323,6 +326,9 @@ class ReleaseEngine:
     directory: Directory
     register: RailRegister = field(default_factory=RailRegister.load)
     clock: Clock = field(default_factory=Clock)
+    require_verified_beneficiary: bool = False
+    """Charter 8.7: hold a payment to a new beneficiary, or to changed bank details, until a
+    different human has verified it after a call-back. Off by default: see ORDER PERMUTATIO-21."""
 
     # -- reads from the store (one truth) --
     def _latest(self, kind: str, key: str, value: str) -> dict[str, Any] | None:
@@ -426,6 +432,57 @@ class ReleaseEngine:
             s["currency"], tuple(s["beneficiaries"]), Decimal(s["max_amount"]), s["status"],
         )  # fmt: skip
         return si, list(s["signers"])
+
+    # -- beneficiaries: a new one, or changed bank details (charter 8.7, 8.8 rule 3) --
+    def propose_beneficiary(self, actor: str, principal: str, account: str, name: str) -> None:
+        """A client, a person or an agent proposes a beneficiary. It is not usable until a
+        different human verifies it after a call-back on a number already on file."""
+        who = self.directory.require(actor, "stage")
+        if not all(v.strip() for v in (principal, account, name)):
+            raise PermutatioError("a beneficiary needs a principal, an account and a name")
+        self.store.append(
+            f"beneficiary-proposed:{principal}:{account}:{len(self.store.events(PROPOSED))}",
+            PROPOSED,
+            {"principal": principal, "account": account, "name": name, "maker": who,
+             "maker_is_agent": self.directory.is_agent(actor)},
+        )  # fmt: skip
+
+    def verify_beneficiary(
+        self, actor: str, principal: str, account: str, name: str, callback_reference: str
+    ) -> None:
+        """A different human, entitled for the principal, records the call-back they made."""
+        who = self.directory.require(actor, "approve")
+        if not self.directory.entitled(who, principal):
+            raise AuthorityError(f"{who} is not entitled to verify beneficiaries for {principal}")
+        if not callback_reference.strip():
+            raise AuthorityError("a call-back reference to a number already on file is required")
+        proposals = [
+            e.payload for e in self.store.events(PROPOSED)
+            if (e.payload["principal"], e.payload["account"], e.payload["name"])
+            == (principal, account, name)
+        ]  # fmt: skip
+        if not proposals:
+            raise AuthorityError("this beneficiary was never proposed")
+        proposal = proposals[-1]
+        if proposal["maker"] == who:
+            raise AuthorityError("the verifier must be a different person from the proposer (8.7)")
+        self.store.append(
+            f"beneficiary-verified:{principal}:{account}:{len(self.store.events(VERIFIED))}",
+            VERIFIED,
+            {"principal": principal, "account": account, "name": name,
+             "maker": proposal["maker"], "maker_is_agent": proposal["maker_is_agent"],
+             "checker": who, "callback_reference": callback_reference.strip()},
+        )  # fmt: skip
+
+    def beneficiaries(self, principal: str) -> list[dict[str, Any]]:
+        return [
+            e.payload for e in self.store.events(VERIFIED) if e.payload["principal"] == principal
+        ]
+
+    def beneficiary_verified(self, principal: str, account: str, name: str) -> bool:
+        return any(
+            (e["account"], e["name"]) == (account, name) for e in self.beneficiaries(principal)
+        )
 
     def halt(self, actor: str, on: bool) -> None:
         who = self.directory.require(actor, "halt" if on else "resume")
@@ -579,6 +636,14 @@ class ReleaseEngine:
                 order, digest, mandate, checkers, standing_version, position, now, checks, done
             )
 
+        if self.require_verified_beneficiary and not self.beneficiary_verified(
+            order.principal, order.beneficiary_account, order.beneficiary_name
+        ):
+            return done(
+                Disposition.HOLD, "BENE",
+                "a new beneficiary, or changed bank details: a different human must verify it "
+                "after a call-back on a number already on file (8.7, 8.8 rule 3)",
+            )  # fmt: skip
         approvals = [
             e.payload for e in self.store.events("APPROVAL") if e.payload["order_id"] == order_id
         ]
