@@ -404,7 +404,11 @@ def fund_check(
 
 def dealing_settlement(fund: Fund, clock: Clock, now: datetime) -> tuple[date | None, str]:
     """The date a subscription or redemption placed now settles, from the dealing schedule."""
-    window = clock.windows[fund.dealing_window]
+    window = clock.windows.get(fund.dealing_window)
+    if window is None:
+        return None, "unknown dealing window"
+    if fund.settlement_days < 0 or (fund.settlement_days > 0 and not window.calendars):
+        return None, "settlement lag cannot be applied to the dealing calendar"
     today = now.astimezone(_tz(window.tz)).date()
     if fund.settlement_hours == "CONTINUOUS":
         if fund.settlement_days != 0:
