@@ -23,7 +23,7 @@ These are tier 2 terms (ORDER 16): defined by this repository, not by an outside
 
 ## 3. Tests
 
-`tests/order_31/test_rule_register.py` (13 tests), written first. They cover the file's source and dashes, the two-way drift scan, the dispositions, the lookup and an unknown code, a rule quoted exactly and kept, a paraphrase removed, an unknown rule code removed, a rule cited against a decision where it did not apply, the join in the query layer, and every decision on the demo day having a rule.
+`tests/order_31/test_rule_register.py` (12 tests), written first. They cover the file's source and dashes, the two-way drift scan, the dispositions, the lookup and an unknown code, a rule quoted exactly and kept, a paraphrase removed, an unknown rule code removed, a rule cited against a decision where it did not apply, the join in the query layer, and every decision on the demo day having a rule.
 
 ## 4. Still open
 
