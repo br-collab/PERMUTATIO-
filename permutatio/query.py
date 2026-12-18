@@ -58,6 +58,12 @@ _VIEWS = (
     """CREATE VIEW v_decisions_with_rules AS
        SELECT d.seq, d.order_id, d.disposition, d.code, r.statement, r.charter
        FROM v_release_decisions d JOIN rules r ON r.code = d.code""",
+    """CREATE VIEW v_decisions_with_reasons AS
+       SELECT d.seq, d.order_id, d.disposition, d.code, x.reason_id, d.reason,
+              r.template, r.expression
+       FROM v_release_decisions d
+       JOIN decision_reasons x ON x.seq = d.seq
+       LEFT JOIN reasons r ON r.id = x.reason_id""",
     """CREATE VIEW v_approvals AS
        SELECT seq,
               json_extract(payload, '$.order_id') AS order_id,
@@ -145,6 +151,26 @@ class QuerySession:
                 for r in RuleRegister.load().rules.values()
             ],
         )
+        conn.execute(
+            "CREATE TABLE reasons (id TEXT PRIMARY KEY, code TEXT, disposition TEXT, "
+            "template TEXT, expression TEXT, origin TEXT)"
+        )
+        register = RuleRegister.load()
+        conn.executemany(
+            "INSERT INTO reasons VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (r.id, r.code, r.disposition, r.template, r.expression, r.origin)
+                for r in register.reasons.values()
+            ],
+        )
+        conn.execute("CREATE TABLE decision_reasons (seq INTEGER PRIMARY KEY, reason_id TEXT)")
+        conn.executemany(
+            "INSERT INTO decision_reasons VALUES (?, ?)",
+            [
+                (e.seq, register.reason_id(e.payload["code"], e.payload["reason"]))
+                for e in store.events("RELEASE_DECISION")
+            ],
+        )
         for view in _VIEWS:
             conn.execute(view)
         conn.execute("PRAGMA query_only = ON")
@@ -197,6 +223,12 @@ EXAMPLES: tuple[Example, ...] = (
         "decision-rules",
         "Which rule produced each decision, in the rule's own words?",
         "SELECT order_id, disposition, code, statement, charter FROM v_decisions_with_rules "
+        "ORDER BY seq",
+    ),
+    Example(
+        "decision-reasons",
+        "Which registered reason produced each decision, and what did it say?",
+        "SELECT order_id, disposition, reason_id, reason FROM v_decisions_with_reasons "
         "ORDER BY seq",
     ),
     Example(

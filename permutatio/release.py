@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
@@ -186,15 +187,44 @@ class Rule:
 
 
 @dataclass(frozen=True)
+class Reason:
+    """One reason the engine gives under a code (ORDER 34).
+
+    Either fixed text, with ``{}`` where a value is filled in, or an expression the engine
+    computes elsewhere (then ``origin`` names where). A computed reason matches any text, so it
+    is used only when no fixed text under the same code matches.
+    """
+
+    id: str
+    code: str
+    disposition: str | None = None
+    template: str | None = None
+    expression: str | None = None
+    origin: str | None = None
+
+    @property
+    def is_computed(self) -> bool:
+        return self.template is None
+
+    def matches(self, text: str) -> bool:
+        if self.template is None:
+            return True
+        pattern = re.escape(self.template).replace(re.escape("{}"), ".+?")
+        return re.fullmatch(pattern, text, flags=re.DOTALL) is not None
+
+
+@dataclass(frozen=True)
 class RuleRegister:
     """The release engine's decision codes, each with the rule in its own words (ORDER 31).
 
     The register is data (data/rules.json). A drift test ties it to the code in both
-    directions, so a code cannot be added or dropped without the register changing.
+    directions, so a code cannot be added or dropped without the register changing. The
+    reasons under each code are registered too (ORDER 34).
     """
 
     rules: dict[str, Rule]
     version: str = "inline"
+    reasons: dict[str, Reason] = field(default_factory=dict)
 
     @classmethod
     def load(cls, data_dir: Path = DEFAULT_DATA_DIR) -> RuleRegister:
@@ -205,7 +235,34 @@ class RuleRegister:
         }
         if len(rules) != len(doc["rules"]):
             raise PermutatioError("a rule code is listed twice in rules.json")
-        return cls(rules=rules, version=doc["version"])
+        reasons = {
+            r["id"]: Reason(
+                r["id"], r["code"], r.get("disposition"), r.get("template"),
+                r.get("expression"), r.get("origin"),
+            )
+            for r in doc.get("reasons", [])
+        }  # fmt: skip
+        if len(reasons) != len(doc.get("reasons", [])):
+            raise PermutatioError("a reason id is listed twice in rules.json")
+        for reason in reasons.values():
+            if reason.code not in rules:
+                raise PermutatioError(f"reason {reason.id} names an unknown code {reason.code}")
+        return cls(rules=rules, version=doc["version"], reasons=reasons)
+
+    def reason_id(self, code: str, text: str) -> str | None:
+        """The registered reason that produced this text under this code, or None.
+
+        A fixed text that matches exactly one entry wins. Otherwise a single computed entry for
+        the code is used. Two fixed matches, or none, resolve to nothing: it fails closed.
+        """
+        mine = [r for r in self.reasons.values() if r.code == code]
+        fixed = [r for r in mine if not r.is_computed and r.matches(text)]
+        if len(fixed) == 1:
+            return fixed[0].id
+        if fixed:
+            return None
+        computed = [r for r in mine if r.is_computed]
+        return computed[0].id if len(computed) == 1 else None
 
     def statement(self, code: str) -> str:
         if code not in self.rules:
