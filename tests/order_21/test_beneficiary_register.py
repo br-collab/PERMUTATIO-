@@ -37,7 +37,7 @@ ORDER = Order(
 )
 MANDATE = Mandate("SIM-MND-BW", 1, BW, D("1000000"), D("600000"), D("500000"))
 PROV = Provenance("agent.intake", "intake-rules-1.0", "sha256:inputs", "POL-8.2-INTAKE")
-ON_FILE = "SIM-CALLBACK-ON-FILE-0007"
+ON_FILE = "SIM-TEL-BRIGHTWELL-0001"
 
 
 def engine() -> ReleaseEngine:
@@ -66,19 +66,14 @@ def go(e: ReleaseEngine, order_id: str = ORDER.order_id):  # type: ignore[no-unt
     return e.release("release-engine", order_id, "SIM-MND-BW", RICH, NOW)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Charter 8.7 makes beneficiary verification the main defence against payment "
-    "diversion, but the engine setting is off by default: about eighty existing tests, "
-    "including fuzzed beneficiary names, and the message lab pay new beneficiaries with no "
-    "call-back. Turning it on is the next increment (ORDER PERMUTATIO-21, section 3).",
-)
 def test_the_control_is_on_by_default() -> None:
-    assert ReleaseEngine(EventStore(), Directory.load()).require_verified_beneficiary is True
+    e = ReleaseEngine(EventStore(), Directory.load())
+    assert e.require_verified_beneficiary is True
+    assert e.callback_numbers is not None
 
 
 def test_with_the_setting_off_nothing_changes() -> None:
-    e = ReleaseEngine(EventStore(), Directory.load())
+    e = ReleaseEngine(EventStore(), Directory.load(), require_verified_beneficiary=False)
     e.set_mandate("head.c", MANDATE)
     ready(e)
     assert go(e).disposition is Disposition.PASS

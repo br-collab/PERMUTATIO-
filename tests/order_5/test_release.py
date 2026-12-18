@@ -58,7 +58,20 @@ def ready(e: ReleaseEngine, order: Order = ORDER, checker: str = "risk.b") -> st
     e.approve(checker, order.order_id, digest)
     for party in order.parties:
         e.screen("screening-service", order.order_id, digest, party, "CLEAR")
+    call_back(e, order)
     return digest
+
+
+def call_back(e: ReleaseEngine, order: Order = ORDER) -> None:
+    """Charter 8.7: the beneficiary is verified after a call-back on a number on file."""
+    e.propose_beneficiary(
+        "agent.intake", order.principal, order.beneficiary_account, order.beneficiary_name
+    )
+    assert e.callback_numbers is not None
+    e.verify_beneficiary(
+        "ops.a", order.principal, order.beneficiary_account, order.beneficiary_name,
+        e.callback_numbers.first(order.principal),
+    )  # fmt: skip
 
 
 def go(e: ReleaseEngine, order_id: str = "SIM-ORD-1", actor: str = "release-engine"):  # type: ignore[no-untyped-def]
@@ -93,6 +106,7 @@ def test_l2_an_approval_does_not_carry_over_to_a_changed_beneficiary() -> None:
 # L3 people, not accounts (B7, Annex C test 6) ----------------------------------------------------
 def test_l3_maker_and_checker_who_are_one_person_are_refused() -> None:
     e = engine()
+    call_back(e)
     digest = e.stage("ops.a", ORDER, None)  # Alice stages from her desk login
     e.approve("alice.mobile", ORDER.order_id, digest)  # and approves from her phone
     for party in ORDER.parties:
@@ -165,6 +179,7 @@ def test_l5_above_the_checker_threshold_a_second_channel_is_required() -> None:
 # L6 screening proves coverage (B3, Annex C tests 11, 12, 13) -----------------------------------
 def test_l6_a_missing_party_is_not_clear() -> None:
     e = engine()
+    call_back(e)
     digest = e.stage("agent.intake", ORDER, PROV)
     e.approve("risk.b", ORDER.order_id, digest)
     e.screen("screening-service", ORDER.order_id, digest, "SIM-CLI-BRIGHTWELL", "CLEAR")
@@ -279,6 +294,7 @@ def test_l11_a_release_happens_only_when_every_gate_passes(
     revoke: bool, halted: bool, agent_actor: bool,
 ) -> None:  # fmt: skip
     e = engine()
+    call_back(e)
     digest = e.stage("ops.a", ORDER, None)
     if approve:
         e.approve("alice.mobile" if same_person else "risk.b", ORDER.order_id, digest)

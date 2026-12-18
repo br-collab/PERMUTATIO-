@@ -515,6 +515,17 @@ def run_release() -> dict[str, object]:
         e.approve("agent.intake", order.order_id, digest)
     except AuthorityError as exc:
         say(f"2. The agent tries to approve its own payment: refused ({exc}).")
+    e.propose_beneficiary(
+        "agent.intake", order.principal, order.beneficiary_account, order.beneficiary_name
+    )
+    assert e.callback_numbers is not None
+    e.verify_beneficiary(
+        "risk.b", order.principal, order.beneficiary_account, order.beneficiary_name,
+        e.callback_numbers.first(order.principal),
+    )  # fmt: skip
+    say(
+        "   Bob calls Brightwell back on a number on file: Hartley is a verified beneficiary (8.7)."
+    )
     e.approve("alice.mobile", order.order_id, digest)
     say(f"3. Alice, who did not enter it, approves. Screening has not run yet. Release: {rel()}")
     e2 = e.stage("ops.a", replace(order, order_id="SIM-ORD-ALICE"), None)
