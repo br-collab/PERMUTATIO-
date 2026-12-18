@@ -45,6 +45,8 @@ def investigate(case: Case) -> str:
     }[case.evidence]
 
 
+REFERRAL = "refer unresolved payment for investigation"
+
 MANDATES = {
     "client treasury": AgentMandate(frozenset({"observe"}), "A1"),
     "reconciliation": AgentMandate(frozenset({"investigate"}), "A1"),
@@ -105,15 +107,25 @@ class Desk:
                 case, workers["client treasury"], workers["reconciliation"], "observe"
             )
             record("orchestrator", "assign observation to reconciliation")
-            referral = "refer unresolved payment for investigation"
-            self.control.complete(observation, workers["reconciliation"], referral)
+            referral = REFERRAL
+            self.control.complete(
+                observation,
+                workers["reconciliation"],
+                referral,
+                source_check=lambda text: text == REFERRAL,
+            )
             record("reconciliation", referral)
             investigation = self.control.assign(
                 case, workers["reconciliation"], workers["investigations"], "investigate"
             )
             record("orchestrator", "assign evidence review to investigations")
             recommendation = investigate(case)
-            self.control.complete(investigation, workers["investigations"], recommendation)
+            self.control.complete(
+                investigation,
+                workers["investigations"],
+                recommendation,
+                source_check=lambda text: text == investigate(case),
+            )
             record("investigations", recommendation)
         except Refused:
             record("orchestrator", "hold case for human review")
@@ -147,7 +159,12 @@ def main() -> None:
         worker = desk.registry.authenticate(desk.workers["investigations"])
         desk.registry.disable(worker.instance, by=worker.owner)
         with contextlib.suppress(Refused):
-            desk.control.complete(task, desk.workers["investigations"], investigate(case))
+            desk.control.complete(
+                task,
+                desk.workers["investigations"],
+                investigate(case),
+                source_check=lambda text: text == investigate(case),
+            )
         print_records(desk.control.audit)
 
 
