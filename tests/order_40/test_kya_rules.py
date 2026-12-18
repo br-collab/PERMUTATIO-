@@ -337,3 +337,25 @@ def test_the_graph_links_each_kya_reason_to_its_rule() -> None:
         max_rows=100,
     )
     assert {r[0] for r in res.rows} == {r["id"] for r in KYA_REASONS}
+
+
+# ---- the rule statements are the charter's own words -------------------------------------------
+
+CHARTER = (
+    Path(__file__).resolve().parents[2] / "docs" / "governance" / "PERMUTATIO-POL-001-v0_12.md"
+)
+
+
+def _flat(text: str) -> str:
+    return re.sub(r"\s+", " ", text.replace("**", "")).strip()
+
+
+def test_each_kya_statement_is_the_charters_own_sentence_or_says_it_is_not() -> None:
+    charter = _flat(CHARTER.read_text(encoding="utf-8"))
+    quoted = 0
+    for r in KYA_RULES:
+        if r["code"] == "KYAP":
+            continue  # the charter states the refusals, not the pass; written from kya.py
+        assert _flat(r["statement"]) in charter, f"{r['code']} is not the charter's wording"
+        quoted += 1
+    assert quoted == len(KYA_RULES) - 1

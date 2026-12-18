@@ -23,11 +23,22 @@ A release decision says why it was made: a rule code (ORDER 31) and a registered
 
 ## 3. Where the rule text comes from
 
-**The charter text itself is not in this repository.** Only its section numbers are, in `kya.py` and ORDERS 17 to 20. So the six statements are written from what the code does and what those orders say it does, as ORDER 31 did for the release rules. Each cites its charter section. They are not the charter's own words. Please check them against POL-001 v0.12 in your red-team review. Confidence: moderate on the wording, high that each states what the code does.
+**Correction (18 Dec 2026, same day).** This section first said the charter text was not in the repository, and the six statements were written from the code. That was wrong. The charter is `docs/governance/PERMUTATIO-POL-001-v0_12.md`, and an early search of mine was cut short and missed it. The statements were corrected the same day to the charter's own sentences:
+
+| Rule | Charter source | Statement |
+|---|---|---|
+| KYAM | 8.8 rule 1 | The charter's sentences, word for word |
+| KYAS | 8.8 rule 4 | The charter's sentences, word for word |
+| KYAA | 8.8 introduction, with the Mandate (expiry) and Revocation rows | The charter's sentence, word for word |
+| KYAV | 8.9 item 3 | The charter's sentence, word for word |
+| KYAT | 8.8 rule 5 | The charter's sentences, word for word |
+| KYAP | 8.8 rules 1, 4 and 5 (the rules it passes) | The charter states the refusals, not the pass, so this sentence is written from `kya.py` |
+
+A test now requires each statement (except KYAP) to appear in the charter text, whitespace aside, so a statement cannot drift from the charter. The eleven reasons describe what the code does and are written from `kya.py`. Where the code goes beyond the charter (a *suspended* agent, which the charter does not name, and the signature check applied to keyed internal agents, which ORDER 18 added), the reason says what the code does and the rule quotes the nearest charter sentence. Confidence: high that the quotes are exact (checked by the test), moderate that each is the right charter sentence for its rule.
 
 ## 4. Tests
 
-`tests/order_40/` (28 cases). Every KYA reason id appearing in `kya.py` is registered, and every registered one appears in `kya.py` (parsed, both ways). Each decision path is driven and its recorded reason checked: assigned, three mandate blocks, an unsigned request, a suspended agent, an accepted result, a failed source check, a suspended worker at completion (status wins over the source check), an unsigned result, a wrong agent and a closed task. The seal still verifies. The agent still gets "HOLD". No key or token reaches an event. The views, the defect finder, the graph.
+`tests/order_40/` (29 cases). Every KYA reason id appearing in `kya.py` is registered, and every registered one appears in `kya.py` (parsed, both ways). Each decision path is driven and its recorded reason checked: assigned, three mandate blocks, an unsigned request, a suspended agent, an accepted result, a failed source check, a suspended worker at completion (status wins over the source check), an unsigned result, a wrong agent and a closed task. The seal still verifies. The agent still gets "HOLD". No key or token reaches an event. The views, the defect finder, the graph.
 
 Two older tests that tied the whole register to `release.py` were scoped to the release family. The KYA family is tied to `kya.py` by the new test.
 
