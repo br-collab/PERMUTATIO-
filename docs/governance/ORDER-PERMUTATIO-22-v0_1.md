@@ -42,3 +42,7 @@ No fixture lists a payee as already known. Every payment still passes through th
 ## 5. Tests
 
 `tests/order_22/test_lab_beneficiary.py`: the lab setting, a new supplier held until the call-back and then sent, a second payment needing no new call-back, the same name on a different account held, the record naming agent proposer and human verifier, and an agent refused as the call-back maker. Three of the six fail with the lab setting off. The existing suite passes with the step added where payments were made.
+
+## Finding caught by continuous integration
+
+The replay of a recorded day (`replay_from_message_log`) copies people's recorded facts into a twin lab. It did not copy the two beneficiary event kinds, so a replayed day forgot the call-back and held with BENE. The pull request's continuous integration caught it on `tests/test_signed_payment.py`, which needs `ssh-keygen` and cannot run in the build sandbox. Fixed by copying both kinds, with a regression test in `tests/order_22`.

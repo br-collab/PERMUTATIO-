@@ -83,8 +83,8 @@ ACTION_TIER: dict[str, Tier] = {
 """The tier each action needs. A4 is human only. Release by the engine itself is not an
 agent action: it is the engine executing a person's approval or standing instruction."""
 
-PROPOSED = "BENEFICIARY_PROPOSED"
-VERIFIED = "BENEFICIARY_VERIFIED"
+BENEFICIARY_PROPOSED = "BENEFICIARY_PROPOSED"
+BENEFICIARY_VERIFIED = "BENEFICIARY_VERIFIED"
 
 GENERIC_REFUSAL = "MS03"
 """Generic ISO 20022 status reason (reason not specified, agent generated) for policy
@@ -441,8 +441,8 @@ class ReleaseEngine:
         if not all(v.strip() for v in (principal, account, name)):
             raise PermutatioError("a beneficiary needs a principal, an account and a name")
         self.store.append(
-            f"beneficiary-proposed:{principal}:{account}:{len(self.store.events(PROPOSED))}",
-            PROPOSED,
+            f"beneficiary-proposed:{principal}:{account}:{len(self.store.events(BENEFICIARY_PROPOSED))}",
+            BENEFICIARY_PROPOSED,
             {"principal": principal, "account": account, "name": name, "maker": who,
              "maker_is_agent": self.directory.is_agent(actor)},
         )  # fmt: skip
@@ -457,7 +457,7 @@ class ReleaseEngine:
         if not callback_reference.strip():
             raise AuthorityError("a call-back reference to a number already on file is required")
         proposals = [
-            e.payload for e in self.store.events(PROPOSED)
+            e.payload for e in self.store.events(BENEFICIARY_PROPOSED)
             if (e.payload["principal"], e.payload["account"], e.payload["name"])
             == (principal, account, name)
         ]  # fmt: skip
@@ -467,8 +467,8 @@ class ReleaseEngine:
         if proposal["maker"] == who:
             raise AuthorityError("the verifier must be a different person from the proposer (8.7)")
         self.store.append(
-            f"beneficiary-verified:{principal}:{account}:{len(self.store.events(VERIFIED))}",
-            VERIFIED,
+            f"beneficiary-verified:{principal}:{account}:{len(self.store.events(BENEFICIARY_VERIFIED))}",
+            BENEFICIARY_VERIFIED,
             {"principal": principal, "account": account, "name": name,
              "maker": proposal["maker"], "maker_is_agent": proposal["maker_is_agent"],
              "checker": who, "callback_reference": callback_reference.strip()},
@@ -476,7 +476,9 @@ class ReleaseEngine:
 
     def beneficiaries(self, principal: str) -> list[dict[str, Any]]:
         return [
-            e.payload for e in self.store.events(VERIFIED) if e.payload["principal"] == principal
+            e.payload
+            for e in self.store.events(BENEFICIARY_VERIFIED)
+            if e.payload["principal"] == principal
         ]
 
     def beneficiary_verified(self, principal: str, account: str, name: str) -> bool:

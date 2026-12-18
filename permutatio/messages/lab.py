@@ -76,7 +76,16 @@ from permutatio.messages.model import (
 from permutatio.money import Currency, Money
 from permutatio.rails import Disposition, Position
 from permutatio.refdata import ReferenceData, load_reference_data
-from permutatio.release import Directory, Mandate, Order, Provenance, ReleaseEngine, ReleaseResult
+from permutatio.release import (
+    BENEFICIARY_PROPOSED,
+    BENEFICIARY_VERIFIED,
+    Directory,
+    Mandate,
+    Order,
+    Provenance,
+    ReleaseEngine,
+    ReleaseResult,
+)
 from permutatio.reservations import (
     Authority,
     RateQuote,
@@ -1438,6 +1447,8 @@ class MessageLab:
                 "AGENT_PAYMENT_GRANT",
                 "AGENT_PAYMENT_VERIFIED",
                 "AGENT_PAYMENT_REVOKED",
+                BENEFICIARY_PROPOSED,
+                BENEFICIARY_VERIFIED,
             ):
                 # People's approvals and the engine's commits are recorded facts, copied as is.
                 row = self.store.conn.execute(
