@@ -317,6 +317,16 @@ _VIEWS = (
               json_extract(payload, '$.rule_codes') AS rule_codes,
               json_extract(payload, '$.at') AS at
        FROM events WHERE kind = 'KYA_ALERT' AND json_extract(payload, '$.alert_id') IS NOT NULL""",
+    """CREATE VIEW v_key_rotations AS
+       SELECT seq, json_extract(payload, '$.instance') AS instance,
+              json_extract(payload, '$.version') AS version,
+              json_extract(payload, '$.reason') AS reason,
+              json_extract(payload, '$.generated_by') AS generated_by,
+              json_extract(payload, '$.held_in') AS held_in,
+              json_extract(payload, '$.approved_by') AS approved_by,
+              json_extract(payload, '$.overlap_seconds') AS overlap_seconds,
+              json_extract(payload, '$.at') AS at
+       FROM events WHERE kind = 'KYA_KEY_ROTATED'""",
     """CREATE VIEW v_notices AS
        SELECT e.seq,
               CASE e.kind WHEN 'KYA_NOTICE' THEN 'MANDATE_BREACH' ELSE 'ALERT' END AS kind,
@@ -651,6 +661,12 @@ EXAMPLES: tuple[Example, ...] = (
         "WHERE acknowledged_by IS NULL ORDER BY seq",
     ),
     Example(
+        "key-rotations",
+        "Which agent keys were rotated, why, and who generated and who holds them?",
+        "SELECT instance, version, reason, generated_by, held_in, approved_by, at "
+        "FROM v_key_rotations ORDER BY seq",
+    ),
+    Example(
         "agent-refusals",
         "How often was each agent refused?",
         "SELECT instance, COUNT(*) AS refusals FROM v_agent_refusals "
@@ -792,8 +808,25 @@ def _scripted_agent_desk(lab: Any) -> None:
         checker="P-BOB",
     )
     desk.registry.disable("SIM-investigations", "revoked", by="P-BOB")
+    from dataclasses import replace as _replace
+
+    from permutatio.key_policy import KeyPolicy, Rotator
     from permutatio.notices import NoticeBoard, acknowledge
     from permutatio.release import Directory
+
+    # A keyed pricing agent whose key is 31 days old: the automated rotator replaces it.
+    # The keys are labelled stand-ins, and only their digests are ever recorded (ORDER 45).
+    desk.registry.key_policy = KeyPolicy.load()
+    template = desk.registry.authenticate(desk.workers["reconciliation"])
+    desk.registry.enroll(
+        _replace(template, instance="SIM-fx-quoter", owner="owner of fx quoter", role="FX pricing"),
+        mandate=AgentMandate(frozenset({"quote FX"}), "A1"),
+        public_key="SIM-PUBKEY-FX-1",
+        key_since=datetime(2027, 2, 1, 12, 0, tzinfo=UTC),
+    )
+    Rotator(desk.registry, desk.registry.key_policy, lambda i, v: f"SIM-PUBKEY-FX-{v}").run(
+        datetime(2027, 3, 3, 12, 0, tzinfo=UTC)
+    )
 
     bank_notice = next(
         n for n in NoticeBoard.from_events(lab.store.events()).all() if n.kind == "ALERT"
