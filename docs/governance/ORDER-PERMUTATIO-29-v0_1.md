@@ -30,11 +30,11 @@ Every decision is an event in one SQLite table. `permutatio query` lets a person
 
 ## 3. The views
 
-`v_events`, `v_release_decisions`, `v_why_held`, `v_approvals`, `v_beneficiary_events` and `v_callback_changes`. Each is a select over `events` with the JSON payload turned into columns. They add no facts.
+`v_events`, `v_release_decisions`, `v_why_held`, `v_approvals`, `v_beneficiary_events`, `v_callback_changes` and `v_model_calls` (added by ORDER 30). Each is a select over `events` with the JSON payload turned into columns. They add no facts.
 
 ## 4. Worked examples
 
-`permutatio query --list` shows eight, each with a plain question and its SQL, run on a synthetic day that holds a payment for a changed account, a call-back, a change to a number on file, and a revocation. Examples: which payments are held and why (`why-held`), who verified each beneficiary on which number (`who-verified`), which beneficiaries an agent proposed and a human verified (`agent-proposed`), who changed a number and why (`number-changes`).
+`permutatio query --list` shows nine, each with a plain question and its SQL, run on a synthetic day that holds a payment for a changed account, a call-back, a change to a number on file, and a revocation. Examples: which payments are held and why (`why-held`), who verified each beneficiary on which number (`who-verified`), which beneficiaries an agent proposed and a human verified (`agent-proposed`), who changed a number and why (`number-changes`).
 
 ## 5. Tests
 
