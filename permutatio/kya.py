@@ -12,14 +12,16 @@ import hmac
 import json
 import subprocess
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
-from secrets import compare_digest, token_bytes, token_urlsafe
+from secrets import compare_digest, token_bytes, token_hex, token_urlsafe
 from tempfile import TemporaryDirectory
 from typing import Protocol
+
+from permutatio.ledger import EventStore
 
 
 class EvidenceValue(Protocol):
@@ -169,13 +171,26 @@ def ssh_verify(public_key: str, payload: bytes, signature: str) -> bool:
 class Registry:
     """Trusted registrar fixture. Instance IDs are never reassigned."""
 
-    def __init__(self, verifier: Verifier = ssh_verify) -> None:
+    def __init__(self, verifier: Verifier = ssh_verify, store: EventStore | None = None) -> None:
+        self.store = store
+        """With a store, every enrolment, disablement and mandate change is also written to it
+        as an append-only event (ORDER PERMUTATIO-36). No secret is ever written."""
+        self.id = token_hex(4)
+        self._events = 0
         self._entries: dict[str, tuple[Identity, str, str]] = {}
         self._disabled_by: dict[str, str] = {}
         self._keys: dict[str, str] = {}
         self._mandates: dict[str, AgentMandate] = {}
         self._mandate_log: list[dict[str, object]] = []
         self._verifier = verifier
+
+    def _emit(self, kind: str, payload: Mapping[str, object]) -> None:
+        if self.store is None:
+            return
+        self._events += 1
+        self.store.append(
+            f"kya:{self.id}:{kind}:{self._events}", kind, {"registry": self.id, **payload}
+        )
 
     def enroll(
         self, identity: Identity, *, mandate: AgentMandate, public_key: str | None = None
@@ -195,6 +210,17 @@ class Registry:
         self._mandates[identity.instance] = mandate
         token = token_urlsafe(32)
         self._entries[identity.instance] = (identity, digest(token), "active")
+        self._emit(
+            "KYA_ENROLLED",
+            {
+                **asdict(identity),
+                "expires": identity.expires.isoformat(),
+                "mandate_tools": sorted(mandate.tools),
+                "autonomy": mandate.autonomy,
+                "keyed": public_key is not None,
+                "public_key_digest": digest(public_key) if public_key is not None else None,
+            },
+        )
         return Credential(identity.instance, token)
 
     def disable(self, instance: str, status: str = "revoked", *, by: str) -> None:
@@ -208,6 +234,10 @@ class Registry:
             raise ValueError("revocation is terminal")
         self._entries[instance] = (identity, secret, status)
         self._disabled_by[instance] = by
+        self._emit(
+            "KYA_DISABLED",
+            {"instance": instance, "status": status, "previous": previous, "by": by},
+        )
 
     def mandate_of(self, instance: str) -> AgentMandate:
         return self._mandates[instance]
@@ -231,6 +261,19 @@ class Registry:
                 "old": self._mandates[instance],
                 "new": new,
             }
+        )
+        self._emit(
+            "KYA_MANDATE_CHANGED",
+            {
+                "instance": instance,
+                "maker": maker,
+                "checker": checker,
+                "old": {
+                    "tools": sorted(self._mandates[instance].tools),
+                    "autonomy": self._mandates[instance].autonomy,
+                },
+                "new": {"tools": sorted(new.tools), "autonomy": new.autonomy},
+            },
         )
         self._mandates[instance] = new
 
@@ -285,12 +328,18 @@ class Handoff:
         alert_after: int | None = None,
         alert_window: timedelta | None = None,
         signed_only: bool = False,
+        store: EventStore | None = None,
     ) -> None:
         if (alert_after is None) != (alert_window is None):
             raise ValueError("set both the alert count and its window, or neither")
         if alert_after is not None and alert_after < 1:
             raise ValueError("the alert count must be at least one")
         self.registry = registry
+        self.store = store if store is not None else registry.store
+        """Where the audit, refusals, alerts, notices and incidents are also written, as
+        append-only events (ORDER PERMUTATIO-36). The sealing key is never written."""
+        self.id = token_hex(4)
+        self._events = 0
         self.clock = clock
         self.scope = scope
         self.bank = bank
@@ -309,6 +358,16 @@ class Handoff:
             lambda: {"requests": 0, "completions": 0, "refusals": 0}
         )
         self._refusal_times: dict[str, list[datetime]] = defaultdict(list)
+
+    def _emit(self, kind: str, payload: Mapping[str, object]) -> None:
+        if self.store is None:
+            return
+        self._events += 1
+        self.store.append(
+            f"kya:{self.id}:{kind}:{self._events}",
+            kind,
+            {"handoff": self.id, "registry": self.registry.id, **payload},
+        )
 
     def _seal(self, body: dict[str, object]) -> str:
         text = json.dumps(body, sort_keys=True, separators=(",", ":"), default=str)
@@ -332,37 +391,38 @@ class Handoff:
 
     def _refused(self, instance: str, now: datetime) -> None:
         self._counts[instance]["refusals"] += 1
+        self._emit("KYA_REFUSAL", {"instance": instance, "at": now.isoformat()})
         if self.alert_after is None or self.alert_window is None:
             return
         recent = [t for t in self._refusal_times[instance] if now - t < self.alert_window]
         recent.append(now)
         self._refusal_times[instance] = recent
         if len(recent) >= self.alert_after:
-            self.alerts.append(
-                {
-                    "instance": instance,
-                    "refusals": len(recent),
-                    "window_seconds": int(self.alert_window.total_seconds()),
-                    "at": now.isoformat(),
-                    "policy": MONITOR_POLICY,
-                }
-            )
+            alert: dict[str, object] = {
+                "instance": instance,
+                "refusals": len(recent),
+                "window_seconds": int(self.alert_window.total_seconds()),
+                "at": now.isoformat(),
+                "policy": MONITOR_POLICY,
+            }
+            self.alerts.append(alert)
+            self._emit("KYA_ALERT", alert)
 
     def _notify(self, item: Assignment, now: datetime) -> None:
         """Tell the requesting agent's principal, outside the agent channel (rule 1)."""
-        self.notices.append(
-            {
-                "to": item.sender.principal,
-                "channel": NOTICE_CHANNEL,
-                "disposition": "BLOCK",
-                "instance": item.sender.instance,
-                "recipient": item.recipient.instance,
-                "case": item.case,
-                "task": item.task,
-                "at": now.isoformat(),
-                "policy": MANDATE_POLICY,
-            }
-        )
+        notice: dict[str, object] = {
+            "to": item.sender.principal,
+            "channel": NOTICE_CHANNEL,
+            "disposition": "BLOCK",
+            "instance": item.sender.instance,
+            "recipient": item.recipient.instance,
+            "case": item.case,
+            "task": item.task,
+            "at": now.isoformat(),
+            "policy": MANDATE_POLICY,
+        }
+        self.notices.append(notice)
+        self._emit("KYA_NOTICE", notice)
 
     def _record(
         self,
@@ -406,6 +466,7 @@ class Handoff:
         seal = self._seal(body)
         self.audit.append({**body, "seal": seal})
         self._last_seal = seal
+        self._emit("KYA_HANDOFF", {**body, "seal": seal})
 
     def assign(
         self,
@@ -511,15 +572,15 @@ class Handoff:
             raise Refused()
         self._counts[worker.instance]["completions"] += 1
         if not checked:
-            self.incidents.append(
-                {
-                    "kind": "unvalidated handoff",
-                    "assignment": task_id,
-                    "instance": worker.instance,
-                    "at": now.isoformat(),
-                    "policy": UNVALIDATED_POLICY,
-                }
-            )
+            incident: dict[str, object] = {
+                "kind": "unvalidated handoff",
+                "assignment": task_id,
+                "instance": worker.instance,
+                "at": now.isoformat(),
+                "policy": UNVALIDATED_POLICY,
+            }
+            self.incidents.append(incident)
+            self._emit("KYA_INCIDENT", incident)
 
     def unvalidated_handoffs(self) -> int:
         """Accepted results not checked against their source (charter 8.9, daily metric)."""
