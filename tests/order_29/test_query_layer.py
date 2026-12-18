@@ -105,7 +105,8 @@ def test_every_example_runs_and_returns_rows(session: QuerySession) -> None:
     assert len(EXAMPLES) >= 5
     for ex in EXAMPLES:
         assert ex.question.endswith("?") and ex.sql.strip().upper().startswith(("SELECT", "WITH"))
-        assert session.run(ex.sql).rows, ex.name
+        rows = session.run(ex.sql).rows
+        assert (not rows) if ex.expect_empty else rows, ex.name
 
 
 def test_the_outputs_have_no_dashes_and_json_and_csv_parse(session: QuerySession) -> None:

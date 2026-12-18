@@ -21,6 +21,7 @@ import contextlib
 import csv
 import io
 import json
+import re
 import sqlite3
 from dataclasses import dataclass
 from typing import Any
@@ -35,6 +36,18 @@ MAX_STEPS = 400  # progress callbacks of 1,000 virtual machine steps each
 
 class QueryRefused(Exception):
     """The query was not run: it is not a plain read, or it ran too long."""
+
+
+def _cents(amount: object) -> int | None:
+    """Whole cents from a decimal text amount, exact, and only for exactly two decimals.
+
+    Money is stored as text so no float ever touches it (the repository rule). SQL cannot add
+    text exactly, so the views offer this as ``cents(amount)`` for totals. Any other shape
+    gives NULL, never a rounded guess.
+    """
+    if not isinstance(amount, str) or re.fullmatch(r"-?[0-9]+\.[0-9]{2}", amount) is None:
+        return None
+    return int(amount.replace(".", ""))
 
 
 _VIEWS = (
@@ -64,6 +77,72 @@ _VIEWS = (
        FROM v_release_decisions d
        JOIN decision_reasons x ON x.seq = d.seq
        LEFT JOIN reasons r ON r.id = x.reason_id""",
+    """CREATE VIEW v_orders AS
+       SELECT *, cents(amount) AS amount_cents FROM (
+         SELECT seq,
+                json_extract(payload, '$.order_id') AS order_id,
+                json_extract(payload, '$.order.principal') AS principal,
+                json_extract(payload, '$.order.amount') AS amount,
+                json_extract(payload, '$.order.currency') AS currency,
+                json_extract(payload, '$.order.beneficiary_name') AS beneficiary_name,
+                json_extract(payload, '$.order.beneficiary_account') AS beneficiary_account,
+                json_extract(payload, '$.order.value_date') AS value_date,
+                json_extract(payload, '$.maker') AS maker,
+                json_extract(payload, '$.maker_is_agent') AS maker_is_agent,
+                json_extract(payload, '$.digest') AS digest
+         FROM events WHERE kind = 'ORDER_STAGED')""",
+    """CREATE VIEW v_screenings AS
+       SELECT seq,
+              json_extract(payload, '$.order_id') AS order_id,
+              json_extract(payload, '$.party') AS party,
+              json_extract(payload, '$.result') AS result,
+              json_extract(payload, '$.source') AS source,
+              json_extract(payload, '$.note') AS note
+       FROM events WHERE kind = 'SCREENING'""",
+    """CREATE VIEW v_postings AS
+       SELECT *, cents(amount) AS amount_cents FROM (
+         SELECT e.seq AS seq, CAST(j.key AS INTEGER) AS line,
+                json_extract(j.value, '$.account_id') AS account_id,
+                json_extract(j.value, '$.amount') AS amount,
+                json_extract(j.value, '$.state') AS state,
+                json_extract(e.payload, '$.memo') AS memo
+         FROM events e, json_each(e.payload, '$.lines') j WHERE e.kind = 'POSTING')""",
+    """CREATE VIEW v_reservations AS
+       SELECT *, cents(amount) AS amount_cents FROM (
+         SELECT c.seq AS seq,
+                json_extract(c.payload, '$.reservation_id') AS reservation_id,
+                json_extract(c.payload, '$.payment_id') AS payment_id,
+                json_extract(c.payload, '$.amount') AS amount,
+                json_extract(c.payload, '$.currency') AS currency,
+                json_extract(c.payload, '$.authority') AS authority,
+                COALESCE((SELECT json_extract(s.payload, '$.status') FROM events s
+                          WHERE s.kind = 'RESERVATION_STATUS'
+                            AND json_extract(s.payload, '$.reservation_id')
+                                = json_extract(c.payload, '$.reservation_id')
+                          ORDER BY s.seq DESC LIMIT 1),
+                         json_extract(c.payload, '$.status')) AS status
+         FROM events c WHERE c.kind = 'RESERVATION_CREATED')""",
+    """CREATE VIEW v_payment_trail AS
+       SELECT json_extract(payload, '$.order_id') AS order_id, seq, 'staged' AS step,
+              json_extract(payload, '$.maker') AS detail
+       FROM events WHERE kind = 'ORDER_STAGED'
+       UNION ALL
+       SELECT json_extract(payload, '$.order_id'), seq, 'screened',
+              json_extract(payload, '$.party') || ': ' || json_extract(payload, '$.result')
+       FROM events WHERE kind = 'SCREENING'
+       UNION ALL
+       SELECT json_extract(payload, '$.order_id'), seq, 'approved',
+              json_extract(payload, '$.checker')
+       FROM events WHERE kind = 'APPROVAL'
+       UNION ALL
+       SELECT json_extract(payload, '$.order_id'), seq, 'decided',
+              json_extract(payload, '$.disposition') || ' ' || json_extract(payload, '$.code')
+              || ': ' || json_extract(payload, '$.reason')
+       FROM events WHERE kind = 'RELEASE_DECISION'
+       UNION ALL
+       SELECT json_extract(payload, '$.order_id'), seq, 'released',
+              json_extract(payload, '$.rail')
+       FROM events WHERE kind = 'RELEASE_INTENT'""",
     """CREATE VIEW v_approvals AS
        SELECT seq,
               json_extract(payload, '$.order_id') AS order_id,
@@ -171,6 +250,7 @@ class QuerySession:
                 for e in store.events("RELEASE_DECISION")
             ],
         )
+        conn.create_function("cents", 1, _cents, deterministic=True)
         for view in _VIEWS:
             conn.execute(view)
         conn.execute("PRAGMA query_only = ON")
@@ -211,6 +291,7 @@ class Example:
     name: str
     question: str
     sql: str
+    expect_empty: bool = False  # a defect finder: no rows is the healthy answer
 
 
 EXAMPLES: tuple[Example, ...] = (
@@ -230,6 +311,54 @@ EXAMPLES: tuple[Example, ...] = (
         "Which registered reason produced each decision, and what did it say?",
         "SELECT order_id, disposition, reason_id, reason FROM v_decisions_with_reasons "
         "ORDER BY seq",
+    ),
+    Example(
+        "payment-trail",
+        "What happened to each payment, step by step, from staging to release?",
+        "SELECT order_id, seq, step, detail FROM v_payment_trail ORDER BY order_id, seq",
+    ),
+    Example(
+        "orders",
+        "Which payments were staged, for whom, for how much, and by whom?",
+        "SELECT order_id, principal, amount, currency, beneficiary_name, maker, maker_is_agent "
+        "FROM v_orders ORDER BY seq",
+    ),
+    Example(
+        "agent-staged-orders",
+        "Which payments did an agent stage, and how many approvals does each have?",
+        "SELECT o.order_id, o.maker, o.amount, o.currency, "
+        "(SELECT COUNT(*) FROM v_approvals a WHERE a.order_id = o.order_id) AS approvals "
+        "FROM v_orders o WHERE o.maker_is_agent = 1 ORDER BY o.seq",
+    ),
+    Example(
+        "screenings",
+        "Who was screened for each payment, and what was the answer?",
+        "SELECT order_id, party, result, source, note FROM v_screenings ORDER BY seq",
+    ),
+    Example(
+        "reservations",
+        "Where does each reservation of funds stand now?",
+        "SELECT reservation_id, payment_id, amount, currency, authority, status "
+        "FROM v_reservations ORDER BY seq",
+    ),
+    Example(
+        "postings",
+        "Which account lines did each posting move, and in what state?",
+        "SELECT seq, line, account_id, amount, state, memo FROM v_postings ORDER BY seq, line",
+    ),
+    Example(
+        "account-movement",
+        "What is the net movement on each account, in whole cents?",
+        "SELECT account_id, SUM(amount_cents) AS net_cents FROM v_postings "
+        "GROUP BY account_id ORDER BY account_id",
+    ),
+    Example(
+        "unbalanced-postings",
+        "Does any posting fail to net to zero or carry an amount not in whole cents? "
+        "(No rows is the healthy answer)?",
+        "SELECT seq, SUM(amount_cents) AS net_cents, COUNT(*) AS lines FROM v_postings "
+        "GROUP BY seq HAVING SUM(amount_cents) IS NOT 0 ORDER BY seq",
+        expect_empty=True,
     ),
     Example(
         "decisions",
