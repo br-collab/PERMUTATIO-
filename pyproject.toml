@@ -21,6 +21,9 @@ otel = [
     "opentelemetry-exporter-otlp-proto-http>=1.46.1",
     "opentelemetry-sdk>=1.46.1",
 ]
+rdf = [
+    "rdflib>=7.1",
+]
 
 [dependency-groups]
 dev = [
@@ -32,6 +35,7 @@ dev = [
     "opentelemetry-api>=1.46.1",
     "opentelemetry-sdk>=1.46.1",
     "opentelemetry-exporter-otlp-proto-http>=1.46.1",
+    "rdflib>=7.1",
 ]
 
 [build-system]

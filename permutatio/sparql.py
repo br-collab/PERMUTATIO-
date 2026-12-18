@@ -1,0 +1,170 @@
+"""Ask the ontology and the rule register questions in SPARQL (ORDER PERMUTATIO-33).
+
+SIMULATOR, NO REAL MONEY, NOT A BANK.
+
+The graph is built in memory from ``data/ontology_core.json`` and ``data/rules.json`` (see
+``ontology_rdf``) and read back through a Turtle parse, so what is queried is what the export
+writes. Four guards keep a question a question:
+
+- only SELECT and ASK run; an update, CONSTRUCT or DESCRIBE is refused;
+- a SERVICE clause (a call to another server) is refused, and so is FROM or FROM NAMED
+  (which makes the engine fetch a web address), so no query can reach the network;
+- every call gets its own fresh graph, so nothing a query does can outlive it;
+- rows are read one at a time and the read stops at the cap.
+
+Not guarded: elapsed time. The graph holds a few hundred triples, and a question that joins
+it with itself many times over is slow, not harmful. The SQL layer (ORDER 29) does cap steps.
+"""
+
+from __future__ import annotations
+
+import itertools
+from dataclasses import dataclass
+from typing import Any
+
+from rdflib import Graph, Literal, URIRef
+from rdflib.plugins.sparql import prepareQuery
+from rdflib.plugins.sparql.parserutils import CompValue
+
+from permutatio import ontology_rdf as rdf
+from permutatio.query import MAX_ROWS, QueryResult
+
+_NAMESPACES = {
+    "perm": rdf.NS,
+    "rdf": rdf.RDF_NS,
+    "rdfs": rdf.RDFS_NS,
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+}
+
+
+class SparqlRefused(Exception):
+    """The query was not run: it is not a plain local read."""
+
+
+@dataclass(frozen=True)
+class SparqlExample:
+    name: str
+    question: str
+    sparql: str
+    expect_empty: bool = False  # a defect finder: no rows is the healthy answer
+
+
+EXAMPLES: tuple[SparqlExample, ...] = (
+    SparqlExample(
+        "tier-counts",
+        "How many terms are there at each tier?",
+        "SELECT ?tier (COUNT(?t) AS ?terms)\n"
+        "WHERE { ?t a perm:Term ; perm:tier ?tier }\n"
+        "GROUP BY ?tier ORDER BY ?tier",
+    ),
+    SparqlExample(
+        "terms-by-kind",
+        "How many terms are there of each kind?",
+        "SELECT ?kind (COUNT(?t) AS ?terms)\n"
+        "WHERE { ?t a perm:Term ; perm:kind ?kind }\n"
+        "GROUP BY ?kind ORDER BY DESC(?terms) ?kind",
+    ),
+    SparqlExample(
+        "term-sources",
+        "Where in the code or the charter is each term defined?",
+        "SELECT ?label ?file ?symbol ?anchor\n"
+        "WHERE { ?t a perm:Term ; rdfs:label ?label ; perm:source ?s .\n"
+        "        ?s perm:file ?file .\n"
+        "        OPTIONAL { ?s perm:symbol ?symbol }\n"
+        "        OPTIONAL { ?s perm:anchor ?anchor } }\n"
+        "ORDER BY ?label ?file",
+    ),
+    SparqlExample(
+        "homonyms",
+        "Which class names are defined in more than one module?",
+        "SELECT ?term ?homonym WHERE { ?term perm:homonym ?homonym }\nORDER BY ?term ?homonym",
+    ),
+    SparqlExample(
+        "rules-that-block",
+        "Which release rules can block a payment, in their own words?",
+        "SELECT ?code ?statement\n"
+        'WHERE { ?r a perm:Rule ; perm:code ?code ; perm:disposition "BLOCK" ;\n'
+        "        perm:statement ?statement }\n"
+        "ORDER BY ?code",
+    ),
+    SparqlExample(
+        "rules-citing-no-section",
+        "Which rules cite no charter section of their own?",
+        "SELECT ?code ?charter\n"
+        "WHERE { ?r a perm:Rule ; perm:code ?code ; perm:charterReference ?charter .\n"
+        '        FILTER(CONTAINS(?charter, "none cited")\n'
+        '               || CONTAINS(?charter, "no other section")) }\n'
+        "ORDER BY ?code",
+    ),
+    SparqlExample(
+        "terms-without-source",
+        "Is any term made up: no source and no lookup record? (None is the healthy answer.)",
+        "SELECT ?term ?label\n"
+        "WHERE { ?term a perm:Term ; rdfs:label ?label .\n"
+        "        FILTER NOT EXISTS { ?term perm:source ?s }\n"
+        "        FILTER NOT EXISTS { ?term perm:retrievedOn ?d } }\n"
+        "ORDER BY ?term",
+        expect_empty=True,
+    ),
+)
+
+
+def example(name: str) -> SparqlExample:
+    for ex in EXAMPLES:
+        if ex.name == name:
+            return ex
+    raise SparqlRefused(f"no worked example named {name!r}")
+
+
+def graph() -> Graph:
+    """A fresh graph of the export. Each call builds its own."""
+    g = Graph()
+    g.parse(data=rdf.to_turtle(rdf.build()), format="turtle")
+    return g
+
+
+def _reaches_another_server(node: object) -> bool:
+    if isinstance(node, CompValue):
+        if node.name == "ServiceGraphPattern":
+            return True
+        return any(_reaches_another_server(v) for v in node.values())
+    if isinstance(node, (list, tuple, set, frozenset)):
+        return any(_reaches_another_server(v) for v in node)
+    return False
+
+
+def _py(term: Any) -> Any:
+    if term is None:
+        return None
+    if isinstance(term, URIRef):
+        text = str(term)
+        return "perm:" + text[len(rdf.NS) :] if text.startswith(rdf.NS) else text
+    if isinstance(term, Literal):
+        value = term.toPython()
+        return value if isinstance(value, (int, bool)) else str(term)
+    return str(term)
+
+
+def run(text: str, *, max_rows: int = MAX_ROWS) -> QueryResult:
+    """Run one local SELECT or ASK. Anything else raises ``SparqlRefused``."""
+    if not text.strip():
+        raise SparqlRefused("an empty query")
+    try:
+        prepared = prepareQuery(text, initNs=_NAMESPACES)
+    except Exception as exc:  # the parser raises several kinds; all mean "not a query"
+        raise SparqlRefused(f"not a SPARQL query (updates are not accepted): {exc}") from exc
+    algebra = prepared.algebra
+    if algebra.name not in ("SelectQuery", "AskQuery"):
+        raise SparqlRefused(f"only SELECT and ASK are accepted, not {algebra.name}")
+    if algebra.get("datasetClause"):
+        raise SparqlRefused("FROM and FROM NAMED are refused: they would fetch a web address")
+    if _reaches_another_server(algebra):
+        raise SparqlRefused("SERVICE is refused: a query never leaves this machine")
+    result = graph().query(prepared)
+    if algebra.name == "AskQuery":
+        return QueryResult(("ask",), ((bool(result.askAnswer),),), False)
+    columns = tuple(str(v) for v in (result.vars or ()))
+    rows: list[tuple[Any, ...]] = []
+    for row in itertools.islice(iter(result), max_rows + 1):
+        rows.append(tuple(_py(v) for v in row))  # type: ignore[union-attr]
+    return QueryResult(columns, tuple(rows[:max_rows]), len(rows) > max_rows)

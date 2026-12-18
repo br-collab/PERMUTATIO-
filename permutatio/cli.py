@@ -255,6 +255,55 @@ def run_query(example_name: str | None, sql: str | None, fmt: str, list_only: bo
     return 0
 
 
+def run_ontology(fmt: str) -> int:
+    """Print the ontology and the rule register as RDF (ORDER PERMUTATIO-33)."""
+    from permutatio.ontology_rdf import build, to_ntriples, to_turtle
+
+    triples = build()
+    print(to_turtle(triples) if fmt == "turtle" else to_ntriples(triples), end="")
+    return 0
+
+
+def run_sparql(example_name: str | None, text: str | None, fmt: str, list_only: bool) -> int:
+    """Ask the ontology a question in SPARQL. Read only, offline (ORDER PERMUTATIO-33)."""
+    try:
+        from permutatio import sparql
+        from permutatio.query import to_csv, to_json, to_table
+    except ModuleNotFoundError:
+        print('SPARQL needs the optional library rdflib: pip install "permutatio[rdf]"')
+        return 2
+
+    if list_only:
+        print(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: worked SPARQL examples\n")
+        for ex in sparql.EXAMPLES:
+            print(f"  {ex.name:<24} {ex.question}")
+        return 0
+    try:
+        if example_name:
+            ex = sparql.example(example_name)
+            question, query_text = ex.question, ex.sparql
+        elif text:
+            question, query_text = "", text
+        else:
+            print("Give --example NAME, --query QUERY or --list.")
+            return 2
+        result = sparql.run(query_text)
+    except sparql.SparqlRefused as exc:
+        print(f"Refused: {exc}")
+        return 2
+    if fmt == "json":
+        print(to_json(result))
+    elif fmt == "csv":
+        print(to_csv(result), end="")
+    else:
+        print(f"{SIMULATOR_MARKER}\nPERMUTATIO {__version__}: a read-only question\n")
+        if question:
+            print(f"Question: {question}")
+        print(f"Query:\n{query_text}\n")
+        print(to_table(result))
+    return 0
+
+
 def run_live(
     beneficiary: str, amount: str, out: Path | None = None, break_at: str = "beneficiary-bank"
 ) -> dict[str, object]:
@@ -1504,6 +1553,13 @@ def main(argv: list[str] | None = None) -> int:
         "--sql", default=None, help="a SELECT over the views, for example v_why_held"
     )
     query.add_argument("--format", choices=("table", "json", "csv"), default="table")
+    onto = sub.add_parser("ontology", help="print the ontology and rule register as RDF")
+    onto.add_argument("--format", choices=("turtle", "ntriples"), default="turtle")
+    sq = sub.add_parser("sparql", help="ask the ontology a question in SPARQL (read only)")
+    sq.add_argument("--list", action="store_true", help="list the worked examples")
+    sq.add_argument("--example", default=None, help="run a worked example by name")
+    sq.add_argument("--query", default=None, help="a SELECT or ASK, for example over perm:Term")
+    sq.add_argument("--format", choices=("table", "json", "csv"), default="table")
     route = sub.add_parser("route", help="ask the rail gate which rail carries a payment")
     route.add_argument("--currency", required=True)
     route.add_argument("--amount", required=True)
@@ -1553,6 +1609,10 @@ def main(argv: list[str] | None = None) -> int:
             args.currency, args.amount, args.value_date, args.need, args.at, args.rail, args.on_us
         )
         return 0
+    if args.command == "ontology":
+        return run_ontology(args.format)
+    if args.command == "sparql":
+        return run_sparql(args.example, args.query, args.format, args.list)
     if args.command == "query":
         return run_query(args.example, args.sql, args.format, args.list)
     if args.command == "diversion":
