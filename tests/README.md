@@ -15,6 +15,7 @@ One folder per build order, so every test traces back to the order that required
 | `order_39/` | PERMUTATIO-39, computed reason parts | Each origin's sentences equal the registered parts both ways; parts resolve in order and fail closed | Passing |
 | `order_40/` | PERMUTATIO-40, KYA rules and reasons | Each control plane decision path records its registered reason; ids tie to kya.py both ways; the agent is still told only HOLD | Passing |
 | `order_41/` | PERMUTATIO-41, staff assignments | Unassigned bank staff refused for call-backs and number changes; two people per client; maker-checker kept; revoke stays open | Passing |
+| `order_42/` | PERMUTATIO-42, registry replica | Replica equals the live registry; as of a sequence; no secret; immutable; no decision module imports it | Passing |
 | `order_30/` | PERMUTATIO-30, the model-call record | Uncited, fabricated and out-of-scope citations are removed; output is retained exactly and tampering is detected; the review is repeatable | Passing |
 | `order_29/` | PERMUTATIO-29, the query layer | Every write is refused; the real store is untouched; snapshots do not see later events; rows and time are capped; every example runs | Passing |
 | `order_28/` | PERMUTATIO-28, revoking a beneficiary | One bank human can revoke; a client or agent cannot; an approved payment is held; reinstating needs a new call-back; replay keeps it | Passing |
