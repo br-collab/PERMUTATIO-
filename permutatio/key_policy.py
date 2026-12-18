@@ -90,7 +90,7 @@ class Rotator:
             if self.registry.key_status(instance) != "active":
                 continue
             since = self.registry.key_since(instance)
-            if since is None or now - since >= self.policy.cryptoperiod:
+            if since is not None and now - since >= self.policy.cryptoperiod:
                 out.append(instance)
         return sorted(out)
 
@@ -98,9 +98,10 @@ class Rotator:
         done: list[Rotation] = []
         for instance in self.due(now):
             version = self.registry.key_version(instance) + 1
-            self.registry.rotate_key(
+            self.registry._rotate_key(
                 instance,
                 self._generate(instance, version),
+                automated=True,
                 reason=SCHEDULED,
                 generated_by=SERVICE_GENERATOR,
                 held_in=SERVICE_VAULT,

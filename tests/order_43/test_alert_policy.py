@@ -126,7 +126,7 @@ def test_the_desk_records_a_policy_alert_for_people_and_the_agent_still_hears_on
     assert "reason_id" not in alerts[0].payload  # an alert names rules and counts, for people
 
 
-def test_the_alert_never_disables_the_agent() -> None:
+def test_mandate_quarantine_is_separate_from_human_disable() -> None:
     desk = Desk("Commercial / USD-EUR", store=EventStore(), policy=POLICY)
     case = Case("SIM-ALERT-2", "Commercial / USD-EUR", Evidence.CLEARER_RECEIPT_MISSING)
     identity = desk.registry.authenticate(desk.workers["investigations"])
@@ -134,7 +134,8 @@ def test_the_alert_never_disables_the_agent() -> None:
         desk.control.assign(
             case, desk.workers["investigations"], desk.workers["reconciliation"], "observe"
         )
-    assert desk.registry.status(identity, T0) in {"active", "expired"}
+    assert desk.registry.status(identity, T0) == "quarantined"
+    assert desk.registry.disabled_by(identity.instance) is None
 
 
 def test_the_demo_day_shows_the_alert_in_the_view() -> None:

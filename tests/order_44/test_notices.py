@@ -5,6 +5,7 @@ SIMULATOR, NO REAL MONEY, NOT A BANK.
 
 from __future__ import annotations
 
+import ast
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -102,12 +103,42 @@ def test_the_agent_still_hears_only_hold_and_no_secret_is_in_a_notice() -> None:
     assert "token" not in text.lower() and "secret" not in text.lower()
 
 
+def _imports_notices(source: str) -> bool:
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import) and any(
+            "notices" in alias.name.split(".") for alias in node.names
+        ):
+            return True
+        if isinstance(node, ast.ImportFrom) and (
+            "notices" in (node.module or "").split(".")
+            or any(alias.name == "notices" for alias in node.names)
+        ):
+            return True
+        if isinstance(node, ast.Call) and node.args:
+            name = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
+            arg = node.args[0]
+            if (
+                name in {"import_module", "__import__"}
+                and isinstance(arg, ast.Constant)
+                and isinstance(arg.value, str)
+                and "notices" in arg.value.split(".")
+            ):
+                return True
+    return False
+
+
+def test_notice_import_forms() -> None:
+    assert _imports_notices("from permutatio import notices as board")
+    assert _imports_notices("from . import notices")
+    assert _imports_notices("importlib.import_module('permutatio.notices')")
+    assert not _imports_notices("# from permutatio import notices")
+
+
 def test_no_agent_facing_module_imports_the_notice_board() -> None:
     for path in SRC.rglob("*.py"):
         if path.name in {"notices.py", "query.py"}:
             continue  # query.py scripts the demo day for people; it is not on any agent path
-        assert "permutatio.notices" not in path.read_text(encoding="utf-8"), path.name
-        assert "from .notices" not in path.read_text(encoding="utf-8"), path.name
+        assert not _imports_notices(path.read_text(encoding="utf-8")), path.name
 
 
 def test_the_demo_day_has_one_open_notice_and_one_acknowledged() -> None:
@@ -116,3 +147,11 @@ def test_the_demo_day_has_one_open_notice_and_one_acknowledged() -> None:
     assert len(rows) == 1 and rows[0][1] == "MANDATE"
     everything = session.run("SELECT acknowledged_by FROM v_notices ORDER BY seq").rows
     assert sorted(str(r[0]) for r in everything) == ["None", "P-ALICE"]
+
+
+def test_breach_quarantines_the_sender_only() -> None:
+    store, desk = _breach()
+    sender = desk.workers["investigations"].instance
+    assert desk.registry.key_status(sender) == "quarantined"
+    assert desk.registry.key_status(desk.workers["reconciliation"].instance) == "active"
+    assert len(store.events("KYA_QUARANTINED")) == 1

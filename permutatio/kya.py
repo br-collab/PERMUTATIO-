@@ -24,6 +24,7 @@ from typing import Protocol
 from permutatio.alert_policy import AlertPolicy, AlertTracker
 from permutatio.key_policy import SCHEDULED, KeyPolicy
 from permutatio.ledger import EventStore
+from permutatio.release import Directory
 
 
 class EvidenceValue(Protocol):
@@ -275,6 +276,30 @@ class Registry:
         approved_by: tuple[str, str] | None,
         now: datetime,
     ) -> None:
+        """Accept event rotations only. The trusted host runs Rotator for scheduled work."""
+        self._rotate_key(
+            instance,
+            new_public_key,
+            reason=reason,
+            generated_by=generated_by,
+            held_in=held_in,
+            approved_by=approved_by,
+            now=now,
+            automated=False,
+        )
+
+    def _rotate_key(
+        self,
+        instance: str,
+        new_public_key: str,
+        *,
+        reason: str,
+        generated_by: str,
+        held_in: str,
+        approved_by: tuple[str, str] | None,
+        now: datetime,
+        automated: bool,
+    ) -> None:
         """Replace an agent's signing key (decision D24, ORDER 45).
 
         Custody is split: whoever generated the key and whoever holds the private half are
@@ -306,12 +331,21 @@ class Registry:
                 raise ValueError("a scheduled rotation is automated and names no approver")
         elif (
             approved_by is None
+            or not isinstance(approved_by, tuple)
+            or len(approved_by) != 2
             or approved_by[0] == approved_by[1]
-            or any(not who.strip() or who in self._entries for who in approved_by)
+            or any(who in self._entries for who in approved_by)
+            or not self._bank_pair(*approved_by)
         ):
             raise ValueError("an event rotation needs two different people, never an agent")
         if not new_public_key.strip() or digest(new_public_key) in self._key_digests:
             raise ValueError("a key is never reused")
+        if reason == SCHEDULED:
+            if not automated or self.key_status(instance) != "active":
+                raise ValueError("scheduled rotation requires Rotator and an active agent")
+            since = self.key_since(instance)
+            if since is None or now - since < self.key_policy.cryptoperiod:
+                raise ValueError("scheduled rotation requires a known, due key")
         old = self._keys[instance]
         version = self._key_version[instance] + 1
         if reason == SCHEDULED:
@@ -341,6 +375,17 @@ class Registry:
             },
         )
 
+    def quarantine(self, instance: str, now: datetime, reason: str) -> None:
+        """Stop an active agent for this session. Never overwrite a human disable."""
+        identity, secret, status = self._entries[instance]
+        if status != "active":
+            return
+        self._entries[instance] = (identity, secret, "quarantined")
+        self._emit(
+            "KYA_QUARANTINED",
+            {"instance": instance, "at": now.isoformat(), "reason": reason},
+        )
+
     def disable(self, instance: str, status: str = "revoked", *, by: str) -> None:
         """Revoke or suspend at once, and record who did it. Only a person may (charter 8.8)."""
         if status not in {"revoked", "suspended"}:
@@ -363,11 +408,16 @@ class Registry:
     def mandate_history(self, instance: str) -> list[dict[str, object]]:
         return [entry for entry in self._mandate_log if entry["instance"] == instance]
 
+    @staticmethod
+    def _bank_pair(first: str, second: str) -> bool:
+        directory = Directory.load()
+        return first != second and all(directory.is_bank_staff(p) for p in (first, second))
+
     def change_mandate(self, instance: str, new: AgentMandate, *, maker: str, checker: str) -> None:
         """Maker-checker by two different people, never an agent (charter 8.8 rule 2)."""
         if any(not who.strip() or who in self._entries for who in (maker, checker)):
             raise ValueError("a person must be named; an agent cannot change a mandate")
-        if maker == checker:
+        if not self._bank_pair(maker, checker):
             raise ValueError("the maker and the checker must be different people")
         if self._entries[instance][2] == "revoked":
             raise ValueError("a revoked agent cannot be given a mandate")
@@ -701,6 +751,8 @@ class Handoff:
         self._record(task_id, item, now, "dispatch", states, outcome, reason_id=reason_id)
         self._counts[sender.instance]["requests"] += 1
         if outcome == "blocked":
+            if signature_ok:
+                self.registry.quarantine(sender.instance, now, reason_id)
             self._notify(item, now)
         if outcome != "assigned":
             self._refused(sender.instance, now, reason_id)

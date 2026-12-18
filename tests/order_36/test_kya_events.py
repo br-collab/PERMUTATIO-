@@ -146,10 +146,12 @@ def test_the_sealing_key_is_never_written() -> None:
 def test_refusals_notices_and_incidents_are_recorded() -> None:
     store = EventStore()
     registry, handoff, a, b = _world(store)
-    with pytest.raises(Refused):  # the reconciliation agent may not ask for "observe"
-        handoff.assign(Case1(), b, a, "observe")  # type: ignore[arg-type]
     task = handoff.assign(Case1(), a, b, "observe")  # type: ignore[arg-type]
     handoff.complete(task, b, "unchecked")  # type: ignore[arg-type]  # no source check
+    with pytest.raises(Refused):  # the reconciliation agent may not ask for "observe"
+        handoff.assign(Case1(), b, a, "observe")  # type: ignore[arg-type]
+    with pytest.raises(Refused):
+        handoff.assign(Case1(), a, b, "observe")  # type: ignore[arg-type]
     assert len(store.events("KYA_REFUSAL")) == sum(
         c["refusals"]
         for c in (handoff.behaviour(i) for i in ("SIM-client treasury", "SIM-reconciliation"))

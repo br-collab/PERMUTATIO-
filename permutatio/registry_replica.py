@@ -22,7 +22,9 @@ from typing import Any
 from permutatio.errors import PermutatioError
 from permutatio.ledger import EventRecord
 
-KYA_KINDS = frozenset({"KYA_ENROLLED", "KYA_DISABLED", "KYA_MANDATE_CHANGED", "KYA_KEY_ROTATED"})
+KYA_KINDS = frozenset(
+    {"KYA_ENROLLED", "KYA_DISABLED", "KYA_MANDATE_CHANGED", "KYA_KEY_ROTATED", "KYA_QUARANTINED"}
+)
 
 
 @dataclass(frozen=True)
@@ -41,7 +43,7 @@ class ReplicaAgent:
     tools: frozenset[str]
     autonomy: str
     status: str
-    """active, suspended or revoked, as last recorded. Expiry is computed by `status_at`."""
+    """active, quarantined, suspended or revoked. Expiry is computed by `status_at`."""
     disabled_by: str | None
     mandate_changes: int
     key_version: int = 1
@@ -107,6 +109,8 @@ class RegistryReplica:
                     key_since=datetime.fromisoformat(p["at"]),
                     key_rotations=current.key_rotations + 1,
                 )
+            elif e.kind == "KYA_QUARANTINED":
+                agents[p["instance"]] = _with(current, status="quarantined")
             elif e.kind == "KYA_DISABLED":
                 agents[p["instance"]] = _with(current, status=p["status"], disabled_by=p["by"])
             else:
