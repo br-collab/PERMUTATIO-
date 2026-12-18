@@ -11,7 +11,8 @@ disables nothing: an alert is a record for people (charter 8.9, section 4).
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -46,6 +47,14 @@ class AlertRule:
 class AlertPolicy:
     rules: tuple[AlertRule, ...]
     version: str = "inline"
+    acknowledge_within: Mapping[str, timedelta] = field(
+        default_factory=lambda: {
+            "CRITICAL": timedelta(minutes=15),
+            "HIGH": timedelta(hours=1),
+            "WARN": timedelta(hours=4),
+        }
+    )
+    """How long a notice may wait for a person to acknowledge it, by severity (ORDER 44)."""
 
     @classmethod
     def load(cls, data_dir: Path = DEFAULT_DATA_DIR) -> AlertPolicy:
@@ -68,7 +77,12 @@ class AlertPolicy:
                 raise PermutatioError(f"{r.id}: unknown severity or rearm")
             if not r.basis.strip() or not r.route.strip():
                 raise PermutatioError(f"{r.id}: a rule needs a basis and a route")
-        return cls(rules=rules, version=doc["version"])
+        ack = {k: timedelta(seconds=int(v)) for k, v in doc["acknowledge_within_seconds"].items()}
+        if set(ack) != set(SEVERITIES) or any(v <= timedelta(0) for v in ack.values()):
+            raise PermutatioError(
+                "acknowledge_within_seconds needs a positive time for each severity"
+            )
+        return cls(rules=rules, version=doc["version"], acknowledge_within=ack)
 
 
 class AlertTracker:

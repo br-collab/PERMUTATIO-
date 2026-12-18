@@ -317,6 +317,23 @@ _VIEWS = (
               json_extract(payload, '$.rule_codes') AS rule_codes,
               json_extract(payload, '$.at') AS at
        FROM events WHERE kind = 'KYA_ALERT' AND json_extract(payload, '$.alert_id') IS NOT NULL""",
+    """CREATE VIEW v_notices AS
+       SELECT e.seq,
+              CASE e.kind WHEN 'KYA_NOTICE' THEN 'MANDATE_BREACH' ELSE 'ALERT' END AS kind,
+              COALESCE(json_extract(e.payload, '$.alert_id'), 'MANDATE') AS alert_id,
+              COALESCE(json_extract(e.payload, '$.severity'), 'CRITICAL') AS severity,
+              COALESCE(json_extract(e.payload, '$.to'),
+                       json_extract(e.payload, '$.route')) AS recipient,
+              json_extract(e.payload, '$.instance') AS instance,
+              json_extract(e.payload, '$.at') AS raised_at,
+              a.by AS acknowledged_by, a.at AS acknowledged_at
+       FROM events e
+       LEFT JOIN (SELECT json_extract(payload, '$.notice') AS notice,
+                         json_extract(payload, '$.by') AS by,
+                         json_extract(payload, '$.at') AS at
+                  FROM events WHERE kind = 'KYA_NOTICE_ACK') a ON a.notice = e.seq
+       WHERE e.kind = 'KYA_NOTICE'
+          OR (e.kind = 'KYA_ALERT' AND json_extract(e.payload, '$.alert_id') IS NOT NULL)""",
     """CREATE VIEW v_agent_handoffs_with_reasons AS
        SELECT h.*, r.template AS reason
        FROM v_agent_handoffs h LEFT JOIN reasons r ON r.id = h.reason_id""",
@@ -628,6 +645,12 @@ EXAMPLES: tuple[Example, ...] = (
         "SELECT alert_id, severity, instance, refusals, route FROM v_agent_alerts ORDER BY seq",
     ),
     Example(
+        "notices-open",
+        "Which notices are still waiting for a bank person to acknowledge them?",
+        "SELECT seq, alert_id, severity, recipient, instance, raised_at FROM v_notices "
+        "WHERE acknowledged_by IS NULL ORDER BY seq",
+    ),
+    Example(
         "agent-refusals",
         "How often was each agent refused?",
         "SELECT instance, COUNT(*) AS refusals FROM v_agent_refusals "
@@ -769,6 +792,19 @@ def _scripted_agent_desk(lab: Any) -> None:
         checker="P-BOB",
     )
     desk.registry.disable("SIM-investigations", "revoked", by="P-BOB")
+    from permutatio.notices import NoticeBoard, acknowledge
+    from permutatio.release import Directory
+
+    bank_notice = next(
+        n for n in NoticeBoard.from_events(lab.store.events()).all() if n.kind == "ALERT"
+    )
+    acknowledge(
+        lab.store,
+        Directory.load(),
+        bank_notice.seq,
+        "P-ALICE",
+        datetime(2027, 3, 3, 12, 5, tzinfo=UTC),
+    )
 
 
 def _scripted_explanation(lab: Any) -> None:
