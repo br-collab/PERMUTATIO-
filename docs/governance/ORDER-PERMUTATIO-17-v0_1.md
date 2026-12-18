@@ -49,7 +49,7 @@ The draft orchestration order held everything. This order splits it. **Out of ma
 ## 5. Still open, not fixed here
 
 - The mandate is a hardcoded `routes` table. `Identity.mandate` is a string that nothing enforces.
-- The charter 8.9 metric of unvalidated handoffs is not counted.
+- The charter 8.9 metric of unvalidated handoffs was not counted. ORDER PERMUTATIO-20 counts it.
 - Whether `release.Directory` and `kya.Registry` should be one registry is recorded, not judged.
 - Charter 8.8 rule 4 (cryptographic authentication) holds for client agents through `signed_payment.py`, and not yet for internal agents, which use bearer tokens (D23).
 

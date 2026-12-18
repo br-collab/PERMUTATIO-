@@ -33,7 +33,7 @@ D23 asked how an internal agent should sign. **Default taken: `ssh-keygen` with 
 
 1. **The demo desk is not keyed.** `orchestration_demo.Desk` still enrolls agents without keys, because generating them needs `ssh-keygen` and a decision on where private keys live. Rule 4 therefore holds for any agent enrolled with a key, and not yet for the demo agents.
 2. **Key custody is not designed.** Who holds the private key, how it rotates and how a lost key is revoked are owner decisions (D24, below). Revoking the agent in the registry is the only revocation here.
-3. **Only `assign` is signed.** `complete` still authenticates the worker by token. Signing the result is the next increment, and it matters, since a result is what a human relies on.
+3. **Only `assign` was signed.** ORDER PERMUTATIO-20 signs `complete` as well.
 4. **The sandbox lacked `ssh-keygen`.** The logic tests run with a stand-in verifier. The real end-to-end test is skipped on a machine without the tool and is required in CI.
 
 ## 4. Owner decisions (proposed)

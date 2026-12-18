@@ -72,6 +72,7 @@ class Credential:
 HANDOFF_POLICY = "POL-001 v0.12 section 8.8 rule 5"
 MANDATE_POLICY = "POL-001 v0.12 section 8.8 rule 1"
 MONITOR_POLICY = "POL-001 v0.12 section 8.8 rule 6"
+UNVALIDATED_POLICY = "POL-001 v0.12 section 8.9 items 2 and 3"
 NOTICE_CHANNEL = "separate from the agent channel"
 SIGNING_NAMESPACE = "permutatio-kya-handoff-v1"
 SIGNING_POLICY = "POL-001 v0.12 section 8.8 rule 4"
@@ -119,11 +120,30 @@ def handoff_signing_bytes(
     return json.dumps(
         {
             "namespace": SIGNING_NAMESPACE,
+            "purpose": "request",
             "sender": sender,
             "recipient": recipient,
             "case": case,
             "task": task,
             "evidence_digest": digest(evidence),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode()
+
+
+def result_signing_bytes(task_id: str, worker: str, sender: str, case: str, result: str) -> bytes:
+    """The exact bytes a keyed agent signs to return a result. Another purpose, so a request
+    signature cannot be replayed as a result signature."""
+    return json.dumps(
+        {
+            "namespace": SIGNING_NAMESPACE,
+            "purpose": "result",
+            "task": task_id,
+            "worker": worker,
+            "sender": sender,
+            "case": case,
+            "result_digest": digest(result),
         },
         sort_keys=True,
         separators=(",", ":"),
@@ -282,6 +302,7 @@ class Handoff:
         self.audit: list[dict[str, object]] = []
         self.notices: list[dict[str, object]] = []
         self.alerts: list[dict[str, object]] = []
+        self.incidents: list[dict[str, object]] = []
         self._seal_key = token_bytes(32)
         self._last_seal = ""
         self._counts: dict[str, dict[str, int]] = defaultdict(
@@ -352,6 +373,7 @@ class Handoff:
         states: tuple[str, ...],
         outcome: str,
         result: str | None = None,
+        checked: bool | None = None,
     ) -> None:
         def identity_view(identity: Identity, status: str) -> dict[str, object]:
             return {
@@ -377,6 +399,7 @@ class Handoff:
             "sender": identity_view(item.sender, states[0]),
             "recipient": identity_view(item.recipient, states[1]),
             "submitted_result": result,
+            "checked_against_source": checked,
             "fallback_owner": item.recipient.owner if outcome == "held" else None,
             "prev_seal": self._last_seal,
         }
@@ -437,7 +460,18 @@ class Handoff:
         self._tasks[task_id] = item
         return task_id
 
-    def complete(self, task_id: str, worker_key: Credential, result: str) -> None:
+    def complete(
+        self,
+        task_id: str,
+        worker_key: Credential,
+        result: str,
+        *,
+        signature: str | None = None,
+        source_check: Callable[[str], bool] | None = None,
+    ) -> None:
+        """Accept a result. A keyed worker signs it (rule 4). `source_check` is the host's own
+        check of the result against its source (charter 8.9 item 3). With none supplied the
+        result is accepted but counted as an unvalidated handoff, which is an incident."""
         worker = self.registry.authenticate(worker_key)
         item = self._tasks.get(task_id)
         if item is None or task_id in self._closed or worker != item.recipient:
@@ -445,12 +479,52 @@ class Handoff:
             raise Refused()
         now = self.clock()
         states = tuple(self.registry.status(i, now) for i in (item.sender, worker))
+        if (self.signed_only or self.registry.is_keyed(worker.instance)) and not (
+            self.registry.signature_ok(
+                worker.instance,
+                result_signing_bytes(
+                    task_id, worker.instance, item.sender.instance, item.case, result
+                ),
+                signature,
+            )
+        ):
+            self._record(task_id, item, now, "completion", states, "held", result, False)
+            self._refused(worker.instance, now)
+            raise Refused()
         accepted = states == ("active", "active")
+        checked = source_check is not None and source_check(result)
+        if accepted and source_check is not None and not checked:
+            accepted = False
         self._record(
-            task_id, item, now, "completion", states, "accepted" if accepted else "held", result
+            task_id,
+            item,
+            now,
+            "completion",
+            states,
+            "accepted" if accepted else "held",
+            result,
+            checked,
         )
         self._closed.add(task_id)
         if not accepted:
             self._refused(worker.instance, now)
             raise Refused()
         self._counts[worker.instance]["completions"] += 1
+        if not checked:
+            self.incidents.append(
+                {
+                    "kind": "unvalidated handoff",
+                    "assignment": task_id,
+                    "instance": worker.instance,
+                    "at": now.isoformat(),
+                    "policy": UNVALIDATED_POLICY,
+                }
+            )
+
+    def unvalidated_handoffs(self) -> int:
+        """Accepted results not checked against their source (charter 8.9, daily metric)."""
+        return sum(
+            1
+            for row in self.audit
+            if row["outcome"] == "accepted" and row["checked_against_source"] is False
+        )
