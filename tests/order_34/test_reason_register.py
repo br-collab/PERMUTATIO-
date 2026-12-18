@@ -23,6 +23,8 @@ from permutatio.release import RuleRegister
 RELEASE = Path(__file__).resolve().parents[2] / "permutatio" / "release.py"
 RAW = json.loads((DEFAULT_DATA_DIR / "rules.json").read_text(encoding="utf-8"))
 REASONS = RAW.get("reasons", [])
+# A part is one sentence a computed reason is made of (ORDER 39). It is not a done(...) call.
+WHOLE = [r for r in REASONS if "part_of" not in r]
 
 
 def _skeleton(node: ast.expr) -> str | None:
@@ -64,7 +66,7 @@ def _sites() -> set[tuple[str, str | None, str | None, str | None]]:
 
 def _entries() -> set[tuple[str, str | None, str | None, str | None]]:
     return {
-        (r["code"], r.get("disposition"), r.get("template"), r.get("expression")) for r in REASONS
+        (r["code"], r.get("disposition"), r.get("template"), r.get("expression")) for r in WHOLE
     }
 
 
@@ -105,14 +107,14 @@ def test_each_entry_is_fixed_text_or_computed_never_both_or_neither() -> None:
 
 def test_no_fixed_text_is_claimed_by_two_entries() -> None:
     reg = RuleRegister.load()
-    for r in REASONS:
+    for r in WHOLE:
         if "template" not in r:
             continue
         sample = r["template"].replace("{}", "X1")
         hits = [
             e.id
             for e in reg.reasons.values()
-            if e.code == r["code"] and not e.is_computed and e.matches(sample)
+            if e.code == r["code"] and not e.is_computed and e.part_of is None and e.matches(sample)
         ]
         assert hits == [r["id"]], (r["id"], hits)
 
@@ -173,7 +175,7 @@ def test_the_worked_example_runs() -> None:
 
 def test_a_computed_reason_names_a_real_origin() -> None:
     root = RELEASE.parents[1]
-    computed = [r for r in REASONS if "expression" in r]
+    computed = [r for r in WHOLE if "expression" in r]
     assert computed
     for r in computed:
         text = (root / r["origin_file"]).read_text(encoding="utf-8")

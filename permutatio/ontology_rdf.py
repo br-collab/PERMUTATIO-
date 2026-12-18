@@ -144,9 +144,12 @@ def build(
             ("origin", "origin"),
             ("origin_file", "originFile"),
             ("origin_symbol", "originSymbol"),
+            ("joiner", "joiner"),
         ):
             if key in reason:
                 add(node, _p(pred), ("str", str(reason[key])))
+        if "part_of" in reason:
+            add(node, _p("partOf"), ("iri", _p(f"reason-{_safe(reason['part_of'], 'reason id')}")))
 
     return sorted(out, key=_sort_key)
 

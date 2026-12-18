@@ -263,6 +263,13 @@ _VIEWS = (
     """CREATE VIEW v_agents AS
        SELECT b.*, status_at(b.status, b.expires) AS status_as_of
        FROM v_agents_base b""",
+    """CREATE VIEW v_decision_reason_parts AS
+       SELECT p.seq, json_extract(e.payload, '$.order_id') AS order_id,
+              json_extract(e.payload, '$.code') AS code, p.position, p.part_id,
+              r.template AS sentence
+       FROM decision_reason_parts p
+       JOIN events e ON e.seq = p.seq
+       JOIN reasons r ON r.id = p.part_id""",
     """CREATE VIEW v_messages_out AS SELECT * FROM messages_out""",
     """CREATE VIEW v_returns AS
        SELECT r.seq, r.msg_id, r.return_id, r.original_uetr, r.amount, r.currency,
@@ -399,14 +406,28 @@ class QuerySession:
         )
         conn.execute(
             "CREATE TABLE reasons (id TEXT PRIMARY KEY, code TEXT, disposition TEXT, "
-            "template TEXT, expression TEXT, origin TEXT)"
+            "template TEXT, expression TEXT, origin TEXT, part_of TEXT)"
         )
         register = RuleRegister.load()
         conn.executemany(
-            "INSERT INTO reasons VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO reasons VALUES (?, ?, ?, ?, ?, ?, ?)",
             [
-                (r.id, r.code, r.disposition, r.template, r.expression, r.origin)
+                (r.id, r.code, r.disposition, r.template, r.expression, r.origin, r.part_of)
                 for r in register.reasons.values()
+            ],
+        )
+        conn.execute(
+            "CREATE TABLE decision_reason_parts (seq INTEGER, position INTEGER, part_id TEXT, "
+            "PRIMARY KEY (seq, position))"
+        )
+        conn.executemany(
+            "INSERT INTO decision_reason_parts VALUES (?, ?, ?)",
+            [
+                (e.seq, i, part)
+                for e in store.events("RELEASE_DECISION")
+                for i, part in enumerate(
+                    register.part_ids(e.payload["code"], e.payload["reason"]) or ()
+                )
             ],
         )
         conn.execute("CREATE TABLE decision_reasons (seq INTEGER PRIMARY KEY, reason_id TEXT)")
@@ -480,6 +501,13 @@ EXAMPLES: tuple[Example, ...] = (
         "Which registered reason produced each decision, and what did it say?",
         "SELECT order_id, disposition, reason_id, reason FROM v_decisions_with_reasons "
         "ORDER BY seq",
+    ),
+    Example(
+        "decision-reason-parts",
+        "On this day, which computed decision reasons are made of which registered sentences?",
+        "SELECT seq, order_id, code, position, part_id, sentence "
+        "FROM v_decision_reason_parts ORDER BY seq, position",
+        expect_empty=True,
     ),
     Example(
         "payment-trail",
