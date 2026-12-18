@@ -143,6 +143,76 @@ _VIEWS = (
        SELECT json_extract(payload, '$.order_id'), seq, 'released',
               json_extract(payload, '$.rail')
        FROM events WHERE kind = 'RELEASE_INTENT'""",
+    """CREATE VIEW v_agents AS
+       SELECT e.seq AS seq,
+              json_extract(e.payload, '$.registry') AS registry,
+              json_extract(e.payload, '$.instance') AS instance,
+              json_extract(e.payload, '$.role') AS role,
+              json_extract(e.payload, '$.principal') AS principal,
+              json_extract(e.payload, '$.owner') AS owner,
+              json_extract(e.payload, '$.scope') AS scope,
+              json_extract(e.payload, '$.operator') AS operator,
+              json_extract(e.payload, '$.model_version') AS model_version,
+              json_extract(e.payload, '$.expires') AS expires,
+              json_extract(e.payload, '$.keyed') AS keyed,
+              COALESCE((SELECT json_extract(m.payload, '$.new.autonomy') FROM events m
+                        WHERE m.kind = 'KYA_MANDATE_CHANGED'
+                          AND json_extract(m.payload, '$.registry')
+                              = json_extract(e.payload, '$.registry')
+                          AND json_extract(m.payload, '$.instance')
+                              = json_extract(e.payload, '$.instance')
+                        ORDER BY m.seq DESC LIMIT 1),
+                       json_extract(e.payload, '$.autonomy')) AS autonomy,
+              COALESCE((SELECT json_extract(m.payload, '$.new.tools') FROM events m
+                        WHERE m.kind = 'KYA_MANDATE_CHANGED'
+                          AND json_extract(m.payload, '$.registry')
+                              = json_extract(e.payload, '$.registry')
+                          AND json_extract(m.payload, '$.instance')
+                              = json_extract(e.payload, '$.instance')
+                        ORDER BY m.seq DESC LIMIT 1),
+                       json_extract(e.payload, '$.mandate_tools')) AS mandate_tools,
+              COALESCE((SELECT json_extract(d.payload, '$.status') FROM events d
+                        WHERE d.kind = 'KYA_DISABLED'
+                          AND json_extract(d.payload, '$.registry')
+                              = json_extract(e.payload, '$.registry')
+                          AND json_extract(d.payload, '$.instance')
+                              = json_extract(e.payload, '$.instance')
+                        ORDER BY d.seq DESC LIMIT 1), 'active') AS status,
+              (SELECT json_extract(d.payload, '$.by') FROM events d
+               WHERE d.kind = 'KYA_DISABLED'
+                 AND json_extract(d.payload, '$.registry') = json_extract(e.payload, '$.registry')
+                 AND json_extract(d.payload, '$.instance') = json_extract(e.payload, '$.instance')
+               ORDER BY d.seq DESC LIMIT 1) AS disabled_by
+       FROM events e WHERE e.kind = 'KYA_ENROLLED'""",
+    """CREATE VIEW v_agent_handoffs AS
+       SELECT seq,
+              json_extract(payload, '$.handoff') AS handoff,
+              json_extract(payload, '$.assignment') AS assignment,
+              json_extract(payload, '$.stage') AS stage,
+              json_extract(payload, '$.outcome') AS outcome,
+              json_extract(payload, '$.disposition') AS disposition,
+              json_extract(payload, '$.case') AS case_ref,
+              json_extract(payload, '$.task') AS task,
+              json_extract(payload, '$.sender.instance') AS sender,
+              json_extract(payload, '$.recipient.instance') AS recipient,
+              json_extract(payload, '$.checked_against_source') AS checked,
+              json_extract(payload, '$.submitted_result') AS result,
+              json_extract(payload, '$.at') AS at
+       FROM events WHERE kind = 'KYA_HANDOFF'""",
+    """CREATE VIEW v_agent_refusals AS
+       SELECT seq, json_extract(payload, '$.handoff') AS handoff,
+              json_extract(payload, '$.instance') AS instance,
+              json_extract(payload, '$.at') AS at
+       FROM events WHERE kind = 'KYA_REFUSAL'""",
+    """CREATE VIEW v_agent_mandate_changes AS
+       SELECT seq, json_extract(payload, '$.instance') AS instance,
+              json_extract(payload, '$.maker') AS maker,
+              json_extract(payload, '$.checker') AS checker,
+              json_extract(payload, '$.old.tools') AS old_tools,
+              json_extract(payload, '$.new.tools') AS new_tools,
+              json_extract(payload, '$.old.autonomy') AS old_autonomy,
+              json_extract(payload, '$.new.autonomy') AS new_autonomy
+       FROM events WHERE kind = 'KYA_MANDATE_CHANGED'""",
     """CREATE VIEW v_approvals AS
        SELECT seq,
               json_extract(payload, '$.order_id') AS order_id,
@@ -361,6 +431,38 @@ EXAMPLES: tuple[Example, ...] = (
         expect_empty=True,
     ),
     Example(
+        "agents",
+        "Which agents are registered, who runs them, what may they do and are they still active?",
+        "SELECT instance, role, principal, status, disabled_by, autonomy, mandate_tools "
+        "FROM v_agents ORDER BY seq",
+    ),
+    Example(
+        "agent-handoffs",
+        "What did the agents ask of each other, and what did the control plane decide?",
+        "SELECT assignment, stage, outcome, disposition, sender, recipient, task, checked "
+        "FROM v_agent_handoffs ORDER BY seq",
+    ),
+    Example(
+        "agent-refusals",
+        "How often was each agent refused?",
+        "SELECT instance, COUNT(*) AS refusals FROM v_agent_refusals "
+        "GROUP BY instance ORDER BY refusals DESC, instance",
+    ),
+    Example(
+        "agent-mandate-changes",
+        "Who changed an agent's mandate, who checked it, and from what to what?",
+        "SELECT instance, maker, checker, old_tools, new_tools, old_autonomy, new_autonomy "
+        "FROM v_agent_mandate_changes ORDER BY seq",
+    ),
+    Example(
+        "unvalidated-handoffs",
+        "Was any agent result accepted without a check against its source, "
+        "which charter 8.9 allows never (no rows is the healthy answer)?",
+        "SELECT seq, assignment, sender, recipient, at FROM v_agent_handoffs "
+        "WHERE outcome = 'accepted' AND checked = 0 ORDER BY seq",
+        expect_empty=True,
+    ),
+    Example(
         "decisions",
         "What did the release engine decide for each payment, in order?",
         "SELECT seq, order_id, disposition, code, rail FROM v_release_decisions ORDER BY seq",
@@ -447,7 +549,30 @@ def demo_day() -> Any:
     with contextlib.suppress(NotReleased):
         lab.send(third)
     _scripted_explanation(lab)
+    _scripted_agent_desk(lab)
     return lab
+
+
+def _scripted_agent_desk(lab: Any) -> None:
+    """A small agent desk on the same store: one case handed on and checked, one request
+    refused, a mandate widened by two people, and one agent revoked (ORDER PERMUTATIO-36)."""
+    from permutatio.kya import AgentMandate, Refused
+    from permutatio.orchestration_demo import Case, Desk, Evidence
+
+    desk = Desk("Commercial / USD-EUR", store=lab.store)
+    case = Case("SIM-DESK-CASE-1", "Commercial / USD-EUR", Evidence.CLEARER_RECEIPT_MISSING)
+    desk.run(case)
+    with contextlib.suppress(Refused):  # an investigator may not ask a client treasury to observe
+        desk.control.assign(
+            case, desk.workers["investigations"], desk.workers["reconciliation"], "observe"
+        )
+    desk.registry.change_mandate(
+        "SIM-reconciliation",
+        AgentMandate(frozenset({"investigate", "observe"}), "A1"),
+        maker="P-ALICE",
+        checker="P-BOB",
+    )
+    desk.registry.disable("SIM-investigations", "revoked", by="P-BOB")
 
 
 def _scripted_explanation(lab: Any) -> None:

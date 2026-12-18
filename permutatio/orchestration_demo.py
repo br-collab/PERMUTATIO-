@@ -10,6 +10,7 @@ from enum import Enum
 
 from . import SIMULATOR_MARKER
 from .kya import HANDOFF_POLICY, AgentMandate, Handoff, Identity, Refused, Registry
+from .ledger import EventStore
 
 
 class Evidence(Enum):
@@ -58,10 +59,15 @@ MANDATES = {
 class Desk:
     """One simulated desk, one scope. No payment, approval or ledger interface."""
 
-    def __init__(self, scope: str, clock: Callable[[], datetime] | None = None) -> None:
+    def __init__(
+        self,
+        scope: str,
+        clock: Callable[[], datetime] | None = None,
+        store: EventStore | None = None,
+    ) -> None:
         clock = clock or (lambda: datetime(2027, 3, 3, 12, tzinfo=UTC))
-        self.registry = Registry()
-        self.control = Handoff(self.registry, clock, scope, "Talvane Bank")
+        self.registry = Registry(store=store)
+        self.control = Handoff(self.registry, clock, scope, "Talvane Bank", store=store)
         self.workers = {}
         for role, principal, owner in [
             ("client treasury", "Corbel Packaging", "client treasurer"),
