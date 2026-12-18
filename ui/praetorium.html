@@ -575,7 +575,7 @@
     const c = AG.counts;
     document.getElementById("ag-figs").innerHTML = [
       ["Agents registered", c.agents], ["Stopped by the system", c.quarantined_ever], ["Revoked by a person", c.revoked],
-      ["Open notices", c.open_notices], ["Overdue notices", c.overdue_notices], ["Keys rotated", c.rotations],
+      ["Open notices", c.open_notices], ["Overdue notices", c.overdue_notices], ["Acknowledged late", c.late_acknowledged], ["Keys rotated", c.rotations],
     ].map(([label, n]) => `<div><span>${esc(label)}</span><b>${esc(n)}</b></div>`).join("");
     document.getElementById("ag-agents").innerHTML = AG.agents.map(a => {
       const st = AST[a.status] || [String(a.status).toUpperCase(), "unknown"];
@@ -588,7 +588,9 @@
         <td data-l="Signing key">${key}</td></tr>`;
     }).join("");
     document.getElementById("ag-notices").innerHTML = AG.notices.map(n => {
-      const state = n.state === "ACKNOWLEDGED" ? `${chip("ACKNOWLEDGED", "pass")}<div class="sub">By ${esc(n.acknowledged_by)} at ${esc(when(n.acknowledged_at))}.</div>`
+      const by = `<div class="sub">By ${esc(n.acknowledged_by)} at ${esc(when(n.acknowledged_at))}.</div>`;
+      const state = n.state === "ACKNOWLEDGED ON TIME" ? chip("ACKNOWLEDGED ON TIME", "pass") + by
+        : n.state === "ACKNOWLEDGED LATE" ? chip("ACKNOWLEDGED LATE", "hold") + by
         : n.overdue ? chip("OVERDUE", "block") : chip("OPEN", "hold");
       return `<tr><td data-l="Notice"><b>${esc(n.kind === "ALERT" ? "Alert" : "Mandate breach")}</b><div class="sub">${esc(n.subject)}</div></td>
         <td data-l="Severity">${chip(n.severity, SEV[n.severity] || "unknown")}</td>

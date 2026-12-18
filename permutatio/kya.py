@@ -346,10 +346,13 @@ class Registry:
             since = self.key_since(instance)
             if since is None or now - since < self.key_policy.cryptoperiod:
                 raise ValueError("scheduled rotation requires a known, due key")
+            retire_by = since + self.key_policy.cryptoperiod + self.key_policy.overlap
         old = self._keys[instance]
         version = self._key_version[instance] + 1
         if reason == SCHEDULED:
-            self._previous_key[instance] = (old, now + self.key_policy.overlap)
+            # The retired key is accepted until its absolute deadline, which a late rotation
+            # cannot move: the key's own start plus the cryptoperiod plus the overlap.
+            self._previous_key[instance] = (old, min(now + self.key_policy.overlap, retire_by))
         else:
             self._previous_key.pop(instance, None)
         self._keys[instance] = new_public_key
@@ -393,6 +396,10 @@ class Registry:
         if not by.strip() or by in self._entries:
             raise ValueError("a person must be named; an agent cannot disable an agent")
         identity, secret, previous = self._entries[instance]
+        if not self._may_disable(by, identity):
+            raise ValueError(
+                f"{by} is not a registered person of the bank or of the agent's principal"
+            )
         if previous == "revoked":
             raise ValueError("revocation is terminal")
         self._entries[instance] = (identity, secret, status)
@@ -401,6 +408,18 @@ class Registry:
             "KYA_DISABLED",
             {"instance": instance, "status": status, "previous": previous, "by": by},
         )
+
+    @staticmethod
+    def _may_disable(by: str, identity: Identity) -> bool:
+        """Charter 8.8: the client and the bank can each revoke. One registered person is enough.
+
+        A registered person is a name in the people register. A person of the bank may stop any
+        agent. A person of another organisation may stop only an agent whose principal is theirs.
+        """
+        directory = Directory.load()
+        if by not in directory.names:
+            return False
+        return directory.is_bank_staff(by) or directory.names[by].get("org") == identity.principal
 
     def mandate_of(self, instance: str) -> AgentMandate:
         return self._mandates[instance]

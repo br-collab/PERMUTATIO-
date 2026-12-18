@@ -167,7 +167,7 @@ def main() -> None:
             case, desk.workers["reconciliation"], desk.workers["investigations"], "investigate"
         )
         worker = desk.registry.authenticate(desk.workers["investigations"])
-        desk.registry.disable(worker.instance, by=worker.owner)
+        desk.registry.disable(worker.instance, by="P-ALICE")
         with contextlib.suppress(Refused):
             desk.control.complete(
                 task,

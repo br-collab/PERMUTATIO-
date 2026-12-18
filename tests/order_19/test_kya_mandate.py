@@ -125,7 +125,7 @@ def test_a_blank_maker_or_checker_is_refused(blank: str) -> None:
 
 def test_a_revoked_agent_cannot_be_given_a_new_mandate() -> None:
     d = desk()
-    d.registry.disable(treasury(d), by="client treasurer")
+    d.registry.disable(treasury(d), by="P-ALICE")
     with pytest.raises(ValueError, match="revoked"):
         narrow(d, treasury(d), AgentMandate(frozenset({"observe"}), "A1"))
 

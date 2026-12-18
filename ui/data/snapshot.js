@@ -92,6 +92,7 @@ window.SNAPSHOT = {
    "agents": 4,
    "alerts": 1,
    "keyed": 1,
+   "late_acknowledged": 0,
    "open_notices": 1,
    "overdue_notices": 1,
    "quarantined_ever": 1,
@@ -106,12 +107,13 @@ window.SNAPSHOT = {
     "due": "2027-03-03T12:15:00+00:00",
     "instance": "SIM-investigations",
     "kind": "MANDATE_BREACH",
+    "late": false,
     "overdue": true,
     "raised_at": "2027-03-03T12:00:00+00:00",
     "recipient": "Talvane Bank",
     "seq": 101,
     "severity": "CRITICAL",
-    "state": "OPEN",
+    "state": "OVERDUE",
     "subject": "SIM-investigations asked outside its mandate (task observe)"
    },
    {
@@ -121,12 +123,13 @@ window.SNAPSHOT = {
     "due": "2027-03-03T12:15:00+00:00",
     "instance": "SIM-investigations",
     "kind": "ALERT",
+    "late": false,
     "overdue": false,
     "raised_at": "2027-03-03T12:00:00+00:00",
     "recipient": "bank payments operations and the agent's principal",
     "seq": 103,
     "severity": "CRITICAL",
-    "state": "ACKNOWLEDGED",
+    "state": "ACKNOWLEDGED ON TIME",
     "subject": "SIM-investigations: 1 refusals (KYAM) in 86400 seconds"
    }
   ],

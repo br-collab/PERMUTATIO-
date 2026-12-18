@@ -186,7 +186,7 @@ def test_the_signed_bytes_name_the_namespace_and_every_field() -> None:
 
 def test_a_revoked_keyed_agent_is_held_even_with_a_valid_signature() -> None:
     world = World()
-    world.registry.disable(world.sender_id.instance, by="client treasurer")
+    world.registry.disable(world.sender_id.instance, by="P-ALICE")
     with pytest.raises(Refused):
         world.assign(signature=sign("PUB-SENDER", world.payload()))
     assert last(world)["outcome"] == "held"

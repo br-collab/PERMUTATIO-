@@ -39,8 +39,8 @@ def _world() -> tuple[Registry, EventStore]:
         "SIM-b", AgentMandate(frozenset({"investigate", "observe"}), "A2"),
         maker="P-ALICE", checker="P-BOB",
     )  # fmt: skip
-    reg.disable("SIM-a", "suspended", by="p.one")
-    reg.disable("SIM-c", "revoked", by="p.two")
+    reg.disable("SIM-a", "suspended", by="P-ALICE")
+    reg.disable("SIM-c", "revoked", by="P-BOB")
     return reg, store
 
 
@@ -64,7 +64,7 @@ def test_the_replica_records_changes_and_who_disabled() -> None:
     b = replica.agent("SIM-b")
     assert b is not None and b.mandate_changes == 1 and b.autonomy == "A2"
     c = replica.agent("SIM-c")
-    assert c is not None and c.status == "revoked" and c.disabled_by == "p.two"
+    assert c is not None and c.status == "revoked" and c.disabled_by == "P-BOB"
 
 
 def test_up_to_a_sequence_shows_the_register_as_it_was() -> None:
