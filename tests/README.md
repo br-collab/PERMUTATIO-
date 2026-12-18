@@ -4,6 +4,7 @@ One folder per build order, so every test traces back to the order that required
 
 | Folder | Order | What it proves | State |
 |---|---|---|---|
+| `order_30/` | PERMUTATIO-30, the model-call record | Uncited, fabricated and out-of-scope citations are removed; output is retained exactly and tampering is detected; the review is repeatable | Passing |
 | `order_29/` | PERMUTATIO-29, the query layer | Every write is refused; the real store is untouched; snapshots do not see later events; rows and time are capped; every example runs | Passing |
 | `order_28/` | PERMUTATIO-28, revoking a beneficiary | One bank human can revoke; a client or agent cannot; an approved payment is held; reinstating needs a new call-back; replay keeps it | Passing |
 | `order_27/` | PERMUTATIO-27, bank-side call-back | A client's treasurer cannot verify a beneficiary or change a number; two bank people can; the client still approves the payment | Passing |

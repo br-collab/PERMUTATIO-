@@ -74,6 +74,17 @@ _VIEWS = (
               json_extract(payload, '$.reason') AS reason
        FROM events
        WHERE kind IN ('BENEFICIARY_PROPOSED', 'BENEFICIARY_VERIFIED', 'BENEFICIARY_REVOKED')""",
+    """CREATE VIEW v_model_calls AS
+       SELECT seq,
+              json_extract(payload, '$.call_id') AS call_id,
+              json_extract(payload, '$.case') AS case_id,
+              json_extract(payload, '$.model') AS model,
+              json_extract(payload, '$.model_version') AS model_version,
+              json_extract(payload, '$.prompt_version') AS prompt_version,
+              json_extract(payload, '$.prompt_digest') AS prompt_digest,
+              json_extract(payload, '$.inputs') AS inputs,
+              json_extract(payload, '$.output_digest') AS output_digest
+       FROM events WHERE kind = 'MODEL_CALL'""",
     """CREATE VIEW v_callback_changes AS
        SELECT seq,
               json_extract(payload, '$.principal') AS principal,
@@ -204,6 +215,12 @@ EXAMPLES: tuple[Example, ...] = (
         "WHERE event = 'REVOKED' ORDER BY seq",
     ),
     Example(
+        "model-calls",
+        "Which model calls are on the record, with which versions and inputs?",
+        "SELECT call_id, case_id, model, model_version, prompt_version, inputs "
+        "FROM v_model_calls ORDER BY seq",
+    ),
+    Example(
         "event-counts",
         "How many events of each kind does the day hold?",
         "SELECT kind, COUNT(*) AS events FROM v_events GROUP BY kind ORDER BY events DESC, kind",
@@ -247,7 +264,32 @@ def demo_day() -> Any:
     )
     with contextlib.suppress(NotReleased):
         lab.send(third)
+    _scripted_explanation(lab)
     return lab
+
+
+def _scripted_explanation(lab: Any) -> None:
+    """A stand-in for a model asked why a payment was held: one cited statement, one not.
+    No model is called (ORDER PERMUTATIO-30)."""
+    from permutatio.model_record import ModelLog
+
+    held = lab.store.events("RELEASE_DECISION")[-1]
+    raw = json.dumps(
+        {
+            "statements": [
+                {
+                    "text": f"{held.payload['order_id']} was held with code BENE.",
+                    "citations": [{"seq": held.seq, "quote": "BENE"}],
+                },
+                {"text": "The supplier is probably a fraud.", "citations": []},
+            ]
+        }
+    )
+    ModelLog(lab.store).record(
+        case=str(held.payload["order_id"]), model="scripted-stand-in", model_version="0",
+        prompt_version="why-held-1", prompt="Explain why this payment was held.",
+        inputs=[held.seq], raw_output=raw,
+    )  # fmt: skip
 
 
 def _with_account(name: str, account: str) -> Any:
