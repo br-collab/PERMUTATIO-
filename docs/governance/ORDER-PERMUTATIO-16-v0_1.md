@@ -22,7 +22,7 @@ SIMULATOR, NO REAL MONEY, NOT A BANK.
 ## 0. The findings to read first
 
 1. **Seven class names are defined in more than one module, and each pair is a different thing.** `Party` (three modules: `correspondent.py`, `escrow.py`, `messages/model.py`), `Kind` (`decisions.py`, `fx.py`), `Assessment` (`decisions.py`, `rails.py`), `Outcome` (`escrow.py`, `reservations.py`), `Hour` (`intraday.py`, `weekend.py`), `Reconciliation` (`messages/lab.py`, `recon.py`) and `Funding` (a dataclass in `payroll_chain.py`, an enum of the six funding answers in `rails.py`). An ontology that keyed on the bare name would merge them. This order keeps them apart and makes the test refuse an undeclared one.
-2. **The Know Your Agent code implements part of charter 8.8.** The charter register has seven fields: Identity, Principal, Operator, Mandate, Model, Revocation, Evidence. `kya.Identity` has eight fields (instance, owner, principal, scope, role, version, mandate, expires). Operator has no field. Model is only a `version`. Revocation exists as behaviour (`Registry.disable`), not as a field. The charter says KYA signs with a registered key (8.8 rule 4); `kya.py` issues a host token. Signing appears to live in `signed_payment.py` (its tests generate ed25519 keys with `ssh-keygen`), which this order did not review. This may be intended for an offline first increment. Test `test_kya_identity_records_the_operator` records the Operator gap as a strict expected failure.
+2. **The Know Your Agent code implements part of charter 8.8.** The charter register has seven fields: Identity, Principal, Operator, Mandate, Model, Revocation, Evidence. `kya.Identity` has eight fields (instance, owner, principal, scope, role, version, mandate, expires). Operator had no field when this order was written (built in ORDER PERMUTATIO-17). Model was only a `version`. Revocation existed as behaviour (`Registry.disable`), not as a field. The charter says KYA signs with a registered key (8.8 rule 4); `kya.py` issues a host token. Signing appears to live in `signed_payment.py` (its tests generate ed25519 keys with `ssh-keygen`), which this order did not review. This may be intended for an offline first increment. Test `test_kya_identity_records_the_operator` recorded the Operator gap as a strict expected failure. ORDER PERMUTATIO-17 closed it and the marker is removed.
 3. **Charter 8.2 to 8.8 and the code agree on two vocabularies.** The five authority tiers A0 to A4 (`release.Tier`) and the four dispositions PASS, HOLD, BLOCK, INDETERMINATE (`rails.Disposition`) match the charter exactly.
 4. **Two registries exist.** `release.Directory` holds registered people and agents with their logins. `kya.Registry` holds agent instances with credentials. This order records both and does not judge whether they should be one.
 
@@ -72,8 +72,8 @@ Retrieved 17 Dec 2026 during planning. Nothing here is used yet.
 | Id | Question | This order's default |
 |---|---|---|
 | D20 | Seven class names are defined twice or three times. Rename them in code (a separate order), or only namespace them in the ontology? | Ontology only. No code is edited |
-| D21 | Add an Operator field to `kya.Identity`, and what to call it? | Not added. The strict expected failure waits for your decision. The name `operator` is the charter's word, not a choice |
+| D21 | Add an Operator field to `kya.Identity`, and what to call it? | Built in ORDER PERMUTATIO-17 under the charter's own word, `operator` |
 
 ## 6. Tests
 
-`tests/order_16/test_ontology_sources.py`: nine tests pass and one is a strict expected failure. When D21 is built the failing test passes, CI turns red, and its marker is removed.
+`tests/order_16/test_ontology_sources.py`: all ten tests pass. The Operator test was a strict expected failure until ORDER PERMUTATIO-17 built the field, and its marker is now removed.

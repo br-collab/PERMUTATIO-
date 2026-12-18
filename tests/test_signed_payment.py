@@ -43,6 +43,10 @@ class SignedPaymentTests(unittest.TestCase):
                 "1",
                 "quote",
                 expires,
+                "SIM-operator/Brightwell treasury team",
+                "none, rules only",
+                "none, rules only",
+                "not applicable, rules only",
             )
         )
         pricing = registry.enroll(
@@ -55,6 +59,10 @@ class SignedPaymentTests(unittest.TestCase):
                 "1",
                 "quote",
                 expires,
+                "SIM-operator/Talvane FX desk",
+                "none, rules only",
+                "none, rules only",
+                "not applicable, rules only",
             )
         )
         terms = negotiate(

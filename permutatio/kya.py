@@ -1,10 +1,21 @@
-"""Single-threaded simulator control plane. Workers receive tokens and task IDs only."""
+"""Single-threaded simulator control plane. Workers receive tokens and task IDs only.
 
+Charter 8.8 (Know Your Agent), as built: the register (Identity), who disabled an agent
+(Registry.disable), the mandate rule (BLOCK, logged, the principal told on a separate
+channel), the sealed audit (Handoff.audit_intact) and per-agent monitoring (Handoff.behaviour).
+A refusal returns no reason to the agent that asked (charter 8.9, one deliberate difference).
+
+SIMULATOR, NO REAL MONEY, NOT A BANK.
+"""
+
+import hmac
+import json
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from hashlib import sha256
-from secrets import compare_digest, token_urlsafe
+from secrets import compare_digest, token_bytes, token_urlsafe
 from typing import Protocol
 
 
@@ -29,6 +40,8 @@ class HandoffCase(Protocol):
 
 @dataclass(frozen=True)
 class Identity:
+    """One register entry (charter 8.8). Every field is required and none may be blank."""
+
     instance: str
     owner: str
     principal: str
@@ -37,6 +50,14 @@ class Identity:
     version: str
     mandate: str
     expires: datetime
+    operator: str
+    """Who runs the agent, and where (charter 8.8, Operator)."""
+    model_version: str
+    """The model or rule version the agent runs (charter 8.8, Model)."""
+    prompt_version: str
+    """The prompt version, or a statement that the agent has none (charter 8.8, Model)."""
+    validation_status: str
+    """The model's validation status, declared and not trusted (charter 8.8, Model)."""
 
 
 @dataclass(frozen=True)
@@ -46,6 +67,11 @@ class Credential:
 
 
 HANDOFF_POLICY = "POL-001 v0.12 section 8.8 rule 5"
+MANDATE_POLICY = "POL-001 v0.12 section 8.8 rule 1"
+MONITOR_POLICY = "POL-001 v0.12 section 8.8 rule 6"
+NOTICE_CHANNEL = "separate from the agent channel"
+DISPOSITION = {"assigned": "PASS", "accepted": "PASS", "held": "HOLD", "blocked": "BLOCK"}
+"""Audit outcome to the charter's disposition words (section 8.6)."""
 
 
 class Refused(PermissionError):
@@ -62,6 +88,7 @@ class Registry:
 
     def __init__(self) -> None:
         self._entries: dict[str, tuple[Identity, str, str]] = {}
+        self._disabled_by: dict[str, str] = {}
 
     def enroll(self, identity: Identity) -> Credential:
         if (
@@ -74,13 +101,20 @@ class Registry:
         self._entries[identity.instance] = (identity, digest(token), "active")
         return Credential(identity.instance, token)
 
-    def disable(self, instance: str, status: str = "revoked") -> None:
+    def disable(self, instance: str, status: str = "revoked", *, by: str) -> None:
+        """Revoke or suspend at once, and record who did it. Only a person may (charter 8.8)."""
         if status not in {"revoked", "suspended"}:
             raise ValueError("unsupported status")
+        if not by.strip() or by in self._entries:
+            raise ValueError("a person must be named; an agent cannot disable an agent")
         identity, secret, previous = self._entries[instance]
         if previous == "revoked":
             raise ValueError("revocation is terminal")
         self._entries[instance] = (identity, secret, status)
+        self._disabled_by[instance] = by
+
+    def disabled_by(self, instance: str) -> str | None:
+        return self._disabled_by.get(instance)
 
     def authenticate(self, credential: Credential) -> Identity:
         entry = self._entries.get(credential.instance)
@@ -103,18 +137,98 @@ class Assignment:
 
 
 class Handoff:
-    """Control-plane methods are called by the trusted simulator host."""
+    """Control-plane methods are called by the trusted simulator host.
+
+    `alert_after` refusals inside `alert_window` raise an alert (charter 8.8 rule 6). The
+    charter does not say how many or how long, so both are None unless the owner sets them
+    (proposed decision D22). Refusals are counted either way.
+    """
 
     def __init__(
-        self, registry: Registry, clock: Callable[[], datetime], scope: str, bank: str
+        self,
+        registry: Registry,
+        clock: Callable[[], datetime],
+        scope: str,
+        bank: str,
+        *,
+        alert_after: int | None = None,
+        alert_window: timedelta | None = None,
     ) -> None:
+        if (alert_after is None) != (alert_window is None):
+            raise ValueError("set both the alert count and its window, or neither")
+        if alert_after is not None and alert_after < 1:
+            raise ValueError("the alert count must be at least one")
         self.registry = registry
         self.clock = clock
         self.scope = scope
         self.bank = bank
+        self.alert_after = alert_after
+        self.alert_window = alert_window
         self._tasks: dict[str, Assignment] = {}
         self._closed: set[str] = set()
         self.audit: list[dict[str, object]] = []
+        self.notices: list[dict[str, object]] = []
+        self.alerts: list[dict[str, object]] = []
+        self._seal_key = token_bytes(32)
+        self._last_seal = ""
+        self._counts: dict[str, dict[str, int]] = defaultdict(
+            lambda: {"requests": 0, "completions": 0, "refusals": 0}
+        )
+        self._refusal_times: dict[str, list[datetime]] = defaultdict(list)
+
+    def _seal(self, body: dict[str, object]) -> str:
+        text = json.dumps(body, sort_keys=True, separators=(",", ":"), default=str)
+        return hmac.new(self._seal_key, text.encode(), sha256).hexdigest()
+
+    def audit_intact(self) -> bool:
+        """True when every record's seal checks, in order, with none changed, added or removed."""
+        previous = ""
+        for record in self.audit:
+            body = {k: v for k, v in record.items() if k != "seal"}
+            if body.get("prev_seal") != previous:
+                return False
+            if not compare_digest(str(record.get("seal")), self._seal(body)):
+                return False
+            previous = str(record["seal"])
+        return previous == self._last_seal
+
+    def behaviour(self, instance: str) -> dict[str, int]:
+        """Requests made, completions accepted and refusals, for one authenticated agent."""
+        return dict(self._counts.get(instance, {"requests": 0, "completions": 0, "refusals": 0}))
+
+    def _refused(self, instance: str, now: datetime) -> None:
+        self._counts[instance]["refusals"] += 1
+        if self.alert_after is None or self.alert_window is None:
+            return
+        recent = [t for t in self._refusal_times[instance] if now - t < self.alert_window]
+        recent.append(now)
+        self._refusal_times[instance] = recent
+        if len(recent) >= self.alert_after:
+            self.alerts.append(
+                {
+                    "instance": instance,
+                    "refusals": len(recent),
+                    "window_seconds": int(self.alert_window.total_seconds()),
+                    "at": now.isoformat(),
+                    "policy": MONITOR_POLICY,
+                }
+            )
+
+    def _notify(self, item: Assignment, now: datetime) -> None:
+        """Tell the requesting agent's principal, outside the agent channel (rule 1)."""
+        self.notices.append(
+            {
+                "to": item.sender.principal,
+                "channel": NOTICE_CHANNEL,
+                "disposition": "BLOCK",
+                "instance": item.sender.instance,
+                "recipient": item.recipient.instance,
+                "case": item.case,
+                "task": item.task,
+                "at": now.isoformat(),
+                "policy": MANDATE_POLICY,
+            }
+        )
 
     def _record(
         self,
@@ -127,25 +241,33 @@ class Handoff:
         result: str | None = None,
     ) -> None:
         def identity_view(identity: Identity, status: str) -> dict[str, object]:
-            return {**asdict(identity), "expires": identity.expires.isoformat(), "status": status}
-
-        self.audit.append(
-            {
-                "assignment": task_id,
-                "policy": HANDOFF_POLICY,
-                "case": item.case,
-                "evidence": item.evidence,
-                "evidence_digest": digest(item.evidence),
-                "task": item.task,
-                "at": now.isoformat(),
-                "stage": stage,
-                "outcome": outcome,
-                "sender": identity_view(item.sender, states[0]),
-                "recipient": identity_view(item.recipient, states[1]),
-                "submitted_result": result,
-                "fallback_owner": item.recipient.owner if outcome == "held" else None,
+            return {
+                **asdict(identity),
+                "expires": identity.expires.isoformat(),
+                "status": status,
+                "disabled_by": self.registry.disabled_by(identity.instance),
             }
-        )
+
+        body: dict[str, object] = {
+            "assignment": task_id,
+            "policy": HANDOFF_POLICY,
+            "case": item.case,
+            "evidence": item.evidence,
+            "evidence_digest": digest(item.evidence),
+            "task": item.task,
+            "at": now.isoformat(),
+            "stage": stage,
+            "outcome": outcome,
+            "disposition": DISPOSITION[outcome],
+            "sender": identity_view(item.sender, states[0]),
+            "recipient": identity_view(item.recipient, states[1]),
+            "submitted_result": result,
+            "fallback_owner": item.recipient.owner if outcome == "held" else None,
+            "prev_seal": self._last_seal,
+        }
+        seal = self._seal(body)
+        self.audit.append({**body, "seal": seal})
+        self._last_seal = seal
 
     def assign(
         self, case: HandoffCase, sender_key: Credential, recipient_key: Credential, task: str
@@ -160,16 +282,25 @@ class Handoff:
         item = Assignment(case.reference, case.evidence.value, task, sender, recipient)
         now = self.clock()
         states = tuple(self.registry.status(i, now) for i in (sender, recipient))
-        permitted = (
-            states == ("active", "active")
-            and case.scope == self.scope
+        in_mandate = (
+            case.scope == self.scope
             and sender.scope == recipient.scope == case.scope
             and routes.get(task)
             == ((sender.role, sender.principal), (recipient.role, recipient.principal))
         )
+        if not in_mandate:
+            outcome = "blocked"
+        elif states == ("active", "active"):
+            outcome = "assigned"
+        else:
+            outcome = "held"
         task_id = token_urlsafe(16)
-        self._record(task_id, item, now, "dispatch", states, "assigned" if permitted else "held")
-        if not permitted:
+        self._record(task_id, item, now, "dispatch", states, outcome)
+        self._counts[sender.instance]["requests"] += 1
+        if outcome == "blocked":
+            self._notify(item, now)
+        if outcome != "assigned":
+            self._refused(sender.instance, now)
             raise Refused()
         self._tasks[task_id] = item
         return task_id
@@ -178,6 +309,7 @@ class Handoff:
         worker = self.registry.authenticate(worker_key)
         item = self._tasks.get(task_id)
         if item is None or task_id in self._closed or worker != item.recipient:
+            self._refused(worker.instance, self.clock())
             raise Refused()
         now = self.clock()
         states = tuple(self.registry.status(i, now) for i in (item.sender, worker))
@@ -187,4 +319,6 @@ class Handoff:
         )
         self._closed.add(task_id)
         if not accepted:
+            self._refused(worker.instance, now)
             raise Refused()
+        self._counts[worker.instance]["completions"] += 1
