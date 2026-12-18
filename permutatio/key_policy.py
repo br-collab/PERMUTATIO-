@@ -99,9 +99,9 @@ class Rotator:
         for instance in self.due(now):
             version = self.registry.key_version(instance) + 1
             self.registry._rotate_key(
-                automated=True,
                 instance,
                 self._generate(instance, version),
+                automated=True,
                 reason=SCHEDULED,
                 generated_by=SERVICE_GENERATOR,
                 held_in=SERVICE_VAULT,
