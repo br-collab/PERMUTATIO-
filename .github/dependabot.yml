@@ -1,0 +1,14 @@
+# Dependabot version updates. Pull requests go through the same ruleset and CI as any change.
+# Monthly and capped, so they do not crowd out build orders.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 2
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 2
