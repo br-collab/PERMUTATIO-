@@ -36,7 +36,7 @@ jobs:
             grep -qi '^<!doctype' "$f" || { printf '%s\n' '<!doctype html>' '<html lang="en">' '<meta charset="utf-8">' '<meta name="viewport" content="width=device-width, initial-scale=1">' | cat - "$f" > "$f.tmp" && mv "$f.tmp" "$f"; }
           done
           ls -R _site | head -50
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: _site
