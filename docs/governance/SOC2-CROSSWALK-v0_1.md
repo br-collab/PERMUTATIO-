@@ -46,3 +46,15 @@ The repository settings above could not be changed from the build session: its c
 ## 3. If a hosted service is ever offered
 
 Start the records a Type II audit samples from day one: access reviews, change approvals (already kept), incident records and vendor reviews. Add a second approving identity so code owner review can be required.
+
+## Annex A (211625Z DEC 26): corrections from the red team review
+
+See `REVIEW-REDTEAM-2026-12-21.md`. The body above stands as first written; these ratings are corrected:
+
+| Criterion | Was | Corrected | Why |
+|---|---|---|---|
+| CC4, CC5 | Met | Partial | Mutation evidence is a recorded practice, not a CI gate, so a later change can weaken a test unseen |
+| CC6 | Partial | Partial, and the main gap | Zero required approvals: an agent session with push access can merge its own control change |
+| CC8 | Met | Partial | Green CI is not authorisation when the same change can edit code and tests and merge without review |
+| CC9 | Met | Partial | pip-audit finds only known vulnerabilities; CI tools are pinned by version, not hash; Dependabot updates need human review |
+| C1, P | Not applicable, "enforced" | Not applicable, **not enforced** | Only some registers are tested as synthetic; no CI check rejects real identifiers repository-wide |
