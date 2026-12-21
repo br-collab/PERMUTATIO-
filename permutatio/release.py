@@ -43,7 +43,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from permutatio import signed_payment
+from permutatio import scoped_agent, signed_payment
 from permutatio.clock import Clock
 from permutatio.errors import PermutatioError
 from permutatio.ledger import EventStore
@@ -1096,7 +1096,9 @@ class ReleaseEngine:
             sdisp2, sreason2 = self._screening(order, digest)
             if sdisp2 is not Disposition.PASS:
                 return done(sdisp2, "SCRN", f"before commit: {sreason2}")
-            agent_refusal = signed_payment.refusal(self.store, order_id, digest)
+            agent_refusal = signed_payment.refusal(self.store, order_id, digest) or (
+                scoped_agent.refusal(self.store, order_id, digest)
+            )
             if agent_refusal:
                 return done(Disposition.BLOCK, "MAND", agent_refusal)
             current = self.mandate(mandate_id)
