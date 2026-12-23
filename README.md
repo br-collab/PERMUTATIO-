@@ -9,6 +9,20 @@ PERMUTATIO is a G5 payments, liquidity and correspondent banking simulator. It m
 
 The design principle is **control by design**. Agents will do the work, a deterministic release engine will execute, and humans hold the authority. The controls are written as code and tested as code, not written into prompts.
 
+## Why it exists
+
+**The question behind it.** If a bank can see cash, fund shares and payment instructions across platforms, who decides what is available, who may commit it, and what evidence shows that it arrived? Money is starting to move around the clock, through tokenized deposits and funds, with software agents doing more of the work. The hard part is no longer moving money faster. It is knowing, at every step, who had the authority to move it and proof that it moved.
+
+**Five reasons, each one built into the code** (the full case, with sources, is Part 1 of [ARCHITECTURE.md](docs/ARCHITECTURE.md)):
+
+1. **The network's receipt is the truth.** A payment that goes silent is the dangerous case: resend it and the client may pay twice; assume it failed and the client is told something false. PERMUTATIO treats the Fedwire receipt as the only proof a payment went, and never resends a silent one. The lesson comes from a real payment Bill worked at Computershare.
+2. **Authority is the real problem, not speed.** What is available is computed from settled cash, never typed in. Who may commit it comes from one register of people and entitlements. What arrived is shown by evidence from the network.
+3. **A rule in a prompt is not a control.** Agents propose, code releases, people authorize. No agent can release money, and a refused agent is never told why, so it cannot learn its way around a control.
+4. **The economics have to be measured, not assumed.** Fewer repairs and duplicates, less outsourced work, less idle cash. These are hypotheses the simulator is built to test, not results it claims.
+5. **Control by design, plus transparency.** The client, the operator and an examiner can all see price, status and the controls behind them, and every claim on the screens points to a test that fails if the control is switched off.
+
+What it does not claim: it is not a bank, a payment system or a compliance certification, and no language model acts in it today. The boundary is built so that when one does, it inherits the same limits.
+
 ## What it does now
 
 In one paragraph: five fictional banks in one group move money for retail, commercial, large multinational and bank clients. A payment is instructed, screened, approved by a person entitled for that client, and released once by a deterministic engine under the client's mandate. It is reserved against settled cash, sent as ISO 20022 messages, settled or rejected, reconciled to the bank's own books and replayed from the record. Agents may propose and may never release. Every refusal carries a rule and a registered reason that people see and the agent does not.
